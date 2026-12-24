@@ -8,6 +8,7 @@
 
 0. **Never ask for something we haven't taught.** (From the CPTO's first playthrough.) If a job needs a number or a choice, the player has already felt why, and can find the information on the board and work it out.
 
+0b. **Never call something safe that isn't.** Every mains job ends with Mo's inspection. Live metal, a missing earth, a bare live end or a bypassed isolator fails the job, whatever else works, and Mo shows you where. This outranks fun, pace and stars.
 1. **Real circuits, not a memory test.** Every level runs on a real solver. Any correct wiring passes, even if it isn't ours. Any wrong wiring does what it would really do.
 2. **Mistakes are the best bit.** Getting it wrong is spectacular (bang, smoke, the whole street hears it), quick to undo, and always explained. Never a red cross and "incorrect".
 3. **The flip of the switch.** Every job builds to one moment: hand on the breaker, power on. That gets the best sound, light and animation in the game.

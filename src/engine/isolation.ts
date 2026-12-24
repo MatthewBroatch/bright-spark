@@ -41,25 +41,46 @@ function feeds(inst: Installation): Map<string, Set<string>> {
   return out;
 }
 
+/** The circuits this job is about: those feeding anything the player is free to move. */
+function workedOn(level: WiringLevel, fed: Map<string, Set<string>>): Set<string> {
+  const out = new Set<string>();
+  const add = (owner: string) => { for (const w of fed.get(owner) ?? []) out.add(w); };
+  for (const cable of level.cables) if (cable.ends.some(e => !e.locked)) add(cable.id);
+  for (const wire of level.wires ?? []) if (!wire.locked) { add(ownerOf(wire.from)); add(ownerOf(wire.to)); }
+  return out;
+}
+
 export function isolation(level: WiringLevel, log: Action[]): IsolationReport {
-  const inst = createInstallation(level);
+  return isolationStory(level, log).report;
+}
+
+/**
+ * Each circuit is judged by itself. Hands going in before it is proved dead is a slip: the breaker and padlock are
+ * still where they were, but the proving and testing start again. Isolating fully after a slip counts, late.
+ */
+export function isolationStory(level: WiringLevel, log: Action[]): { report: IsolationReport; slipped: boolean } {
+  const start = createInstallation(level);
   // Switches closed, so a light behind its switch still counts as part of the circuit.
+  const inst = createInstallation(level);
   for (const d of Object.values(inst.devices)) d.state.on = true;
   const fed = feeds(inst);
-  const start = createInstallation(level);
 
-  const firstTouch = log.findIndex(a => a.t === 'touch');
-  const before = firstTouch < 0 ? log : log.slice(0, firstTouch);
   const circuitOf = (ref: string): Set<string> | undefined => {
     const direct = fed.get(ownerOf(ref));
     if (direct) return direct;
+    // A breaker's own terminals at the board: "cu.W1.L" → cu.W1.
+    const way = ref.slice(0, ref.lastIndexOf('.'));
+    if (ways.includes(way)) return new Set([way]);
     // A loose core or wire: go by what it was landed on when the job began.
     const wire = start.wires[ref];
     return wire && (fed.get(ownerOf(wire.from)) ?? fed.get(ownerOf(wire.to)));
   };
 
-  const judge = (key: string | null): Set<StepId> => {
+  const ways = Object.values(start.devices).flatMap(d => (d.spec.props?.ways ?? []).filter(w => w.kind !== 'spare').map(w => `${d.spec.id}.${w.id}`));
+
+  const judge = (key: string | null): { done: Set<StepId>; slipped: boolean } => {
     const done = new Set<StepId>();
+    let slipped = false;
     const [device, way] = key ? [key.slice(0, key.indexOf('.')), key.slice(key.indexOf('.') + 1)] : ['', ''];
     const state = start.devices[device]?.state;
     let mainOff = state ? !state.on : false;
@@ -70,8 +91,16 @@ export function isolation(level: WiringLevel, log: Action[]): IsolationReport {
       else { locked = false; for (const s of ORDER) if (s !== 'prove-before') done.delete(s); }
     };
     refresh();
-    for (const a of before) {
-      if (a.t === 'main' && a.device === device) { mainOff = !a.on; refresh(); }
+    for (const a of log) {
+      const complete = ORDER.every(s => done.has(s));
+      if (complete && slipped) break;
+      if (a.t === 'touch' || a.t === 'shock') {
+        const circuits = circuitOf(a.t === 'touch' ? a.ref : a.at);
+        if (key && circuits && !circuits.has(key)) continue;
+        if (complete) break;
+        slipped = true;
+        for (const s of ORDER) if (s !== 'off' && s !== 'lock') done.delete(s);
+      } else if (a.t === 'main' && a.device === device) { mainOff = !a.on; refresh(); }
       else if (a.t === 'way' && a.device === device && a.way === way) { wayOff = !a.on; if (a.on) locked = false; refresh(); }
       else if (a.t === 'power-on') { if (!locked) { mainOff = wayOff = false; } refresh(); }
       else if (a.t === 'lock' && a.device === device && (a.way === way || a.way === 'main')) {
@@ -85,7 +114,8 @@ export function isolation(level: WiringLevel, log: Action[]): IsolationReport {
       } else if (a.t === 'measure' && a.instrument === 'voltage-indicator') {
         if (!done.has('lock') || !done.has('prove-before') || a.value === null || Math.abs(a.value) >= DEAD_VOLTS) continue;
         // Testing a different circuit proves nothing about this one.
-        const circuits = [circuitOf(a.a), circuitOf(a.b)];
+        // With the main switch off the board is dead as a whole, so any of its terminals will do.
+        const circuits = [a.a, a.b].map(ref => (mainOff && ownerOf(ref) === device ? undefined : circuitOf(ref)));
         if (key && circuits.some(c => c && !c.has(key))) continue;
         const pair = [role(a.a, inst), role(a.b, inst)].sort().join('');
         if (pair === 'LN') done.add('dead-ln');
@@ -93,19 +123,19 @@ export function isolation(level: WiringLevel, log: Action[]): IsolationReport {
         if (pair === 'EN') done.add('dead-ne');
       }
     }
-    return done;
+    return { done, slipped };
   };
 
-  // Judge the circuits actually worked on. Before any work starts, report on whichever is furthest along.
+  // Judge the circuits actually touched. Until then, report on whichever one this job is about is furthest along.
   const touched = new Set<string>();
   for (const a of log) if (a.t === 'touch') for (const w of circuitOf(a.ref) ?? []) touched.add(w);
-  const all = Object.values(start.devices).flatMap(d => (d.spec.props?.ways ?? []).filter(w => w.kind !== 'spare').map(w => `${d.spec.id}.${w.id}`));
-  let steps: Set<StepId>;
-  if (touched.size) {
-    const each = [...touched].map(judge);
-    steps = new Set(ORDER.filter(s => each.every(e => e.has(s))));
-  } else {
-    steps = (all.length ? all.map(judge) : [judge(null)]).reduce((a, b) => (b.size > a.size ? b : a));
+  let stories: ReturnType<typeof judge>[];
+  if (touched.size) stories = [...touched].map(judge);
+  else {
+    const job = workedOn(level, fed);
+    const candidates = job.size ? [...job] : ways;
+    stories = [(candidates.length ? candidates.map(judge) : [judge(null)]).reduce((a, b) => (b.done.size > a.done.size ? b : a))];
   }
-  return { complete: ORDER.every(s => steps.has(s)), steps: ORDER.map(id => ({ id, done: steps.has(id) })) };
+  const steps = ORDER.map(id => ({ id, done: stories.every(s => s.done.has(id)) }));
+  return { report: { complete: steps.every(s => s.done), steps }, slipped: stories.some(s => s.slipped) };
 }

@@ -1,5 +1,5 @@
 /** Shorthand for writing jobs. Data only: no logic the game depends on. */
-import type { Action, CoreSpec, Mood, Line, TerminalRef } from '../shared/types';
+import type { Action, CoreSpec, Goal, Mood, Line, TerminalRef } from '../shared/types';
 
 /** Twin and earth: brown, blue, bare. */
 export const twin: CoreSpec[] = [{ id: 'L', colour: 'brown' }, { id: 'N', colour: 'blue' }, { id: 'E', colour: 'bare' }];
@@ -25,11 +25,18 @@ export const off = (cable: string, end: 0 | 1, cores = ['L', 'N', 'E']): Record<
 
 export const say = (who: string, text: string, mood: Mood = 'happy'): Line => ({ who, text, mood });
 
-/** Off, lock, prove, three dead tests, prove. `at` is the accessory whose terminals get tested. */
-export const isolate = (wayId: string, at: string, board = 'cu'): Action[] => [
-  { t: 'way', device: board, way: wayId, on: false },
-  { t: 'lock', device: board, way: wayId },
+/** Mo's walk round with the tester. Last on every mains job: the engine says what it found, this hint says why it matters. */
+export const inspected = (hint: string): Goal => ({ id: 'inspection', text: 'Safe to leave: Mo’s been round with the tester', kind: 'safe', hint });
+
+/** Prove, three dead tests, prove. `at` is whatever has the L, N and E being tested. */
+export const proveDead = (at: string): Action[] => [
   { t: 'prove' },
   ...([['L', 'N'], ['L', 'E'], ['N', 'E']] as const).map(([a, b]): Action => ({ t: 'measure', instrument: 'voltage-indicator', a: `${at}.${a}`, b: `${at}.${b}`, value: 0 })),
   { t: 'prove' },
+];
+/** Off, lock, then prove it dead. */
+export const isolate = (wayId: string, at: string, board = 'cu'): Action[] => [
+  { t: 'way', device: board, way: wayId, on: false },
+  { t: 'lock', device: board, way: wayId },
+  ...proveDead(at),
 ];

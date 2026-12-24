@@ -27,10 +27,10 @@ export function WiringJob({ level }: { level: WiringLevel }) {
   useEffect(() => { if (s.phase === 'results' && all && !s.guest && !phone) { const t = setTimeout(() => setOpen(true), 1500); return () => clearTimeout(t); } if (s.phase !== 'results') setOpen(false); }, [s.phase, all, s.guest]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (phase !== 'work') return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) board.redo(); else board.undo(); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); board.redo(); } else if ((e.key === 'Delete' || e.key === 'Backspace') && useBoard.getState().wireSel) board.snip(useBoard.getState().wireSel!); else if (e.key === 'Escape') { const b = useBoard.getState(); if (b.picked || b.wireSel) board.pick(null); else setOpen(false); } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [phase]);
   const opt = level.goals.filter(g => g.optional), passed = new Set((s.results ?? []).filter(r => r.pass).map(r => r.id));
-  const freeHints = hasUpgrade('flask') ? 1 : 0, clean = s.bangs === 0 && s.shocks === 0 && s.hints <= freeHints && !s.showedMe;
+  const freeHints = hasUpgrade('flask') ? 1 : 0, late = !!s.results?.some(r => r.late), clean = !late && s.bangs === 0 && s.shocks === 0 && s.hints <= freeHints && !s.showedMe;
   const neat = opt.every(g => passed.has(g.id));
   const stars = (starsFor({ requiredPass: true, clean, optionalPass: neat }) || 1) as 1 | 2 | 3;
-  const missed = [s.bangs && (s.bangs > 1 ? `${s.bangs} bangs` : 'one bang'), s.shocks && 'a shock', s.hints > freeHints && 'hints taken', s.showedMe && 'Mo did it'].filter(Boolean).join(', ');
+  const missed = [s.bangs && (s.bangs > 1 ? `${s.bangs} bangs` : 'one bang'), s.shocks && 'a shock', late && 'hands in before it was dead', s.hints > freeHints && 'hints taken', s.showedMe && 'Mo did it'].filter(Boolean).join(', ');
   const ticks = s.results ? s.results.slice(0, s.shown).filter(r => r.pass).length : 0;
   if (s.level !== level) return null;
   return <div className={`job${cinema ? ' cinema' : ''}`}>

@@ -1,5 +1,5 @@
 import type { WiringLevel } from '../../shared/types';
-import { ends, flex, isolate, off, on, say, twin, way } from '../kit';
+import { ends, flex, inspected, isolate, off, on, proveDead, say, twin, way } from '../kit';
 
 export const nailInTheWall: WiringLevel = {
   id: 'nail-in-the-wall', kind: 'wiring', chapter: 'switch-on', title: 'I Only Hung a Picture', address: 'No. 13', client: 'kit', startsLive: true,
@@ -8,10 +8,10 @@ export const nailInTheWall: WiringLevel = {
     say('kit', 'I only hung a picture! Well, three. They’re a set. Pigeon Rising, Pigeon at Rest, and Pigeon.', 'worried'),
     say('mo', 'And one of those nails has gone through a cable. The RCBO’s seen current leaking away to earth and cut the lot off. It’s right, too.', 'thinking'),
     say('mo', 'Three lengths of cable, three nails, one culprit. Make it safe, then test. Take the wires off to split the circuit, and see which half stays bad.', 'thinking'),
-    say('mo', 'Don’t guess. A guess is how you end up plastering all day.', 'cheeky'),
+    say('mo', 'Don’t guess. When your readings point at one cable, press “That’s it!” and tap it, so I know you know. Then swap it for the new one.', 'cheeky'),
   ],
-  debrief: 'An **insulation resistance** test pushes 500 volts down a dead cable and looks for leaks. Healthy cable reads hundreds of megohms, and anything under **1 megohm** is a fail. Joined together, all three lengths read bad, so you **split the circuit** and test each piece until only one is left. That’s most of fault finding: halve it, test it, halve it again.',
-  realLife: 'Cables should run straight up, down or across from a fitting, so never drill or nail in line with a socket or switch. A cheap detector helps, but don’t bet your life on it. If you do hit one, leave the nail where it is, turn the circuit off, and call an electrician. A circuit that keeps tripping is telling you something.',
+  debrief: '**Halve it, test it, halve it again.** An **insulation resistance** test pushes 500 volts down a dead cable and looks for leaks. Healthy cable reads hundreds of megohms, and anything under **1 megohm** is a fail. Joined together, all three lengths read bad, so you **split the circuit** and test each piece until only one is left. That’s most of fault finding.',
+  realLife: 'Cables should run straight up, down or across from a fitting, or within 150 mm of the ceiling or a corner. So never drill or nail in any of those places. A cheap detector helps, but don’t bet your life on it. If you do hit one, leave the nail where it is, turn the circuit off, and call an electrician. A circuit that keeps tripping is telling you something.',
   outro: [
     say('kit', 'So Pigeon at Rest nearly put ME at rest.', 'shocked'),
     say('mo', 'The RCBO saved your life for less than the price of a good frame. Hang THAT on the wall.', 'thinking'),
@@ -52,18 +52,17 @@ export const nailInTheWall: WiringLevel = {
   faults: [{ id: 'nail', kind: 'core-to-core', cable: 'c2', cores: ['L', 'E'], ohms: 2000 }],
   instruments: ['voltage-indicator', 'proving-unit', 'insulation', 'continuity'],
   goals: [
-    { id: 'safe', text: 'Safely isolated before any wire was touched', kind: 'isolated-first',
+    { id: 'isolated', text: 'Safely isolated before any wire was touched', kind: 'isolated-first',
       hint: 'A tripped breaker isn’t isolation. Anybody could push it back up. Off, lock, prove, test all three pairs at a socket, prove again. Then touch.' },
     { id: 'tested', text: 'Insulation tested', kind: 'measure', instrument: 'insulation',
       hint: 'You can’t see a nail behind plaster. The insulation tester can. One probe on L, one on earth.' },
-    { id: 'found', text: 'Found the cable with the nail in it', kind: 'fault-found', fault: 'nail',
-      hint: 'While the cables are joined together they all read bad. Take one off at the socket, and test what’s left on each side.' },
+    { id: 'found', text: 'Pointed out the bad cable with “That’s it!”', kind: 'fault-found', fault: 'nail',
+      hint: 'While the cables are joined together they all read bad. Take one off at the socket, and test what’s left on each side. When you’re sure, press “That’s it!” and tap the cable.' },
     { id: 'works', text: 'The easel lamp works again', kind: 'works', device: 's3',
       hint: 'Take the damaged cable off at both ends and land the new one in its place.' },
     { id: 'quiet', text: 'Nothing trips', kind: 'no-trip',
       hint: 'If it still trips, the damaged cable is still connected somewhere. Both ends have to come off, all three cores.' },
-    { id: 'earth', text: 'Socket 3 is earthed again', kind: 'earthed', device: 's3',
-      hint: 'The new cable has to carry the earth across too.' },
+    inspected('The new cable has to carry the earth across too, and the old one has to be off at both ends, every core. One live wire left loose behind a socket is worse than the nail.'),
   ],
   hints: [
     'Safe first. Then test from L to earth. Then disconnect something, and test again.',
@@ -81,15 +80,16 @@ export const nailInTheWall: WiringLevel = {
 };
 
 export const switchOn: WiringLevel = {
-  id: 'switch-on', kind: 'wiring', chapter: 'switch-on', title: 'The Big Switch-On', address: 'The Lamp & Flag', client: 'bernie',
+  id: 'switch-on', kind: 'wiring', chapter: 'switch-on', title: 'The Big Switch-On', address: 'The Lamp & Flag', client: 'bernie', startsLive: true,
   learn: 'You can walk up to a board you’ve never seen, and put it right.',
   intro: [
     say('bernie', 'Forty minutes to the switch-on. The whole street’s outside, and I’m serving by torchlight. Badly.', 'worried'),
     say('mo', 'Who did this last?', 'thinking'),
     say('des', 'It was years ago. I was young. I had tape.', 'worried'),
-    say('mo', 'Right. One circuit at a time. Main earth, bar light, cellar, then the street lights. You’ve done every bit of this before. I’ll hold the torch.', 'proud'),
+    say('mo', 'Main switch off, every breaker padlocked. Or so I say. What did Priya’s socket teach you about taking somebody’s word? Prove it dead before you touch a thing. And keep off the tails: they’re live whatever that switch says.', 'thinking'),
+    say('mo', 'Then one circuit at a time. Main earth, bar light, cellar, street lights. If it needs a second go, main switch off again first. You’ve done every bit of this before. I’ll hold the torch.', 'proud'),
   ],
-  debrief: 'The main earth was off, so nothing in the building was protected. The bar switch was in the neutral. One circuit had **borrowed** another’s neutral, so both RCBOs tripped. The cellar breaker was too big for its cable. And the street was only waiting for a fused spur. You didn’t need anybody to tell you that. **You looked, you followed the wires, and you knew.**',
+  debrief: '**You looked, you followed the wires, and you knew.** The main earth was off, so any metal with a fault on it would have sat there live until somebody touched it. The bar switch was in the neutral. One circuit had **borrowed** another’s neutral, so both RCBOs tripped. The cellar breaker was too big for its cable. And the street was only waiting for a fused spur.',
   realLife: 'A pub is a workplace, and a real board change there is a job for a qualified, insured electrician, with a certificate at the end. What you’ve really got now is better than a trade secret: you know what the boxes on your own walls do, what looks wrong, and when to call someone.',
   outro: [
     say('mo', 'Sixteen doors. All lit. My mother would have checked it twice and said nothing. That’s the best she ever gave anyone.', 'proud'),
@@ -111,7 +111,7 @@ export const switchOn: WiringLevel = {
       say('bernie', 'I’ve seen this place at its worst, and that was this afternoon.', 'happy'),
     ],
   },
-  unlocks: ['supply', 'certificates', 'part-p'], pay: 150,
+  unlocks: ['supply', 'certificates', 'part-p', 'bs7671', 'spd', 'afdd'], pay: 150,
   board: { w: 1720, h: 960, scene: 'cupboard' },
   devices: [
     { id: 'meter', type: 'supply', x: 130, y: 210, label: 'Meter and main fuse', props: {} },
@@ -119,7 +119,7 @@ export const switchOn: WiringLevel = {
       { id: 'W1', label: 'Bar light', kind: 'rcbo', rating: 6, curve: 'B' },
       { id: 'W2', label: 'Cellar', kind: 'rcbo', rating: 32, ratingOptions: [6, 16, 20, 32], curve: 'B' },
       { id: 'W3', label: 'Street', kind: 'rcbo', rating: 16, curve: 'B' },
-    ] } },
+    ] }, state: { on: false, ways: { W1: { on: false, locked: true }, W2: { on: false, locked: true }, W3: { on: false, locked: true } } } },
     { id: 'rose', type: 'ceiling-rose', x: 700, y: 170, label: 'Bar light', props: { watts: 40 } },
     { id: 'sw', type: 'switch-1way', x: 1020, y: 300, label: 'Bar switch' },
     { id: 'washer', type: 'appliance', x: 900, y: 790, label: 'Glass washer, 2.8 kW', props: { load: { name: 'Glass washer', watts: 2800, art: 'washer' } } },
@@ -143,9 +143,12 @@ export const switchOn: WiringLevel = {
       ends: [{ x: 1500, y: 460, angle: 180, tag: 'To the street' }, { x: 1560, y: 75, angle: 90, landed: on('tree'), locked: true }] },
   ],
   sleevePalette: ['brown', 'green-yellow'],
+  instruments: ['voltage-indicator', 'proving-unit'],
   goals: [
+    { id: 'isolated', text: 'Proved dead before you touched it', kind: 'isolated-first',
+      hint: 'A padlock is a promise, not a proof. Prove the tester, test L to N, L to earth and N to earth at the board, then prove the tester again. Do it now, before you go any further.' },
     { id: 'main', text: 'The board is earthed', kind: 'earthed', device: 'cu',
-      hint: 'One loose green and yellow, and nothing in the pub is protected. Always the first thing to look for.' },
+      hint: 'One loose green and yellow, and every earth in the pub leads nowhere. A fault would leave the metal live, instead of tripping the breaker. Always the first thing to look for.' },
     { id: 'bar', text: 'The bar switch works the bar light', kind: 'truth-table',
       rows: [{ set: { sw: true }, working: ['rose'] }, { set: { sw: false }, dead: ['rose'] }],
       hint: 'Feed to Loop and N. Switch cable to Loop and L. It’s number five all over again.' },
@@ -154,25 +157,28 @@ export const switchOn: WiringLevel = {
     { id: 'cellar', text: 'The Cellar breaker suits its cable', kind: 'rating-ok', device: 'cu', way: 'W2', circuit: ['cellar'],
       hint: 'One run of 2.5 mm² carries 27 amps, so a 32 would let it cook. The washer needs 2,800 ÷ 230, about 12. Tap the breaker’s rating and pick one in between.' },
     { id: 'quiet', text: 'Nothing trips', kind: 'no-trip',
-      hint: 'An RCBO wants the same current back that it sent out. If a neutral has wandered onto the next door terminal, both of them complain. Check every blue at the board.' },
-    { id: 'tree', text: 'The spur’s switch lights the street', kind: 'truth-table',
-      rows: [{ set: { fcu: true }, working: ['tree'] }, { set: { fcu: false }, dead: ['tree'] }],
-      hint: 'The house side of the spur is done. The flex to the street goes on the load side.' },
-    { id: 'polarity', text: 'Street lights: line on line, neutral on neutral', kind: 'polarity', device: 'tree',
-      hint: 'Brown to load L, blue to load N.' },
-    { id: 'treeearth', text: 'The street lights are earthed', kind: 'earthed', device: 'tree',
-      hint: 'Outdoors, in December, with children about. Follow the green and yellow from the tree, through the spur, all the way back to the meter.' },
+      hint: 'An RCBO wants the same current back that it sent out. If a neutral has wandered onto the next door terminal, both of them complain. Main switch off, then check every blue at the board.' },
+    { id: 'tree', text: 'The street lights are fed, line on line, neutral on neutral', kind: 'polarity', device: 'tree',
+      hint: 'The house side of the spur is done. The flex to the street goes on the load side: brown to L, blue to N.' },
+    { id: 'treeoff', text: 'Spur switched off, the street is completely dead', kind: 'isolated-by', device: 'tree', switch: 'fcu',
+      hint: 'Something still reaches the tree with the spur switched off. Both wires of the flex belong on the load side. The supply side is always live.' },
     { id: 'fuse', text: 'The right fuse for the street lights', kind: 'fuse-ok', device: 'fcu', expect: 3,
       hint: 'Same sum as ever. 400 ÷ 230 is under 2 amps, and it’s on thin flex. Smallest fuse that copes.' },
-    { id: 'sleeve', text: 'Sleeve the switch-return blue at the rose', kind: 'sleeved', coreEnd: 'drop:0:N', colour: 'brown', optional: true,
+    { id: 'sleeve', text: 'Put a brown sleeve on the switch cable’s blue, at the rose', kind: 'sleeved', coreEnd: 'drop:0:N', colour: 'brown', optional: true,
       hint: 'Leave it better than you found it. Brown sleeve on the blue that’s really a line.' },
+    inspected('Outdoors, in December, with children about. Follow every green and yellow back to the meter: tree, spur, switch, rose, board. One missing link and it isn’t safe, however pretty it looks.'),
   ],
   hints: [
     'Don’t look at it all at once. Start at the meter and walk outwards, one circuit at a time.',
     'Five things: a loose main earth, a muddled rose, a blue on the wrong terminal at the board, a breaker too big for its cable, and an unfinished spur.',
     'Main earth to the earth bar. Rose: feed brown Loop, blue N; switch blue to L. Street’s blue from Cellar N to Street N. Cellar to 20 A. Flex to the load side, with a 3 A fuse.',
   ],
+  coach: [
+    { text: 'Tester first. Take the voltage tester and press Prove it.', until: { action: 'prove' } },
+    { text: 'Now the Bar light terminals at the board: L to N, L to earth, N to earth. All dark? Prove the tester again. Then it’s all yours.', point: 'cu.W1.L', until: { action: 'touch' } },
+  ],
   solution: {
+    log: proveDead('cu.W1'),
     landings: {
       'main:1:E': 'cu.IN.E',
       'bar:1:L': 'rose.LOOP', 'bar:1:N': 'rose.N', 'drop:0:N': 'rose.SL',

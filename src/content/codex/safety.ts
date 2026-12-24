@@ -90,7 +90,7 @@ export const safety: CodexEntry[] = [
     oneLiner: 'Straight up, straight down, straight across.',
     body: [
       'Cables less than **50 mm** deep should only run where you’d expect them: **straight up, down or sideways** from a socket, switch or other fitting, or within **150 mm** of the ceiling or of a corner where two walls meet.',
-      'So never drill in line with a fitting, above, below or beside it. That goes for the other side of a thin wall, too.',
+      'So never drill in line with a fitting, above, below or beside it, nor within 150 mm of the ceiling or a corner. That goes for the other side of a thin wall, too.',
       'They normally need 30 mA RCD protection as well, or metal protection that’s earthed. That’s what saved Kit and the pigeons.',
       'Older houses, and people like Des, didn’t always follow the rules. Use a detector, and drill gently.',
     ],

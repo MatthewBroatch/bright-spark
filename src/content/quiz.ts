@@ -1,5 +1,29 @@
 import type { QuizQuestion } from '../shared/types';
 
+/** Which job teaches each one. Nobody is asked about a job they haven't done. */
+const taught: Record<string, string> = {
+  'first-light': 'basics: loop',
+  'two-bulbs': 'basics: series parallel',
+  'watts-watt': 'basics: amps push head twice watt short | sockets-and-power: fuse3 fuse800 flex fuse13',
+  'plug-top': 'basics: hz neutral-live | colours: line oldred black gy two-core | safety: earth works',
+  'the-board': 'colours: bare | at-the-board: cu split mcb rcd rcbo ownneutral trip mainoff b32',
+  'dead-certain': 'safety: iso prove2 three label shock',
+  'spot-the-bodge': 'safety: fishy reel | testing-and-rules: eicr c1',
+  'one-way': 'colours: sleeve | lighting: rose loop sline swneutral',
+  'loop-along': 'lighting: second',
+  'stairs': 'lighting: strap com',
+  'long-hall': 'lighting: inter',
+  'ring-main': 'sockets-and-power: ring broken war covers',
+  'spur': 'sockets-and-power: spur fcu fcuoff',
+  'shower-power': 'sockets-and-power: shower order',
+  'wet-zones': 'bathrooms: zone0 zone1 socket ipx4 shaver cord skin',
+  'nail-in-the-wall': 'safety: wallzone | testing-and-rules: ir min cont rcdms halve',
+  'switch-on': 'at-the-board: spd afdd | testing-and-rules: partp bs new',
+};
+const after = new Map<string, string>(Object.entries(taught).flatMap(([job, list]) => list.split(' | ').flatMap(part => {
+  const [topic, ids] = part.split(': '); return ids.split(' ').map(id => [`${topic}-${id}`, job] as const);
+})));
+
 /** [question, right answer, wrong answers, why]. The right one moves about below, and the game shuffles again. */
 type Q = [id: string, q: string, right: string, wrong: string[], why: string];
 
@@ -32,6 +56,7 @@ const topics: Record<string, Q[]> = {
     ['mcb', 'What is an MCB mainly there to protect?', 'The cable', ['You', 'The meter', 'The appliance'], 'It trips before the cable gets hot enough to cook. A shock takes far less current than it can notice, which is why there are RCDs.'],
     ['rcd', 'How does an RCD know something’s wrong?', 'The current coming back doesn’t match the current going out', ['The cable gets warm', 'The voltage drops', 'The earth wire buzzes'], 'If some is missing, it’s going somewhere it shouldn’t. Possibly through somebody.'],
     ['rcbo', 'What do you get if an MCB and an RCD have a baby?', 'An RCBO', ['An SPD', 'An FCU', 'A bigger MCB'], 'One body, both jobs, one circuit each. A leaky toaster then takes out the toaster’s circuit and nobody else’s.'],
+    ['ownneutral', 'On a board full of RCBOs, where does each circuit’s neutral go?', 'On the same RCBO as its line', ['On any free neutral terminal', 'On the earth bar', 'On the biggest RCBO'], 'Each one counts the current out and back. Put a neutral next door and neither sum adds up, so they both trip.'],
     ['trip', 'A breaker trips. You switch it back on and it trips at once. Best next move?', 'Leave it off and find the fault', ['Hold it on for ten seconds', 'Fit a bigger one', 'Keep trying. It’s probably damp'], 'It’s telling you the truth and you don’t like it. Unplug everything on that circuit, and if it still trips, call someone.'],
     ['mainoff', 'The main switch is off. What’s still live in there?', 'The meter tails and the top of the main switch', ['Every neutral', 'The breakers', 'Nothing at all'], 'Only the supplier’s fuse, before the meter, can stop those. It’s one good reason the cover isn’t yours to take off.'],
     ['spd', 'What does an SPD protect against?', 'Voltage spikes, such as from lightning', ['Overloaded cables', 'Electric shock', 'Power cuts'], 'It gives a spike an easy way to earth before it reaches your telly. It can’t bring the power back, sadly.'],
@@ -57,7 +82,8 @@ const topics: Record<string, Q[]> = {
     ['broken', 'One wire in a ring has come loose. What do you notice?', 'Probably nothing at all', ['Half the sockets are dead', 'The breaker trips at once', 'Everything runs at half speed'], 'It all still works, but some of the cable may be carrying too much. That’s why rings get tested, not just tried.'],
     ['war', 'Why did Britain take up ring circuits in the 1940s?', 'To save copper while building a lot of homes', ['To fit American plugs', 'Because fuses hadn’t been invented', 'To make houses warmer'], 'One loop with a fuse in every plug used less copper than a separate cable to each socket.'],
     ['spur', 'What may an unfused spur from a ring feed?', 'One single or double socket, or one fixed appliance', ['As many sockets as you like', 'Up to six sockets', 'Only lights'], 'The spur has one cable, but the breaker is still 32 amps. One socket keeps the sums honest.'],
-    ['fcu', 'On a fused spur, which side does the boiler go on?', 'Load', ['Supply', 'Either', 'Neither, it goes on the earth'], 'Supply comes from the house, load goes to the appliance. Crossed over, it works but doesn’t switch off properly.'],
+    ['fcu', 'On a fused spur, which side does the boiler go on?', 'Load', ['Supply', 'Either', 'Neither, it goes on the earth'], 'Supply comes from the house, load goes to the appliance. The switch and fuse only look after what’s on the load side.'],
+    ['fcuoff', 'A fused spur is switched off at its switch. What’s behind the plate?', 'The supply side is still live', ['Everything is dead', 'Only the earth is live', 'The load side is still live'], 'The switch cuts off the appliance, not the cable from the house. To open one, isolate the circuit at the board and prove it dead.'],
     ['shower', 'Why can’t a 9.5 kW shower run off the sockets?', 'It draws about 41 amps, more than the whole circuit is allowed', ['Showers need a higher voltage', 'Sockets don’t have an earth', 'The water would get into the ring'], 'Showers get their own cable, their own breaker and their own switch. They’re not good at sharing.'],
     ['order', 'Put them in order, smallest first.', 'Load, breaker, cable', ['Cable, breaker, load', 'Breaker, load, cable', 'Load, cable, breaker'], 'The breaker carries the load without tripping, and trips before the cable cooks.'],
     ['covers', 'Are plastic socket covers a good idea in a UK home?', 'No. UK sockets already have shutters, and covers can defeat them', ['Yes, in every room with children', 'Yes, but only on doubles', 'Only if they’re white'], 'The earth pin opens the shutters. A badly made cover does the same, and leaves them open.'],
@@ -69,6 +95,7 @@ const topics: Record<string, Q[]> = {
     ['label', 'The breaker is labelled “Kitchen”. Is that enough to go on?', 'No. Test at the point where you’ll be working', ['Yes, if the writing is neat', 'Yes, on a new board', 'Yes, if the lights go off too'], 'Labels are somebody’s opinion. Test the exact terminals you’re about to touch.'],
     ['shock', 'Someone is holding a live cable and can’t let go. What’s first?', 'Switch the power off, without touching them', ['Pull them away by the arm', 'Pour water on it', 'Start CPR'], 'Touch them and there are two of you. Kill the power at the plug, breaker or main switch. Then help, and ring 999.'],
     ['earth', 'What does the earth wire do on an ordinary day?', 'Nothing', ['Carries half the current', 'Keeps the voltage steady', 'Powers the neon'], 'It waits. On the bad day, it carries the fault away fast enough to trip the breaker before you find it with your hand.'],
+    ['works', 'You’ve wired a metal lamp and it lights first time. What does that prove?', 'Only that it lights', ['That it’s safe', 'That it’s earthed', 'That the fuse is right'], 'A lamp glows just as well with no earth and the wrong fuse. Working and safe are two different checks, so do both.'],
     ['fishy', 'There’s a fishy, burning smell near a socket. What is it, likely as not?', 'Plastic overheating at a loose joint', ['Tonight’s tea', 'A normal new plug smell', 'A tripped RCD'], 'Some electrical plastics really do smell of fish when they cook. Stop using it, switch it off, get it looked at.'],
     ['reel', 'Why unwind an extension reel before running a heater?', 'Coiled up, it can overheat and melt', ['It makes the heater quieter', 'It stops the plug fuse blowing', 'Electricity can’t go round corners'], 'Wound up, the cable can’t lose its warmth. There’s usually a much lower limit printed on the reel for using it coiled.'],
     ['wallzone', 'You want to hang a picture. Where shouldn’t you put the nail?', 'Straight above a socket', ['In the middle of a clear wall', 'On a wooden picture rail', 'Anywhere near a window'], 'Cables run straight up, down and across from fittings. Anything in line with one is suspect. Ask Kit.'],
@@ -98,5 +125,6 @@ const topics: Record<string, Q[]> = {
 
 export const quiz: QuizQuestion[] = Object.entries(topics).flatMap(([topic, list], t) => list.map(([id, q, right, wrong, why], n) => {
   const answer = (t + n) % (wrong.length + 1), options = [...wrong]; options.splice(answer, 0, right);
-  return { id: `${topic.toLowerCase().replace(/ /g, '-')}-${id}`, topic, q, options, answer, why };
+  const key = `${topic.toLowerCase().replace(/ /g, '-')}-${id}`;
+  return { id: key, topic, q, options, answer, why, after: after.get(key) };
 }));

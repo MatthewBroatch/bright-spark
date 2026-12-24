@@ -240,9 +240,29 @@ export type Goal = { id: string; text: string; /** Shown when it fails: explain 
   | { kind: 'fault-found'; fault: string }
   | { kind: 'measure'; instrument: Instrument }                          // actually used it
   | { kind: 'joined'; a: TerminalRef; b: TerminalRef }                   // electrically continuous (bonding etc)
+  | { kind: 'isolated-by'; device: string; switch: string }              // switch off = no live or neutral path left to the device
+  | { kind: 'safe' }                                                     // Mo's inspection: EngineApi.inspect finds nothing. On every mains job.
 );
 
-export interface GoalResult { id: string; pass: boolean; hint?: string }
+export interface GoalResult {
+  id: string; pass: boolean; hint?: string;
+  /** Where to look, so the UI can point at it. */
+  at?: TerminalRef | CoreEndRef;
+  /** Passed, but only after a slip (isolated properly, though not before the first touch). Costs the clean star. */
+  late?: boolean;
+}
+
+/** Something that would hurt the next person, however well the job seems to work. */
+export interface SafetyIssue {
+  kind:
+    | 'live-metal'      // metalwork or an earth terminal at a dangerous voltage, in any switch position
+    | 'no-earth'        // an accessory, metal plate or Class I load whose earth doesn't reach the main earth
+    | 'live-end';       // a bare core end that is, or can become, live
+  at: TerminalRef | CoreEndRef;
+  volts?: number;
+  /** One plain sentence: what is wrong and who it would hurt. */
+  hint: string;
+}
 
 /** What the player has done, oldest first. The UI records it; the engine judges it. */
 export type Action =
@@ -273,6 +293,8 @@ export interface EngineApi {
   /** Is there a dangerous voltage here right now? (Player is about to touch it.) */
   isLive(inst: Installation, terminal: TerminalRef): boolean;
   checkGoals(level: WiringLevel, inst: Installation, log: Action[]): GoalResult[];
+  /** Mo's walk round with the tester. Worst first; empty = safe to leave. Behaviour only, over all switch positions. */
+  inspect(level: WiringLevel, inst: Installation): SafetyIssue[];
   isolation(level: WiringLevel, log: Action[]): IsolationReport;
   /** Apply a level's reference answer. Used by tests and by "Show me, Mo". */
   applySolution(level: WiringLevel, inst: Installation): { inst: Installation; log: Action[] };
@@ -433,6 +455,8 @@ export interface QuizQuestion {
   id: string; topic: string;
   q: string; options: string[]; answer: number;
   why: string;
+  /** The job that teaches this, in its own words or on a page it stamps. Don't ask until it's done. Missing = fair game from the start. */
+  after?: string;
 }
 
 export interface GameContent {

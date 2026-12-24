@@ -1,5 +1,5 @@
 import type { SpotLevel, WiringLevel } from '../../shared/types';
-import { ends, flex, isolate, on, say, twin, way } from '../kit';
+import { ends, flex, inspected, isolate, on, say, twin, way } from '../kit';
 
 export const plugTop: WiringLevel = {
   id: 'plug-top', kind: 'wiring', chapter: 'first-day', title: 'Nan’s Lamp', address: 'No. 1', client: 'nan',
@@ -8,8 +8,9 @@ export const plugTop: WiringLevel = {
     say('nan', 'It was my mother’s lamp. It has survived two wars, a flood and my brother. Then the plug fell off.', 'worried'),
     say('mo', 'Solid brass, so it wants all three wires. Brown brings the power, blue takes it home. Green and yellow does nothing at all, until the day it saves your life.', 'thinking'),
     say('mo', 'Then the fuse. Somebody’s left a 13 in there. You know what to do: read the watts off the lamp, do the sum, and fit the smallest one that copes.', 'cheeky'),
+    say('mo', 'When you’ve done, I go round it with my tester. I do that on every job from now on. That lamp would light just as nicely with no earth on it. Working is one thing. Safe is another.', 'thinking'),
   ],
-  debrief: '**Line** (brown) brings the power and **neutral** (blue) takes it back. **Earth** (green and yellow) is joined to the metal, so if a wire ever comes loose inside, the fault runs safely to earth and blows the fuse, instead of waiting for a hand. The **fuse** protects the flex: a small one blows before a thin flex can cook.',
+  debrief: '**Brown brings the power, blue takes it home, and earth is there for the bad day.** Earth is joined to the metal, so if a wire ever comes loose inside, the fault runs to earth and blows the fuse, instead of waiting for a hand. The **fuse** protects the flex: a small one blows before a thin flex can cook. Leave the earth off and the lamp still lights. That’s why Mo checks: **working isn’t the same as safe**.',
   realLife: 'Anyone may wire a plug, and it’s a good thing to know. Use the plug’s own cord grip on the outer sheath, make every screw tight, and fit the fuse size the maker asks for. As a guide: 3 amps up to about 700 watts, 13 above. A moulded plug with a cracked case gets cut off and binned, never taped.',
   outro: [
     say('nan', 'Look at that. She’d have wept. Then she’d have told me to turn it off, because it’s daytime.', 'proud'),
@@ -31,7 +32,7 @@ export const plugTop: WiringLevel = {
       say('nan', 'Now I can see the dust. Take it away again.', 'cheeky'),
     ],
   },
-  unlocks: ['plug', 'wire-colours', 'earthing'], pay: 25,
+  unlocks: ['plug', 'wire-colours', 'earthing', 'ac-230'], pay: 25,
   board: { w: 1200, h: 760, scene: 'bench' },
   devices: [
     { id: 'plug', type: 'plug-13a', x: 380, y: 290, props: { fuse: 13, fuseOptions: [3, 5, 13] } },
@@ -50,6 +51,7 @@ export const plugTop: WiringLevel = {
       hint: 'A metal lamp with no earth works perfectly, right up to the day a wire comes loose inside it. Green and yellow to the top pin.' },
     { id: 'fuse', text: 'The right fuse for the lamp', kind: 'fuse-ok', device: 'plug', expect: 3,
       hint: 'It’s the sum from the shed. The lamp says 40 watts, and 40 ÷ 230 is about 0.2 amps. Which is the smallest fuse that can carry that? Anything bigger is slower to save the flex. Tap the fuse to change it.' },
+    inspected('Plenty of things work beautifully and still bite. If the brass isn’t earthed, or a live end is left loose, it isn’t finished, however nicely it glows.'),
   ],
   hints: [
     'Every terminal in a plug is marked. The colours tell you the rest.',
@@ -71,11 +73,11 @@ export const theBoard: WiringLevel = {
   intro: [
     say('gethin', 'Every time all eleven trombones plug in their fairy lights, the whole house goes dark. One fuse, see. For everything.', 'worried'),
     say('mo', 'So he’s having a proper board. Switchboard, fuse box, fuse board, consumer unit: four names, one box. It’s where one big supply becomes lots of small, protected circuits.', 'thinking'),
-    say('mo', 'Two fat tails from the meter to the main switch, and the main earth to the earth bar. Then each circuit gets its own breaker.'),
-    say('mo', 'A breaker’s a fuse you can switch back on. Same rule as the shed: it has to carry the load, and it’s there to save the cable. Lights sip, so 6 amps. That kettle’s 2,800 watts. You do the sum.', 'thinking'),
+    say('mo', 'Two fat tails from the meter to the main switch, and the main earth to the earth bar. Then each circuit gets a breaker of its own. Its blue goes on that same breaker, never the one next door.'),
+    say('mo', 'A breaker’s a fuse you can switch back on. Same rule as the shed: it has to carry the load, and it’s there to save the cable. Lights sip, so a 6 does them. Read the kettle’s watts and the tag on its cable, do the sum, and pick something in between.', 'thinking'),
   ],
-  debrief: 'The **consumer unit** (switchboard, fuse box, fuse board) takes one big supply and splits it into small ones. The **main switch** turns off the lot. Each **breaker** guards one cable and trips if that cable is overloaded or shorted. Neutrals share the **neutral bar**, earths share the **earth bar**. Split the circuits and one fault costs you one room, not the whole house.',
-  realLife: 'Fitting or replacing a consumer unit is notifiable work in England and Wales, and the tails stay live unless the supplier’s fuse is pulled, even with the main switch off. This one is always a job for a registered electrician. Knowing your way round the front of it, though, is for everybody.',
+  debrief: '**One big supply, split into small circuits, each with its own breaker.** The **main switch** turns off the lot. Each **breaker** guards one cable: big enough for the load, but never bigger than the cable can carry. On a board like this, each circuit’s **neutral goes on its own breaker**, because that breaker counts the current out and counts it back. The earths all meet on one **earth bar**. One fault now costs you one circuit, not the whole house.',
+  realLife: 'Fitting or replacing a consumer unit is notifiable in England and Wales, and the tails stay live even with the main switch off, so it’s always a job for a registered electrician. They also slide a green and yellow sleeve over every bare earth where it leaves the cable. We leave those off to keep the picture clear.',
   outro: [
     say('gethin', 'So if the trombones trip it now…', 'thinking'),
     say('mo', 'You lose the sockets and keep the lights. You’ll be able to see who did it.', 'cheeky'),
@@ -101,7 +103,7 @@ export const theBoard: WiringLevel = {
     { id: 'meter', type: 'supply', x: 140, y: 210, label: 'Meter and main fuse', props: {} },
     { id: 'cu', type: 'consumer-unit', x: 590, y: 610, props: { ways: [
       { id: 'W1', label: 'Lights', kind: 'rcbo', rating: 6, curve: 'B' },
-      { id: 'W2', label: 'Sockets', kind: 'rcbo', rating: 20, curve: 'B' },
+      { id: 'W2', label: 'Sockets', kind: 'rcbo', rating: 6, ratingOptions: [6, 16, 20, 32], curve: 'B' },
       { id: 'W3', label: 'Spare', kind: 'spare', rating: 0 },
     ] } },
     { id: 'hall', type: 'light', x: 1140, y: 240, label: 'Hall light', props: { watts: 9 } },
@@ -115,7 +117,7 @@ export const theBoard: WiringLevel = {
     { id: 'lights', kind: 'twin-earth', csa: 1.5, lengthM: 12, cores: twin, surface: false, path: [[705, 40], [1140, 40]],
       ends: [{ x: 705, y: 340, angle: 90, tag: 'To hall light' }, { x: 1140, y: 75, angle: 90, landed: on('hall'), locked: true }] },
     { id: 'power', kind: 'twin-earth', csa: 2.5, lengthM: 10, cores: twin, surface: false, path: [[1140, 450]],
-      ends: [{ x: 890, y: 450, angle: 180, tag: 'To sockets' }, { x: 1140, y: 510, angle: 90, landed: on('sock'), locked: true }] },
+      ends: [{ x: 890, y: 450, angle: 180, tag: 'To sockets' }, { x: 1140, y: 510, angle: 90, tag: '2.5 mm², carries 27 A', landed: on('sock'), locked: true }] },
   ],
   goals: [
     { id: 'main', text: 'The meter tails feed the main switch', kind: 'polarity', device: 'cu',
@@ -124,19 +126,25 @@ export const theBoard: WiringLevel = {
       hint: 'Every earth in the house meets on this bar. If the bar isn’t connected back to the supply, none of them lead anywhere.' },
     { id: 'lights', text: 'The Lights breaker runs the hall light', kind: 'truth-table',
       rows: [{ set: {}, working: ['hall'] }, { set: { 'cu.W1': false }, dead: ['hall'], working: ['sock'] }],
-      hint: 'The thinner cable, tagged for the light, belongs on the 6 A breaker. Line, neutral and earth all go to the same way.' },
-    { id: 'power', text: 'The Sockets breaker suits the socket cable', kind: 'rating-ok', device: 'cu', way: 'W2', circuit: ['power'],
-      hint: '2,800 ÷ 230 is about 12 amps. That won’t fit through a 6 A breaker, so the cable tagged for the sockets goes on the 20.' },
+      hint: 'The thinner cable, tagged for the light, belongs on the breaker marked Lights. Line, neutral and earth all go to the same way.' },
+    { id: 'power', text: 'The Sockets breaker suits the kettle and the cable', kind: 'rating-ok', device: 'cu', way: 'W2', circuit: ['power'],
+      hint: '2,800 ÷ 230 is about 12 amps, so a 6 trips before the tea’s brewed. The cable is good for 27, so a 32 would let it cook. Tap the number on the Sockets breaker and pick one in between.' },
     { id: 'quiet', text: 'Nothing trips', kind: 'no-trip',
       hint: 'An RCBO counts the current out on its line and back on its own neutral. If a neutral is on its neighbour’s terminal, the sums don’t add up and it trips.' },
+    inspected('It all works, but I wouldn’t leave Gethin with it. Every bare wire goes to its own breaker’s earth, and nothing stays loose. A kettle boils perfectly well with a live case.'),
   ],
   hints: [
     'Follow the power: meter, main switch, breaker, room. And every earth goes to the earth bar.',
     'Read the tags. The two thick tails go to the main switch, on the left of the board. Each circuit keeps its three cores on one way.',
-    'Tails: brown to main L, blue to main N. Main earth to the earth bar on the left. Hall light to W1, sockets to W2: brown to L, blue to N, bare to earth.',
+    'Tails: brown to main L, blue to main N. Main earth to the earth bar on the left. Hall light to the Lights breaker, sockets to the Sockets breaker: brown L, blue N, bare earth. Then make the Sockets one a 20.',
+  ],
+  coach: [
+    { text: 'Tails first. The main switch has two terminals on top, and they aren’t marked, so I’ll show you. Brown goes here: line in.', point: 'cu.IN.L', until: { landed: 'tails:1:L' } },
+    { text: 'And blue beside it: neutral in. Everything in the house comes through these two.', point: 'cu.IN.N', until: { landed: 'tails:1:N' } },
   ],
   solution: {
     landings: { 'tails:1:L': 'cu.IN.L', 'tails:1:N': 'cu.IN.N', 'main:1:E': 'cu.IN.E', ...ends('lights', 0, way('W1')), ...ends('power', 0, way('W2')) },
+    ratings: { 'cu.W2': 20 },
   },
 };
 
@@ -149,7 +157,7 @@ export const deadCertain: WiringLevel = {
     say('mo', 'Off. Lock. Prove the tester. Test it dead. Prove the tester again. Then, and only then, your hands go in.', 'thinking'),
     say('mo', 'The board says that breaker’s the front room. Boards say a lot of things.', 'worried'),
   ],
-  debrief: '**Off, lock, prove, test, prove.** Switch it off. Lock it so nobody can switch it back. Prove your tester on a proving unit. Test all three pairs: line to neutral, line to earth, neutral to earth. Prove the tester again, in case it died halfway. The label on that board was wrong. **The label didn’t keep you safe. The test did.**',
+  debrief: '**It was the test that kept you safe, not the label.** So: off, lock, prove, test, prove. Switch it off. Lock it so nobody can switch it back. Prove your tester on a proving unit. Test all three pairs: line to neutral, line to earth, neutral to earth. Then prove the tester again, in case it died halfway.',
   realLife: 'This is how every good electrician works, every time. In England, swapping a damaged socket like for like isn’t notifiable, but it still has to be done safely and tested after. If you haven’t got the lock, the two-pole tester and the proving unit, you haven’t got the job. A plug-in socket tester or a voltage stick is not proof that anything is dead.',
   outro: [
     say('priya', 'I wish everybody did it like that. I’d have a quieter Saturday.', 'proud'),
@@ -186,14 +194,13 @@ export const deadCertain: WiringLevel = {
   ],
   instruments: ['voltage-indicator', 'proving-unit'],
   goals: [
-    { id: 'safe', text: 'Safely isolated before any wire was touched', kind: 'isolated-first',
-      hint: 'Off, lock, prove, test three ways, prove. All of it, in that order, on the breaker that really feeds this socket, before you move a single core. Start the job again and take it slowly.' },
+    { id: 'isolated', text: 'Safely isolated before any wire was touched', kind: 'isolated-first',
+      hint: 'Off, lock, prove, test three ways, prove. All of it, in that order, on the breaker that really feeds this socket, before you move a single core. Go back to the board and do it properly from here.' },
     { id: 'works', text: 'The new socket works', kind: 'works', device: 'new',
       hint: 'All three cores move across from the old socket to the same terminals on the new one.' },
     { id: 'polarity', text: 'Line and neutral the right way round', kind: 'polarity', device: 'new',
       hint: 'Brown to L, blue to N. Swapped over, things still run, but their switches and fuses are on the wrong side and they stay live when they’re off.' },
-    { id: 'earth', text: 'The new socket is earthed', kind: 'earthed', device: 'new',
-      hint: 'The bare one is the earth. It matters more than the other two put together.' },
+    inspected('The new socket would run a lamp with no earth at all, and nobody would know until the bad day. All three cores, all the way home, and nothing left loose.'),
   ],
   hints: [
     'Don’t touch the socket yet. Everything starts at the consumer unit, and finishes with the tester.',
@@ -220,7 +227,7 @@ export const spotTheBodge: SpotLevel = {
     say('des', 'That’s atmosphere, that is.', 'cheeky'),
     say('mo', 'Eight things in this kitchen could hurt someone. Find them. And don’t go condemning anything that’s fine, or he’ll charge me for it.', 'thinking'),
   ],
-  debrief: 'Most electrical danger shows itself first: **scorch marks, damaged flex, broken covers, heat, buzzing, a smell of fish or burning**. And most of it is boring. Too much on one socket, or a flex somebody meant to replace. Look with your eyes. Leave the screws alone.',
+  debrief: '**Most electrical danger shows itself before it bites.** Look for scorch marks, damaged flex, broken covers, heat, buzzing, or a smell of fish or burning. And most of it is boring: too much on one socket, or a flex somebody meant to replace. Look with your eyes. Leave the screws alone.',
   realLife: 'If you find any of these at home, stop using it and switch the circuit off if you can do that safely. Then call a registered electrician. In England, Scotland and Wales, landlords have to have the electrics in a rented home inspected at least every five years.',
   outro: [
     say('des', 'All right, all right. How much?', 'worried'),

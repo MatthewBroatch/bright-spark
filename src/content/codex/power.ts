@@ -85,10 +85,10 @@ export const power: CodexEntry[] = [
     oneLiner: 'A plug and socket that got married.',
     body: [
       'For things that are wired in for good: boilers, extractor fans, towel rails. It has a fuse like a plug, and usually a switch and a neon.',
-      '**Supply** is from the house, **load** goes to the appliance. Get them crossed and it works, but the switch and fuse leave part of it live.',
+      '**Supply** is from the house, **load** goes to the appliance. Switched off, the load side is dead. The supply side behind the plate is **still live**, so opening one means isolating the circuit at the board and proving it.',
     ],
     diagram: { art: 'fcu', pins: [
-      { id: 'supply', label: 'Supply', text: 'From the circuit.' }, { id: 'load', label: 'Load', text: 'To the appliance, through the switch and fuse.' },
+      { id: 'supply', label: 'Supply', text: 'From the circuit. Live even when it’s switched off.' }, { id: 'load', label: 'Load', text: 'To the appliance, through the switch and fuse.' },
       { id: 'fuse', label: 'Fuse', text: 'In a little drawer at the front.' }, { id: 'switch', label: 'Switch', text: 'Breaks line and neutral together on most units.' }, { id: 'E', label: 'Earth', text: 'Both earths, joined. Never switched.' },
     ] },
     related: ['spur', 'fuse-types', 'plug'],

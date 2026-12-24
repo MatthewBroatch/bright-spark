@@ -14,7 +14,7 @@ export const board: CodexEntry[] = [
       { id: 'main-switch', label: 'Main switch', text: 'Breaks line and neutral to every circuit at once.' },
       { id: 'busbar', label: 'Busbar', text: 'A copper comb feeding line to every breaker.' },
       { id: 'rcbo', label: 'RCBO', text: 'One circuit’s breaker and RCD in one body.' },
-      { id: 'neutral-bar', label: 'Neutral bar', text: 'Where the neutrals come home.' },
+      { id: 'neutral-bar', label: 'Neutral bar', text: 'Where the neutrals come home. With RCBOs, each circuit’s neutral goes through its own RCBO first.' },
       { id: 'earth-bar', label: 'Earth bar', text: 'Every circuit’s earth meets here, then goes to the main earth.' },
       { id: 'blank', label: 'Blank', text: 'Fills an unused gap, so nobody can touch what’s behind.' },
     ] },
@@ -27,7 +27,7 @@ export const board: CodexEntry[] = [
     body: [
       'A cable comes in from the street to the **main fuse**, in a sealed block called the cut-out. Then come the **meter** and two thick **tails** to your consumer unit.',
       'The fuse and the incoming cable belong to the network operator. The meter belongs to your energy supplier. From the consumer unit onwards it’s yours.',
-      'Never break those seals or pull that fuse, even if it looks easy. If anything here is hot, buzzing, scorched or damaged, stay clear and ring **105**. It’s free, and it puts you through to your local network.',
+      'Never break those seals or pull that fuse, even if it looks easy. If anything here is hot, buzzing, scorched or damaged, stay clear and ring your network operator. In England, Scotland and Wales that’s **105**, free. In Northern Ireland it’s NIE Networks on **03457 643 643**.',
     ],
     diagram: { art: 'supply', pins: [
       { id: 'L', label: 'Line tail', text: 'Live all the time.' }, { id: 'N', label: 'Neutral tail', text: 'The way back to the street.' }, { id: 'E', label: 'Supply earth', text: 'Goes to the main earthing terminal.' },

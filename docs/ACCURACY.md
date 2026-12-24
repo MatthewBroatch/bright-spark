@@ -28,6 +28,9 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 | Colours: new ones allowed from 31 March 2004, required after 31 March 2006 | IET |
 | Safe isolation order, two-pole tester, proving unit, three dead tests, short bare probe tips | HSE GS38 [6], ESF Best Practice Guide 2 [7] |
 | Voltage sticks and multimeters are not for proving dead. Borrowed neutrals are not permitted. Main switch breaks line and neutral | [6], [7] |
+| With the main switch off, the incoming supply conductors to it stay live. Lock off whatever you isolated with, and keep the key | [7] |
+| 105 covers England, Scotland and Wales. Northern Ireland rings NIE Networks, 03457 643 643, day or night | powercut105.com, NIE Networks contact page (both read December 2026) |
+| Earth wires are marked with green and yellow only, and a bare one is marked with sleeve or tape | NICEIC article on Section 514, via Voltimum [9] |
 | Electric shock: don't touch, turn off, or push the limb away with something wooden while standing on dry insulation, then check breathing, 999 or 112 | St John Ambulance, reviewed April 2025 |
 | Home checks: every 10 years if you own it, at least every 5 if rented | ESF |
 | Ring circuits: planned during the war, adopted after it, to save copper | IET *Wiring Matters*, May 2020 [8] |
@@ -38,9 +41,12 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 - Insulation test at 500 V DC with 1 MΩ minimum, and the order of dead then live tests.
 - An unfused spur may feed one single or double socket, or one fixed appliance.
 - 100 m² for one ring is a rule of thumb.
+- Each circuit's neutral goes to its own RCBO, not a shared bar or the one next door. From an RCBO maker's guide (viox.com). It also follows from how an RCBO works, and [7] says borrowed neutrals are not permitted.
+- A fused spur's supply side stays live when it is switched off, and wiring the appliance side to supply can leave the fuse live. This follows from the switch sitting between the two sides. We found only a trade forum saying it outright, not a maker's sheet.
+- The bare earth in twin and earth is sleeved wherever it leaves the sheath. [9] gives the general rule, not this cable by name.
 - Twin and earth ratings, clipped or in plaster (Method C): 1.5 mm² 20 A, 2.5 mm² 27 A, 4 mm² 37 A, 6 mm² 47 A, 10 mm² 64 A.
 - Wales also counts new wiring in kitchens and outdoors as notifiable. We read a copy of the document, not the gov.wales page.
-- EICR codes C1, C2, C3 and FI, main bonding, the 105 number, IP digit meanings: common trade knowledge, not looked up one by one.
+- EICR codes C1, C2, C3 and FI, main bonding, IP digit meanings: common trade knowledge, not looked up one by one.
 
 ## Could not confirm, so the game does not say it
 
@@ -64,6 +70,10 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 - *The Lamp & Flag* is a pub. Business premises have their own duties, and the job says so.
 - The isolation job tests one socket. In life you test every point you are about to touch.
 
+- Mo's inspection looks for live metal, missing earths and live loose ends. A real one also tests earth continuity, insulation, polarity, loop impedance and RCD times, and is written up on a certificate.
+- Bare earths are drawn without their green and yellow sleeves, so the wires stay easy to follow. *The Board* and *One Way* both say real ones get them. *Up and Down* says the black and grey get brown sleeves in life; the job only asks for the blue.
+- *The Big Switch-On* starts with Mo having locked the board off. In life you put your own padlock on and keep the key. The job makes you prove it dead yourself.
+
 ## Sources
 
 1. https://select.org.uk/common/uploaded%20files/Technical/FreeDownloads/2026_Amendment_4_Whats_New.pdf
@@ -74,3 +84,4 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 6. https://www.hse.gov.uk/pubns/priced/gs38.pdf
 7. https://www.electricalsafetyfirst.org.uk/media/1p4m1emh/best_practice-guide-2_issue-43_updated.pdf
 8. https://electrical.theiet.org/wiring-matters/years/2020/80-may-2020/back-to-the-forum/
+9. https://www.voltimum.co.uk/articles/identification-electrical-wiring

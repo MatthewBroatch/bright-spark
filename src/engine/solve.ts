@@ -265,18 +265,18 @@ export function solve(inst: Installation): Solution {
 /** Drop solver dust so the UI never shows 0.0000001 V. */
 const clean = (x: number) => (Math.abs(x) < 1e-6 ? 0 : x);
 
-/** Volts and amps a person would get, standing on the ground and touching this node. */
-export function shockAt(c: Circuit, v: Float64Array, node: number): boolean {
-  if (Math.abs(v[node]) <= DANGER_VOLTS) return false;
+/** Amps through a person standing on the ground and touching this node, or 0 when they would come to no harm. */
+export function shockAt(c: Circuit, v: Float64Array, node: number): number {
+  if (Math.abs(v[node]) <= DANGER_VOLTS) return 0;
   const count = c.net.branches.length;
   const body = c.net.join(node, GROUND, 2000);
   const amps = Math.abs(c.net.amps(c.net.solve(), body));
   c.net.branches.length = count;
-  return amps > 0.005;
+  return amps > 0.005 ? amps : 0;
 }
 
 export function isLive(inst: Installation, terminal: TerminalRef): boolean {
   const { circuit, v } = settle(inst);
   const node = circuit.net.index.get(terminal);
-  return node !== undefined && shockAt(circuit, v, node);
+  return node !== undefined && shockAt(circuit, v, node) > 0;
 }

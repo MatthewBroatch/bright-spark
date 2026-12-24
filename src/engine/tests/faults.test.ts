@@ -134,7 +134,10 @@ describe('safe isolation', () => {
   test('leaving out any one step fails', () => {
     good.forEach((_, i) => expect(ok([...good.filter((__, k) => k !== i), touch])).toBe(false));
   });
-  test('touching first, then doing it all, is too late', () => expect(ok([touch, ...good, touch])).toBe(false));
+  test('touching first, then doing it all, passes late', () => {
+    expect(engine.checkGoals(level, engine.createInstallation(level), [touch, ...good, touch])).toEqual([{ id: 'iso', pass: true, late: true }]);
+    expect(ok([touch, ...good.slice(0, -1), touch])).toBe(false);
+  });
   test('isolating the wrong circuit fails', () => {
     const wrong = [{ ...off, way: 'W2' }, { ...lock, way: 'W2' }, prove, ...tests, prove, touch] as Action[];
     expect(ok(wrong)).toBe(false);

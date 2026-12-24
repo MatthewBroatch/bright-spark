@@ -10,6 +10,7 @@ import { sound } from '../audio/sound';
 import { Portrait } from '../portraits/Portrait';
 import { person } from './Chat';
 import { Flow, Hand, Lever, Lock, Point, Redo, Reset, Tick, Undo } from '../common/icons';
+import { isolationNow } from './isolationNow';
 
 export function MoBubble() {
   const { said, level, coach, phase, shocks, toast } = useBoard(), step = level.coach?.[coach], show = phase === 'sequence' ? said : said ?? (step ? { text: step.text, mood: 'happy' as const } : null);
@@ -73,8 +74,8 @@ export function PowerButton() {
 const ISO: Record<string, string> = { off: 'Switch the circuit off', lock: 'Padlock and tag it', 'prove-before': 'Prove the tester works', 'dead-ln': 'Test line to neutral', 'dead-le': 'Test line to earth', 'dead-ne': 'Test neutral to earth', 'prove-after': 'Prove the tester again' };
 export function Isolation() {
   const { level, log } = useBoard(); if (!level.startsLive && !level.goals.some(g => g.kind === 'isolated-first')) return null;
-  const r = engine.isolation(level, log);
-  return <div className="iso"><b>Safe isolation</b><ol>{r.steps.map(s => <li key={s.id} className={s.done ? 'done' : ''}><i>{s.done ? '✓' : ''}</i>{ISO[s.id]}</li>)}</ol></div>;
+  const { report: r, again } = isolationNow(level, log);
+  return <div className="iso"><b>{again && !r.complete ? 'It’s been switched on since. Isolate it again before you touch it.' : 'Safe isolation'}</b><ol>{r.steps.map(s => <li key={s.id} className={s.done ? 'done' : ''}><i>{s.done ? '✓' : ''}</i>{ISO[s.id]}</li>)}</ol></div>;
 }
 export function Tester() {
   const { instrument, reading, proved, probes, powered } = useBoard(); if (!instrument) return null;

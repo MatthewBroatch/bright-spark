@@ -1,5 +1,5 @@
 import type { PlaceLevel, WiringLevel } from '../../shared/types';
-import { ends, flex, on, say, twin, way } from '../kit';
+import { ends, flex, inspected, on, say, twin, way } from '../kit';
 
 export const ringMain: WiringLevel = {
   id: 'ring-main', kind: 'wiring', chapter: 'ring', title: 'Ring Ring', address: 'No. 9', client: 'gethin',
@@ -7,9 +7,9 @@ export const ringMain: WiringLevel = {
   intro: [
     say('gethin', 'Number nine’s been empty since the summer, so the band rehearses here. Three sockets. Heater, kettle, and the big amplifier for the quiet bits.', 'happy'),
     say('mo', 'Then we’ll want a ring. The cable leaves the board, visits every socket and comes home again. So every socket is fed from both directions.', 'thinking'),
-    say('mo', 'My mate’s done as far as the second socket. Finish the loop. And I mean finish it.'),
+    say('mo', 'My mate’s done as far as the second socket. The tag on each loose end says where the cable goes next, not where to plug it in. Finish the loop. And I mean finish it.'),
   ],
-  debrief: 'In a **ring final circuit** each socket is fed two ways round, so the current splits and shares. That’s how **2.5 mm²** cable rated around 27 amps can sit safely behind a **32 amp** breaker. Leave the ring open and every socket still works, but one leg can end up carrying far more than its share. Nothing tells you. Only a test does.',
+  debrief: '**A ring has to come all the way home.** Each socket is then fed two ways round, so the current splits and shares. That’s how **2.5 mm²** cable rated around 27 amps can sit safely behind a **32 amp** breaker. Leave the ring open and every socket still works, but one leg can end up carrying far more than its share. Nothing tells you. Only a test does.',
   realLife: 'Britain took to rings after the war. Copper was short, a lot of homes needed building, and one loop used less cable than a separate run to every socket. A new ring is a new circuit, so it’s notifiable in England. An electrician tests all three loops, line, neutral and earth, from the board before switching on.',
   outro: [
     say('gethin', 'From the top, boys! “Silent Night”! With feeling!', 'proud'),
@@ -53,12 +53,11 @@ export const ringMain: WiringLevel = {
       hint: 'Trace it back: socket 3 needs line and neutral from somewhere. Socket 2 is its nearest neighbour.' },
     { id: 'polarity', text: 'Brown to L, blue to N at socket 3', kind: 'polarity', device: 's3',
       hint: 'Two browns on L, two blues on N. A pair swapped at one socket shorts the ring, or turns everything after it back to front.' },
-    { id: 'earth', text: 'Socket 3 is earthed', kind: 'earthed', device: 's3',
-      hint: 'The bare wires make a ring too. Both of them go on the earth terminal.' },
     { id: 'ring', text: 'Line, neutral and earth all make a complete ring', kind: 'ring', cables: ['c1', 'c2', 'c3', 'c4'],
       hint: 'It all works, so it looks finished. But a ring has to come home. Check the last cable is landed at the board as well as at the socket, all three cores.' },
     { id: 'quiet', text: 'Nothing trips with everything running', kind: 'no-trip',
       hint: 'If it goes bang, a brown and a blue have met. If it trips quietly, look for a core on the wrong terminal.' },
+    inspected('The earths make a ring too, and every socket needs one. The amplifier will play all night without it. That’s what makes it dangerous.'),
   ],
   hints: [
     'You should be able to walk your finger along the cable from the board, through every socket and back to the board.',
@@ -74,11 +73,11 @@ export const spur: WiringLevel = {
   intro: [
     say('nan', 'My sister Comfort is in Accra for the winter. She has asked me to mind her new boiler. She has left nine pages of notes.', 'happy'),
     say('mo', 'A boiler’s wired in, not plugged in, so it wants a fused connection unit. Think of it as a plug and socket that got married. A switch and a fuse, and nobody can unplug it.', 'thinking'),
-    say('mo', 'Two sides. Supply is from the house, load is to the boiler. Swap them and the switch and fuse stop protecting what they’re meant to.'),
+    say('mo', 'Two sides. Supply is from the house, load is to the boiler. The switch only kills the load side. Supply stays live behind that plate, on or off, so nothing of the boiler’s goes there.', 'thinking'),
     say('mo', 'And there’s a fuse to choose, same as a plug. The boiler has its watts on it. You know the sum.', 'cheeky'),
   ],
-  debrief: 'A **spur** is a branch off the ring. The **fused connection unit** gives one fixed appliance a switch and a small fuse of its own. **Supply** comes from the house, **load** goes to the appliance. The little fuse is there for the thin flex, because the 32 amp breaker would let that flex melt without so much as a flicker.',
-  realLife: 'One cable off a ring socket may feed one single or double socket, or one fixed appliance. Don’t string more on the end. Follow the boiler maker’s instructions for the fuse: most ask for 3 amps. Adding a spur isn’t notifiable in England unless it’s inside a bathroom’s special zones, but Wales is stricter about kitchens. The gas side is for a Gas Safe engineer, always.',
+  debrief: '**Switched off isn’t dead: a spur’s supply side is always live.** The switch only kills the **load** side, which is where the boiler belongs. A **spur** is a branch off the ring, and the **fused connection unit** gives one fixed appliance a switch and a small fuse of its own. That fuse is there for the thin flex. The 32 amp breaker would let it melt without so much as a flicker.',
+  realLife: 'One cable off a ring socket may feed one single or double socket, or one fixed appliance. Don’t string more on the end. Follow the boiler maker’s instructions for the fuse: most ask for 3 amps. Nobody opens a spur because its switch is off: isolate the circuit at the board and prove it dead. Adding one isn’t notifiable in England outside a bathroom’s zones, but Wales is stricter about kitchens. The gas side is for a Gas Safe engineer, always.',
   outro: [
     say('nan', 'Page seven says to thank the electrician and offer a biscuit.', 'happy'),
     say('mo', 'What’s page eight?', 'thinking'),
@@ -118,17 +117,17 @@ export const spur: WiringLevel = {
       ends: [{ x: 1205, y: 230, angle: 180, tag: 'To the boiler' }, { x: 760, y: 505, angle: 90, landed: on('boiler'), locked: true }] },
   ],
   goals: [
-    { id: 'works', text: 'The spur’s switch controls the boiler', kind: 'truth-table',
-      rows: [{ set: { fcu: true }, working: ['boiler'] }, { set: { fcu: false }, dead: ['boiler'] }],
+    { id: 'works', text: 'The boiler runs', kind: 'works', device: 'boiler',
       hint: 'Power goes in on the supply side, through the switch and fuse, and out on the load side to the flex.' },
+    { id: 'isolated', text: 'Spur switched off, the boiler is completely dead', kind: 'isolated-by', device: 'boiler', switch: 'fcu',
+      hint: 'Something still reaches the boiler with the spur switched off. Its brown and its blue both belong on the load side. Whatever sits on supply stays live, and dodges the fuse as well.' },
     { id: 'side', text: 'The house feeds the supply side', kind: 'joined', a: 'sock.L', b: 'fcu.IN.L',
-      hint: 'It works either way round, so this one hides. Supply is from the house. Swap them and the terminals behind the plate stay live when the switch is off.' },
+      hint: 'It works either way round, so this one hides. Supply is from the house, and it’s always live. Swap the two sides and the little fuse can stay live with the switch off, waiting for whoever comes to change it.' },
     { id: 'polarity', text: 'Line and neutral the right way round', kind: 'polarity', device: 'boiler',
       hint: 'Brown to an L, blue to an N, at both sides of the spur.' },
-    { id: 'earth', text: 'The boiler is earthed', kind: 'earthed', device: 'boiler',
-      hint: 'Bare wire from the ring and green and yellow from the flex, both on the spur’s earth terminal. And don’t forget the bare one at the socket.' },
     { id: 'fuse', text: 'A fuse to suit the boiler', kind: 'fuse-ok', device: 'fcu', expect: 3,
       hint: '120 ÷ 230 is about half an amp, and it’s on thin flex. Which of the two fuses copes with that, and still gives up before the flex does? Tap the fuse carrier.' },
+    inspected('Bare wire from the ring and green and yellow from the flex, both on the spur’s earth terminal. And don’t forget the bare one at the socket. The boiler won’t complain. It’ll just wait.'),
   ],
   hints: [
     'Start at the socket: the spur takes its power from the same terminals the ring uses.',
@@ -149,7 +148,7 @@ export const showerPower: WiringLevel = {
     say('mo', 'Because nobody did the sum. You will. It’s the one from the shed, just bigger: watts, over 230, gives you amps.', 'thinking'),
     say('mo', 'A fuse had to carry the load and save the flex. A breaker has to carry the load and save the cable. So: amps first, then the breaker, then the cable. Each one at least as big as the last.', 'thinking'),
   ],
-  debrief: 'Amps are **watts over volts**: 9,500 ÷ 230 is about 41. The breaker must be **at least the load**, so it doesn’t trip, and **no more than the cable can carry**, so the cable never cooks. Forty-one, forty-five, forty-seven. The breaker is there to protect the cable. It couldn’t care less about the shower.',
+  debrief: '**Load, then breaker, then cable: each at least as big as the last.** Amps are **watts over volts**: 9,500 ÷ 230 is about 41. Forty-one, forty-five, forty-seven. The breaker is there to protect the cable. It couldn’t care less about the shower. And that isolator cuts off the shower, but the side fed from the board is **always live** behind the plate.',
   realLife: 'Real cable sizing also allows for insulation, other cables alongside, heat and length. Cable buried in loft insulation can lose half its rating, which is why many showers end up on 10 mm². A new shower circuit is always notifiable in England and Wales, and it needs a 30 mA RCD.',
   outro: [
     say('kwame', 'Mate. MATE. It’s like being shouted at by a cloud.', 'proud'),
@@ -191,10 +190,11 @@ export const showerPower: WiringLevel = {
       hint: 'Load, breaker, cable: 41.3, then something bigger, then something bigger again. Check both lengths of cable, because the weakest one decides.' },
     { id: 'polarity', text: 'Line and neutral the right way round', kind: 'polarity', device: 'shower',
       hint: 'Brown on L and blue on N, into the supply side of the isolator and out of the load side.' },
-    { id: 'side', text: 'The board feeds the isolator’s supply side', kind: 'joined', a: 'cu.W1.L', b: 'iso.IN.L',
-      hint: 'Supply comes from the board, load goes to the shower. Swapped, it still works, and the wrong half stays live when it’s off.' },
-    { id: 'earth', text: 'The shower is earthed', kind: 'earthed', device: 'shower',
-      hint: 'Water, metal and 41 amps. Of all the earths on the street, not this one. Both bare wires on the isolator’s earth, and one at the board.' },
+    { id: 'isolated', text: 'Isolator off, the shower is completely dead', kind: 'isolated-by', device: 'shower', switch: 'iso',
+      hint: 'Something still reaches the shower with the isolator off. Its brown and its blue both belong on the load side. The side wired to the board is live whether the switch is on or off.' },
+    { id: 'side', text: 'The board’s cable is on the side marked supply', kind: 'joined', a: 'cu.W1.L', b: 'iso.IN.L', optional: true,
+      hint: 'This switch cuts both wires, so it does its job either way round. But whichever side the board feeds stays live, and the next person will trust the marks to say which. Tell them the truth.' },
+    inspected('Water, metal and 41 amps. Of all the earths on the street, not this one. Both bare wires on the isolator’s earth, one at the board, and nothing left loose.'),
   ],
   hints: [
     '9.5 kilowatts is 9,500 watts. Divide by 230 for the amps. Then pick a breaker, then the cable. Always in that order.',
@@ -221,7 +221,7 @@ export const wetZones: PlaceLevel = {
     say('mo', 'In the bath, 12 volts and fully waterproof. Zones 1 and 2, fixed things that shrug off splashes: that’s IPX4 on the label, or a higher number. Ordinary switches stay outside the zones, and a normal socket stays two and a half metres clear.', 'thinking'),
     say('mo', 'You put things where they belong. I’ll hold Des.', 'cheeky'),
   ],
-  debrief: '**Zone 0** is inside the bath: 12 volts at most, and fully waterproof. **Zone 1** is above it, up to 2.25 metres. **Zone 2** is another 0.6 metres out. In both, only suitable fixed equipment rated at least **IPX4**. Ordinary **13 A sockets** stay at least **2.5 metres** from zone 1. And everything in the room is on a 30 mA **RCD**.',
+  debrief: '**The closer to the water, the tougher the rules.** **Zone 0** is inside the bath: 12 volts at most, and fully waterproof. **Zone 1** is above it, up to 2.25 metres. **Zone 2** is another 0.6 metres out. In both, only suitable fixed equipment rated at least **IPX4**. Ordinary **13 A sockets** stay at least **2.5 metres** from zone 1. And everything in the room is on a 30 mA **RCD**.',
   realLife: 'New work inside zones 0, 1 or 2 is notifiable in England, and Wales counts more besides. Swapping something like for like isn’t, but it still has to be safe. Older books say 3 metres for sockets: the distance came down to 2.5 in 2022. Always check the maker says the fitting suits the zone.',
   outro: [
     say('des', 'What if the chandelier was a very SMALL chandelier?', 'cheeky'),

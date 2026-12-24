@@ -8,9 +8,12 @@ Works out what the player's wiring would really do. Pure TypeScript, no DOM, nev
 | `net.ts` | Solves the network. |
 | `solve.ts` | Protection, events, device results, `isLive`. |
 | `goals.ts` | Judges goals by behaviour. Never looks at the reference answer. |
+| `inspect.ts` | Mo's walk round: live metal, bare live ends, missing earths. |
+| `judge.ts` | One installation under judgement. Solves each switch position once and shares it. |
+| `names.ts` | Plain names for things, for sentences the player reads. |
 | `isolation.ts`, `instruments.ts`, `installation.ts`, `tables.ts` | Safe isolation, testers, building state and applying answers, cable data. |
 
-Tests are in `tests/`. `kit.ts` has builders for a one-line job.
+Tests are in `tests/`. `kit.ts` has builders for a one-line job. `attack.test.ts` takes every mains job, makes each possible one-wire mistake, and checks that nothing dangerous can pass. It works out "dangerous" for itself. New jobs are picked up automatically.
 
 ## The model
 
@@ -57,14 +60,24 @@ Reg: say so where it matters.
 - `cable-ok` and `rating-ok` use the label watts at 230 V, so a 9.5 kW shower counts as 41.3 A. A 2.5 mm² ring may sit on 32 A, and so may a 2.5 mm² spur off a sound ring. Any safe rating passes, not only yours: 1.5 mm² lighting on a 16 A breaker is allowed.
 - `polarity` on a lamp behind a switch is judged with the switch closed.
 - `no-trip` also needs something on the board to be powered.
-- `fault-found` goes by the last accusation. `isolated-first` needs at least one `touch`, and the dead tests must be on the circuit being worked on.
+- `fault-found` goes by the last accusation.
 - A goal about something already wired on arrival will already pass. Check the untouched board.
 - `fuse-ok` only compares ratings, so start on the wrong fuse.
+
+**Safety goals**
+- Put `safe` on every mains job. It passes when `inspect` finds nothing, and fails with the worst issue's own sentence and place, not your `hint`.
+- `inspect` tries every mix of up to six switches. Past that, it tries the mixes of the first six two-way switches, then each switch by itself. Breakers are on. If something trips, it looks at what a reset would bring back.
+- An earth must reach the main earth without help from a switch or a breaker. Double insulated appliances and lights are excused; their socket or switch is not. A fitting with nothing on its L or N (a socket taken out of use) is ignored.
+- `inspect` can be clean on arrival: a board that only trips, or isn't finished, may have nothing dangerous on it. So `safe` is never the only goal.
+- `isolated-by` needs a switch that breaks both poles (FCU, DP or cooker switch, or the main switch). A light switch can never pass it. Swapping supply and load still isolates, so it passes. Use `joined` if the side matters.
+- `isolated-first` needs at least one `touch`. Each circuit touched is judged by itself, and only tests on that circuit count. With the main switch off, any terminal on the board will do.
+- Touching a wire (or getting a shock) before the circuit is proved dead is a slip. The breaker and padlock still count, but the proving and testing start again. A full isolation after that passes with `late: true`.
 
 **Faults**
 - A bad core or nail sits half way along its cable.
 - `core-to-core` below about 0.5 Ω bangs on any circuit. From about 10 Ω to 7 kΩ, line to earth trips an RCD quietly. Above that only an insulation test finds it.
 - A neutral to earth fault trips an RCBO only while current is flowing.
+- An earth core on a live terminal bangs or trips only if its other end finds a way back to earth or neutral. If it only meets a case or a switch box, no current flows, nothing trips, and the metal sits at 230 V. That is what real life does, and why `inspect` exists.
 - `caseFault` with a good earth blows the fuse or trips the breaker. With no earth it does nothing except raise `case-live`.
 
 ## Where the numbers come from

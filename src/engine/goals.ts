@@ -1,90 +1,15 @@
 /** Judges what the wiring DOES. Nothing here ever looks at the level's reference answer. */
-import type { Action, CoreEndRef, DeviceSpec, Goal, GoalResult, Installation, Positions, SimEvent, WiringLevel } from '../shared/types';
-import { build, earthTerminal, isMultiway, isSwitch, poles, switchedTerminals, type BuildOptions, type Circuit } from './circuit';
-import { cloneInstallation } from './installation';
-import { isolation } from './isolation';
-import { deviceResults, settle, type Settled } from './solve';
+import type { Action, CoreEndRef, DeviceSpec, Goal, GoalResult, Installation, WiringLevel } from '../shared/types';
+import { build, earthTerminal, isMultiway, isSwitch, poles, switchedTerminals } from './circuit';
+import { findIssues } from './inspect';
+import { isolationStory } from './isolation';
+import { GOOD_JOINT, Judge, UNPOWERED } from './judge';
+import { capital, nameOf } from './names';
+import { terminalsOf } from '../shared/devices';
+import { deviceResults } from './solve';
 import { capacityFor } from './tables';
 
 const DARK = 0.02;
-const GOOD_JOINT = 5;                 // ohms: above this a "connection" isn't one
-const TROUBLE: SimEvent['kind'][] = ['mcb-trip', 'rcd-trip', 'fuse-blown', 'main-fuse-blown', 'bang', 'bulb-blown'];
-const UNPOWERED: BuildOptions = { powered: false, originLinked: false, loads: false };
-
-interface Run extends Settled { trouble: boolean; working: Set<string>; level: (id: string) => number }
-
-class Judge {
-  private runs = new Map<string, Run>();
-  private multiways: string[];
-  constructor(readonly level: WiringLevel, readonly inst: Installation, readonly log: Action[]) {
-    this.multiways = Object.values(inst.devices).filter(d => isMultiway(d.spec.type)).map(d => d.spec.id);
-  }
-
-  /** The player's wiring with everything switched on, padlocks off, trips reset, then `set` applied. */
-  positioned(set: Positions): Installation {
-    const inst = cloneInstallation(this.inst);
-    for (const { spec, state } of Object.values(inst.devices)) {
-      state.on = true;
-      state.boardRcdTripped = false;
-      state.blown = state.blown && spec.state?.blown === true;     // blown today: judge the wiring, not the bang
-      for (const w of Object.keys(state.ways)) state.ways[w] = { on: true };
-    }
-    for (const [ref, on] of Object.entries(set)) {
-      const device = inst.devices[ref];
-      const dot = ref.indexOf('.');
-      if (device) device.state.on = on;
-      else if (dot > 0) {
-        const way = inst.devices[ref.slice(0, dot)]?.state.ways[ref.slice(dot + 1)];
-        if (way) way.on = on;
-      }
-    }
-    return inst;
-  }
-
-  run(set: Positions = {}): Run {
-    const key = JSON.stringify(Object.entries(set).sort());
-    let run = this.runs.get(key);
-    if (!run) {
-      const s = settle(this.positioned(set));
-      const results = deviceResults(s.circuit, s.v, s.settled);
-      const batteryShort = s.circuit.batteries.some(b => Math.abs(s.circuit.net.amps(s.v, b.branch)) > 20);
-      run = {
-        ...s,
-        trouble: batteryShort || s.events.some(e => TROUBLE.includes(e.kind)),
-        working: new Set(Object.keys(results).filter(id => results[id].working)),
-        level: id => results[id]?.level ?? 0,
-      };
-      this.runs.set(key, run);
-    }
-    return run;
-  }
-
-  /** Every combination of the named switches (capped, since each one is a full solve). */
-  combos(ids: string[]): Positions[] {
-    const few = ids.slice(0, 6);
-    return Array.from({ length: 1 << few.length }, (_, bits) => Object.fromEntries(few.map((id, i) => [id, !((bits >> i) & 1)])));
-  }
-
-  /** "Everything on" has several versions once two-way switches are involved. */
-  everythingOn(except: string[] = []): Positions[] { return this.combos(this.multiways.filter(id => !except.includes(id))); }
-
-  busiest(): Positions {
-    return this.everythingOn().reduce((a, b) => (this.run(b).working.size > this.run(a).working.size ? b : a));
-  }
-
-  passive(set: Positions, options: BuildOptions = {}): { c: Circuit; group: Int32Array; same: (a: string | number, b: string | number) => boolean } {
-    const c = build(this.positioned(set), { ...UNPOWERED, ...options });
-    const group = c.net.groups(GOOD_JOINT);
-    const id = (x: string | number) => (typeof x === 'number' ? x : c.net.index.get(x));
-    return {
-      c, group,
-      same: (a, b) => {
-        const [i, j] = [id(a), id(b)];
-        return i !== undefined && j !== undefined && group[i] === group[j];
-      },
-    };
-  }
-}
 
 type Of<K extends Goal['kind']> = Extract<Goal, { kind: K }>;
 
@@ -336,7 +261,57 @@ function joined(j: Judge, a: string, b: string): boolean {
   return x !== undefined && y !== undefined && c.net.ohms(x, y) <= 0.5;
 }
 
-function judgeGoal(j: Judge, g: Goal): { pass: boolean; why?: string } {
+/** A leak bigger than this many ohms can't push a dangerous current through a person. */
+const LEAK_PATH = 44_000;
+
+/** With the switch off, is either pole of the device still joined to the supply? */
+function isolatedBy(j: Judge, spec: DeviceSpec, by: DeviceSpec): Verdict {
+  const p = poles(spec);
+  if (!p) return { pass: false };
+  const at = (t: string) => `${spec.id}.${t}`;
+  let fed = false;
+  for (const others of j.everythingOn([by.id])) {
+    const on = j.passive({ ...others, [by.id]: true });
+    if (p.line.some(t => on.c.lines.some(r => on.same(at(t), r))) && p.neutral.some(t => on.c.neutrals.some(r => on.same(at(t), r)))) fed = true;
+
+    const c = build(j.positioned({ ...others, [by.id]: false }), { powered: false, originLinked: false });
+    // Its own element joins its two poles, and everyone else's joins line to neutral, so look along bare copper first.
+    const own = c.loads.get(spec.id)?.branch;
+    const loads = new Set([...c.loads.values()].map(l => l.branch));
+    for (const group of [c.net.groups(GOOD_JOINT, i => loads.has(i)), c.net.groups(LEAK_PATH, i => i === own)]) {
+      const from = (refs: number[]) => (n: number) => refs.some(r => group[r] === group[n]);
+      const fromLine = from(c.lines), fromHome = from([...c.neutrals, ...c.earths]);
+      for (const pole of [...p.line, ...p.neutral].map(t => c.net.node(at(t)))) {
+        if (!fromLine(pole) && !fromHome(pole)) continue;
+        // The mix-up is at the switch if one of its own terminals is on the path. Otherwise the wire misses the switch altogether.
+        const crossing = terminalsOf(by).map(t => `${by.id}.${t.id}`).find(t => group[c.net.node(t)] === group[pole]);
+        return {
+          pass: false, at: crossing ?? c.net.names[pole],
+          why: `With ${nameOf(by)} off, ${fromLine(pole) ? 'the line still gets' : 'the neutral is still joined'} through to ${nameOf(spec)}.`,
+        };
+      }
+    }
+  }
+  if (fed) return { pass: true };
+  return { pass: false, only: true, at: at(p.line[0]), why: `${capital(nameOf(spec))} isn’t fed yet, so there is nothing for ${nameOf(by)} to switch off.` };
+}
+
+interface Verdict extends Partial<Pick<GoalResult, 'at' | 'late'>> {
+  pass: boolean;
+  /** What went wrong this time. Said before the level's own hint, or instead of it when `only`. */
+  why?: string;
+  only?: boolean;
+}
+
+function isolatedFirst(j: Judge): Verdict {
+  const { report, slipped } = isolationStory(j.level, j.log);
+  if (!report.complete) {
+    return { pass: false, why: slipped ? 'A wire was touched before the circuit was proved dead. Isolate it fully now and it still counts, just not as a clean job.' : undefined, only: slipped };
+  }
+  return { pass: j.log.some(a => a.t === 'touch'), late: slipped || undefined };
+}
+
+function judgeGoal(j: Judge, g: Goal): Verdict {
   const device = (id: string) => j.inst.devices[id]?.spec;
   const withDevice = (id: string, f: (s: DeviceSpec) => boolean) => { const s = device(id); return { pass: !!s && f(s) }; };
   switch (g.kind) {
@@ -351,18 +326,31 @@ function judgeGoal(j: Judge, g: Goal): { pass: boolean; why?: string } {
     case 'rating-ok': return { pass: ratingOk(j, g) };
     case 'fuse-ok': return { pass: j.inst.devices[g.device]?.state.fuse === g.expect };
     case 'no-trip': return { pass: noTrip(j) };
-    case 'isolated-first': return { pass: j.log.some(a => a.t === 'touch') && isolation(j.level, j.log).complete };
+    case 'isolated-first': return isolatedFirst(j);
     case 'fault-found': return { pass: j.log.filter(a => a.t === 'accuse').at(-1)?.fault === g.fault };
     case 'measure':
       return { pass: j.log.some(a => (a.t === 'measure' && a.instrument === g.instrument) || (a.t === 'prove' && g.instrument === 'proving-unit')) };
     case 'joined': return { pass: joined(j, g.a, g.b) };
+    case 'isolated-by': {
+      const [spec, by] = [device(g.device), device(g.switch)];
+      return spec && by ? isolatedBy(j, spec, by) : { pass: false };
+    }
+    case 'safe': {
+      const worst = findIssues(j)[0];
+      return worst ? { pass: false, why: worst.hint, only: true, at: worst.at } : { pass: true };
+    }
   }
 }
 
 export function checkGoals(level: WiringLevel, inst: Installation, log: Action[]): GoalResult[] {
   const j = new Judge(level, inst, log);
   return level.goals.map(g => {
-    const { pass, why } = judgeGoal(j, g);
-    return pass ? { id: g.id, pass } : { id: g.id, pass, hint: why ? `${why} ${g.hint}`.trim() : g.hint };
+    const { pass, why, only, at, late } = judgeGoal(j, g);
+    return {
+      id: g.id, pass,
+      ...(!pass && { hint: why ? (only ? why : `${why} ${g.hint}`.trim()) : g.hint }),
+      ...(at && { at }),
+      ...(pass && late && { late }),
+    };
   });
 }

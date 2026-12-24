@@ -1,5 +1,5 @@
 import type { WiringLevel } from '../../shared/types';
-import { ends, on, say, three, twin, way } from '../kit';
+import { ends, inspected, on, say, three, twin, way } from '../kit';
 
 const lights = { id: 'W1', label: 'Lights', kind: 'rcbo' as const, rating: 6, curve: 'B' as const };
 
@@ -11,8 +11,8 @@ export const oneWay: WiringLevel = {
     say('mo', 'Here’s a thing. A ceiling rose is really a junction box that happens to have a light hanging off it. Power arrives, pops down to the switch, and comes back as something new.', 'thinking'),
     say('mo', 'We call that switched line. Two cables. One’s the feed, one’s the switch drop. Read the tags.'),
   ],
-  debrief: 'Power waits at **Loop**, always live. Brown takes it down to the switch, and blue brings it back as **switched line**. That lands on **L**, goes through the lamp, and goes home on **neutral**. That blue isn’t a neutral at all, which is why it gets a brown sleeve.',
-  realLife: 'With the switch off, the Loop terminal in a real rose is still live. That’s what catches people changing a light fitting. The switch is not isolation. Turn the circuit off at the board and prove it dead. Swapping a fitting like for like isn’t notifiable work in England; adding a new circuit is.',
+  debrief: '**Loop is always live, even with the light switched off.** Brown takes power from Loop down to the switch, and blue brings it back as **switched line**. That lands on **L**, goes through the lamp, and goes home on **neutral**. That blue isn’t a neutral at all, which is why it gets a brown sleeve.',
+  realLife: 'With the switch off, the Loop terminal in a real rose is still live. That’s what catches people changing a light fitting. The switch is not isolation. Turn the circuit off at the board and prove it dead. The bare earths get green and yellow sleeves, too. Swapping a fitting like for like isn’t notifiable work in England; adding a new circuit is.',
   outro: [
     say('walt', 'It was the vicar! Page two hundred and nine. I had the dog down for it.', 'shocked'),
     say('mo', 'Come on. Before he tells you the next one.', 'cheeky'),
@@ -52,12 +52,11 @@ export const oneWay: WiringLevel = {
       hint: 'Follow the brown: board to Loop, Loop down to the switch, back up to L, through the lamp and home on N. If the light won’t go off, something is dodging the switch.' },
     { id: 'line', text: 'The switch breaks the line, not the neutral', kind: 'switch-in-line', switch: 'sw',
       hint: 'A switch in the neutral does turn the lamp off, but leaves the lampholder live. That’s a nasty surprise for whoever changes the bulb.' },
-    { id: 'earth', text: 'Earth carries on to the switch', kind: 'earthed', device: 'sw',
-      hint: 'The bare wire in the feed and the bare wire in the switch cable both belong on the earth terminal in the rose. And one more lands in the switch.' },
-    { id: 'sleeve', text: 'Sleeve the blue brown at the rose', kind: 'sleeved', coreEnd: 'drop:0:N', colour: 'brown', optional: true,
+    { id: 'sleeve', text: 'Put a brown sleeve on the switch cable’s blue, at the rose', kind: 'sleeved', coreEnd: 'drop:0:N', colour: 'brown', optional: true,
       hint: 'That blue core is a line, not a neutral. A bit of brown sleeve tells the next person the truth.' },
-    { id: 'sleeve2', text: 'And at the switch', kind: 'sleeved', coreEnd: 'drop:1:N', colour: 'brown', optional: true,
+    { id: 'sleeve2', text: 'And another on that blue at the switch', kind: 'sleeved', coreEnd: 'drop:1:N', colour: 'brown', optional: true,
       hint: 'Both ends. The next person might only open one of them.' },
+    inspected('The light works without its earths, so nobody would ever notice. Both bare wires go on the rose’s earth terminal, and one more in the switch. Then nothing’s left loose.'),
   ],
   hints: [
     'Follow the current, not the colours. Board, rose, switch, rose, lamp, home.',
@@ -138,10 +137,9 @@ export const loopAlong: WiringLevel = {
       hint: 'If the second room only works when the first one’s on, you’ve taken its power from after the first switch. Take it from Loop, which is live all the time.' },
     { id: 'line', text: 'The new switch breaks the line', kind: 'switch-in-line', switch: 's2',
       hint: 'In the second rose, the line has to go down to the switch and come back before it reaches the lamp. The neutral goes straight there.' },
-    { id: 'earth', text: 'Earth reaches the far switch', kind: 'earthed', device: 's2',
-      hint: 'Earth hops along with everything else. Every bare wire at both roses goes on the earth terminal.' },
-    { id: 'sleeve', text: 'Sleeve the switch-return blue at the new rose', kind: 'sleeved', coreEnd: 'd2:0:N', colour: 'brown', optional: true,
+    { id: 'sleeve', text: 'Put a brown sleeve on the switch cable’s blue, at the new rose', kind: 'sleeved', coreEnd: 'd2:0:N', colour: 'brown', optional: true,
       hint: 'The blue that comes back from the switch is live. Give it a brown sleeve.' },
+    inspected('Earth hops along with everything else. Every bare wire at both roses goes on the earth terminal, or the far switch has nothing to save anyone with.'),
   ],
   hints: [
     'The first rose already has everything the second one needs. Which terminals are always ready, switch or no switch?',
@@ -162,8 +160,8 @@ export const stairs: WiringLevel = {
     say('mo', 'Two-way switching. Picture two roads between the downstairs switch and the upstairs one. Each switch chooses a road. Same road, light on. Different roads, light off.', 'thinking'),
     say('mo', 'COM is where you join or leave the roads. L1 and L2 are the roads. The connector’s there to pass one wire straight through.'),
   ],
-  debrief: 'A two-way switch has no off. It joins **COM** to **L1** or to **L2**, always one or the other. The two wires between the switches are called **strappers**. When both switches pick the same strapper the path is complete. Flick either one and it breaks.',
-  realLife: 'There’s a second way to wire this, joining COM to COM, L1 to L1 and L2 to L2 between the switches, and you’ll meet it just as often. It passes here too. In that three-core cable the black and grey are lines, so they should be marked brown. Never pinch a neutral from another circuit to save cable: whoever isolates one circuit is left holding the other.',
+  debrief: '**A two-way switch has no off: it just picks a road.** It joins **COM** to **L1** or to **L2**, always one or the other. The two wires between the switches are called **strappers**. When both switches pick the same strapper the path is complete. Flick either one and it breaks.',
+  realLife: 'There’s a second way to wire this, joining COM to COM, L1 to L1 and L2 to L2 between the switches, and you’ll meet it just as often. It passes here too. The black and grey in that three-core are lines, so on a real job they get brown sleeves too. We only ask you for the blue. Never pinch a neutral from another circuit to save cable: whoever isolates one circuit is left holding the other.',
   outro: [
     say('harjit', '…', 'happy'),
     say('mo', 'Asleep?'),
@@ -211,10 +209,9 @@ export const stairs: WiringLevel = {
         { set: { sw1: false, sw2: true }, dead: ['rose'] },
       ],
       hint: 'If it only works when the other switch is “right”, a strapper is on a COM. Two strappers go between L1 and L2 on each switch. COM is for the way in, and the way out.' },
-    { id: 'earth', text: 'Earth reaches the top switch', kind: 'earthed', device: 'sw2',
-      hint: 'Earth has to travel all the way: into the bottom switch box, and out again up the three-core.' },
-    { id: 'sleeve', text: 'Sleeve the blue return brown', kind: 'sleeved', coreEnd: 'drop:1:N', colour: 'brown', optional: true,
+    { id: 'sleeve', text: 'Put a brown sleeve on the blue that goes back to the rose', kind: 'sleeved', coreEnd: 'drop:1:N', colour: 'brown', optional: true,
       hint: 'That blue core takes switched line back to the lamp. It isn’t a neutral, so mark it brown.' },
+    inspected('Earth has to travel all the way: into the bottom switch box, and out again up the three-core. The light won’t tell you if it doesn’t. My tester will.'),
   ],
   hints: [
     'Two roads between the switches, and one way on and one way off. The ways on and off are the COMs.',
@@ -245,7 +242,7 @@ export const longHall: WiringLevel = {
     say('des', 'I put the box in! I just didn’t put anything in the box.', 'cheeky'),
     say('mo', 'Both ends are done already. The middle wants an intermediate. All it does is swap the two roads over: straight, or crossed.', 'thinking'),
   ],
-  debrief: 'An **intermediate switch** sits in the two strappers and either passes them **straight** through or **crosses** them. One flick anywhere changes the answer. Want a fourth switch? Add another intermediate. The switches at the two ends are always ordinary two-ways.',
+  debrief: '**An intermediate switch just swaps two wires: straight, or crossed.** It sits in the two strappers, so one flick anywhere changes the answer. Want a fourth switch? Add another intermediate. The switches at the two ends are always ordinary two-ways.',
   realLife: 'The third core has no business with the switch in the middle. It just needs a proper joint, in a connector inside a box. Twisted together and wrapped in tape is not a joint, Des. Changing a light switch is not notifiable work in England.',
   outro: [
     say('des', 'So I could have one of these every two metres?', 'happy'),
@@ -295,8 +292,7 @@ export const longHall: WiringLevel = {
         return { set: { sw1, mid, sw2 }, ...(odd ? { dead: ['rose'] } : { working: ['rose'] }) };
       }))),
       hint: 'The two strappers from the front go in on one side of the intermediate, and the two to the back come out of the other. Mix the sides and one position works by luck and the other doesn’t. And the grey passes straight by, in the connector.' },
-    { id: 'earth', text: 'Earth reaches the back door', kind: 'earthed', device: 'sw2',
-      hint: 'Both bare wires meet on the earth terminal in the middle box, or the back door’s switch has no earth at all.' },
+    inspected('Both bare wires meet on the earth terminal in the middle box, or the back door’s switch has no earth at all. And every spare end wants a home.'),
   ],
   hints: [
     'The middle switch only cares about two of the wires. The third is just passing through.',

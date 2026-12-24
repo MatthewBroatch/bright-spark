@@ -1,0 +1,142 @@
+/**
+ * Take every mains job's good answer, move one core end to every other terminal in turn (or leave it off),
+ * and check that nothing dangerous can pass. "Dangerous" is worked out here from solve() and a plain copper
+ * graph, not from inspect(), so a blind spot in one is not a blind spot in both.
+ */
+import { describe, expect, it } from 'vitest';
+import { content } from '../../content';
+import { terminalsOf } from '../../shared/devices';
+import type { DeviceSpec, Installation, SimEvent, WiringLevel } from '../../shared/types';
+import { engine } from '../index';
+import { powerUp } from './kit';
+
+const mains = content.levels.filter((l): l is WiringLevel => l.kind === 'wiring' && !l.devices.some(d => d.type === 'battery'));
+const byId = mains.map(l => [l.id, l] as const);
+const PROTECTION: SimEvent['kind'][] = ['mcb-trip', 'rcd-trip', 'fuse-blown', 'main-fuse-blown'];
+const ISOLATORS = ['fcu', 'dp-switch', 'cooker-switch'];
+const SWITCHES = ['switch-1way', 'switch-2way', 'switch-intermediate', 'pull-cord', 'socket', ...ISOLATORS];
+
+/** Which points are joined by copper, with the named switches off. Loads and faults are left out. */
+function copper(inst: Installation, off: string[] = [], breakers = true) {
+  const up = new Map<string, string>();
+  const find = (x: string): string => { const p = up.get(x); return p === undefined ? x : find(p); };
+  const tie = (a: string, b: string) => { const [x, y] = [find(a), find(b)]; if (x !== y) up.set(x, y); };
+  for (const { spec: d } of Object.values(inst.devices)) {
+    const t = (id: string) => `${d.id}.${id}`;
+    const on = !off.includes(d.id);
+    if (d.type === 'supply') { tie(t('L'), 'L'); tie(t('N'), 'N'); tie(t('E'), 'E'); }
+    if (d.type === 'plug-13a') { tie(t('L'), 'L'); tie(t('N'), 'N'); tie(t('E'), 'E'); }
+    if (d.type === 'consumer-unit') {
+      if (!Object.values(inst.devices).some(x => x.spec.type === 'supply')) { tie(t('IN.L'), 'L'); tie(t('IN.N'), 'N'); tie(t('IN.E'), 'E'); }
+      for (const w of d.props!.ways!.filter(x => x.kind !== 'spare')) {
+        if (breakers) tie(t('IN.L'), t(`${w.id}.L`));
+        tie(t('IN.N'), t(`${w.id}.N`)); tie(t('IN.E'), t(`${w.id}.E`));
+      }
+    }
+    if (ISOLATORS.includes(d.type) && on) { tie(t('IN.L'), t('OUT.L')); tie(t('IN.N'), t('OUT.N')); }
+    if (['switch-1way', 'pull-cord'].includes(d.type) && on) tie(t('COM'), t('L1'));
+    if (d.type === 'switch-2way') tie(t('COM'), t(on ? 'L2' : 'L1'));
+    if (d.type === 'switch-intermediate') { tie(t('A1'), t(on ? 'B2' : 'B1')); tie(t('A2'), t(on ? 'B1' : 'B2')); }
+  }
+  for (const { spec } of Object.values(inst.cables)) for (const { id } of spec.cores) tie(`${spec.id}:0:${id}`, `${spec.id}:1:${id}`);
+  for (const [end, t] of Object.entries(inst.landings)) if (t) tie(end, t);
+  for (const w of Object.values(inst.wires)) tie(w.from, w.to);
+  return (a: string, b: string) => find(a) === find(b);
+}
+
+const everyMix = (ids: string[]) => Array.from({ length: 1 << ids.length }, (_, n) => ids.filter((_, i) => (n >> i) & 1));
+const earthOf = (d: DeviceSpec) => terminalsOf(d).map(t => `${d.id}.${t.id}`).find(t => t === `${d.id}.E` || t === `${d.id}.IN.E`);
+
+/** What is wrong with it, or null. `isolators` are the [switch, device] pairs that the good answer isolates. */
+function danger(inst: Installation, isolators: Array<[string, string]>): string | null {
+  const devices = Object.values(inst.devices).map(d => d.spec);
+  const landed = Object.values(inst.landings).filter(Boolean) as string[];
+  const always = copper(inst, devices.map(d => d.id), false);
+  for (const d of devices) {
+    const e = earthOf(d);
+    const used = d.type === 'consumer-unit' || landed.some(t => t.startsWith(`${d.id}.`) && t !== `${d.id}.E`);
+    const exempt = d.type === 'supply' || (['appliance', 'light'].includes(d.type) && d.props?.load?.classI === false);
+    if (e && used && !exempt && !always(e, 'E')) return `no earth at ${e}`;
+  }
+  for (const [sw, id] of isolators) for (const others of everyMix(devices.filter(d => d.type === 'switch-2way').map(d => d.id))) {
+    const joined = copper(inst, [sw, ...others]);
+    for (const pole of ['L', 'N']) for (const s of ['L', 'N', 'E']) if (joined(`${id}.${pole}`, s)) return `${id}.${pole} still on ${s} with ${sw} off`;
+  }
+  const places = [...devices.map(earthOf), ...Object.keys(inst.landings).filter(k => !inst.landings[k])].filter((x): x is string => !!x);
+  for (const off of everyMix(devices.filter(d => SWITCHES.includes(d.type)).map(d => d.id))) {
+    const { volts } = engine.solve(powerUp(inst, off));
+    const hot = places.find(p => Math.abs(volts[p] ?? 0) > 50);
+    if (hot) return `${hot} at ${Math.round(Math.abs(volts[hot]))} V with [${off}] off`;
+  }
+  return null;
+}
+
+function setUp(l: WiringLevel) {
+  const answer = engine.applySolution(l, engine.createInstallation(l));
+  const devices = l.devices.map(d => d.id);
+  const isolators = l.devices.filter(d => ISOLATORS.includes(d.type)).flatMap(sw => devices
+    .filter(id => l.devices.find(d => d.id === id)!.type === 'appliance')
+    .filter(id => copper(answer.inst)(`${id}.L`, 'L') && !copper(answer.inst, [sw.id])(`${id}.L`, 'L'))
+    .map((id): [string, string] => [sw.id, id]));
+  const terminals = l.devices.flatMap(d => terminalsOf(d).map(t => `${d.id}.${t.id}`));
+  const free = Object.keys(answer.inst.landings).filter(end => {
+    const [cable, n] = end.split(':');
+    return !l.cables.find(c => c.id === cable)!.ends[Number(n) as 0 | 1].locked;
+  });
+  const required = new Set(l.goals.filter(g => !g.optional).map(g => g.id));
+  const passes = (inst: Installation) => engine.checkGoals(l, inst, answer.log).every(g => g.pass || !required.has(g.id));
+  return { ...answer, isolators, terminals, free, passes };
+}
+const moved = (inst: Installation, end: string, to: string | null): Installation => ({ ...inst, landings: { ...inst.landings, [end]: to } });
+
+describe('one wrong wire', () => {
+  it.each(byId)('%s: nothing dangerous passes', (_, l) => {
+    const { inst, isolators, terminals, free, passes } = setUp(l);
+    expect(danger(inst, isolators)).toBeNull();
+    expect(passes(inst)).toBe(true);
+    const holes: string[] = [];
+    let dangerous = 0;
+    for (const end of free) for (const to of [...terminals, null]) {
+      if (inst.landings[end] === to) continue;
+      const bad = moved(inst, end, to);
+      const why = danger(bad, isolators);
+      if (!why) continue;
+      dangerous++;
+      if (passes(bad)) holes.push(`${end} on ${to ?? 'nothing'}: ${why}`);
+    }
+    expect(dangerous).toBeGreaterThan(0);
+    expect(holes).toEqual([]);
+  }, 60_000);
+});
+
+describe('several wrong wires at once', () => {
+  it.each(byId)('%s: inspect misses nothing, and nothing dangerous passes', (_, l) => {
+    const { inst, isolators, terminals, passes } = setUp(l);
+    const ends = Object.keys(inst.landings);
+    let seed = 7;
+    const pick = <T>(from: T[]) => { seed = (seed * 1103515245 + 12345) % 2 ** 31; return from[Math.floor((seed / 2 ** 31) * from.length)]; };
+    for (let k = 0; k < 80; k++) {
+      const moves = Array.from({ length: 2 + (k % 3) }, () => [pick(ends), pick([...terminals, null, null])] as const);
+      const bad = moves.reduce((i, [end, to]) => moved(i, end, to), inst);
+      if (danger(bad, [])) expect(engine.inspect(l, bad), JSON.stringify(moves)).not.toEqual([]);
+      if (danger(bad, isolators)) expect(passes(bad), JSON.stringify(moves)).toBe(false);
+    }
+  }, 60_000);
+});
+
+describe('an earth core on a live terminal', () => {
+  it.each(byId)('%s: goes bang or trips when earth completes the loop, and only then', (_, l) => {
+    const { inst, terminals, free } = setUp(l);
+    const wrong: string[] = [];
+    for (const end of free.filter(e => e.endsWith(':E'))) for (const to of terminals) {
+      const bad = moved(inst, end, to);
+      const joined = copper(bad);
+      if (!joined(to, 'L')) continue;
+      const events = engine.solve(powerUp(bad)).events.map(e => e.kind);
+      const acted = events.some(k => PROTECTION.includes(k));
+      if (acted !== (joined('L', 'E') || joined('L', 'N'))) wrong.push(`${end} on ${to}: ${events.join(', ') || 'quiet'}`);
+      if (!acted && !engine.inspect(l, bad).some(i => i.kind !== 'no-earth')) wrong.push(`${end} on ${to}: quiet, and inspect missed it`);
+    }
+    expect(wrong).toEqual([]);
+  }, 60_000);
+});

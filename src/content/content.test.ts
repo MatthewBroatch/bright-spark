@@ -60,17 +60,19 @@ const mistakes: Array<[job: string, slip: string, goal: string, () => Play]> = [
   ['plug-top', 'leaves the 13 A fuse in', 'fuse', () => slip('plug-top', {}, p => { p.inst.devices.plug.state.fuse = 13; })],
   ['the-board', 'crosses the two neutrals', 'quiet', () => slip('the-board', { 'lights:0:N': 'cu.W2.N', 'power:0:N': 'cu.W1.N' })],
   ['the-board', 'puts the circuits on each other’s breakers', 'power', () => slip('the-board', { 'lights:0:L': 'cu.W2.L', 'lights:0:N': 'cu.W2.N', 'lights:0:E': 'cu.W2.E', 'power:0:L': 'cu.W1.L', 'power:0:N': 'cu.W1.N', 'power:0:E': 'cu.W1.E' })],
+  ['the-board', 'leaves the 6 A breaker', 'power', () => slip('the-board', {}, p => { p.inst.devices.cu.state.ratings.W2 = 6; })],
+  ['the-board', 'picks a breaker too big for the cable', 'power', () => slip('the-board', {}, p => { p.inst.devices.cu.state.ratings.W2 = 32; })],
   ['the-board', 'forgets the main earth', 'earth', () => slip('the-board', { 'main:1:E': null })],
-  ['dead-certain', 'dives straight in', 'safe', () => slip('dead-certain', {}, p => { p.log = [{ t: 'way', device: 'cu', way: 'W1', on: false }, { t: 'touch', ref: 'feed:1:L' }]; })],
-  ['dead-certain', 'trusts the label', 'safe', () => slip('dead-certain', {}, p => { p.log = p.log.map(a => a.t === 'way' || a.t === 'lock' ? { ...a, way: 'W2' } : a); })],
-  ['dead-certain', 'does not prove the tester again', 'safe', () => slip('dead-certain', {}, p => { const i = p.log.map(a => a.t).lastIndexOf('prove'); p.log.splice(i, 1); })],
-  ['dead-certain', 'leaves the earth off', 'earth', () => slip('dead-certain', { 'feed:1:E': null })],
+  ['dead-certain', 'dives straight in', 'isolated', () => slip('dead-certain', {}, p => { p.log = [{ t: 'way', device: 'cu', way: 'W1', on: false }, { t: 'touch', ref: 'feed:1:L' }]; })],
+  ['dead-certain', 'trusts the label', 'isolated', () => slip('dead-certain', {}, p => { p.log = p.log.map(a => a.t === 'way' || a.t === 'lock' ? { ...a, way: 'W2' } : a); })],
+  ['dead-certain', 'does not prove the tester again', 'isolated', () => slip('dead-certain', {}, p => { const i = p.log.map(a => a.t).lastIndexOf('prove'); p.log.splice(i, 1); })],
+  ['dead-certain', 'leaves the earth off', 'inspection', () => slip('dead-certain', { 'feed:1:E': null })],
   ['one-way', 'treats the switch blue as a neutral', 'switched', () => slip('one-way', { 'drop:0:N': 'rose.N' })],
   ['one-way', 'switches the neutral', 'line', () => slip('one-way', { 'feed:1:L': 'rose.SL', 'feed:1:N': 'rose.LOOP', 'drop:0:L': 'rose.LOOP', 'drop:0:N': 'rose.N' })],
-  ['one-way', 'skips the earths', 'earth', () => slip('one-way', { 'drop:0:E': null })],
+  ['one-way', 'skips the earths', 'inspection', () => slip('one-way', { 'drop:0:E': null })],
   ['one-way', 'does not sleeve the blue', 'sleeve', () => slip('one-way', {}, p => { delete p.inst.sleeves['drop:0:N']; })],
   ['loop-along', 'takes the next hop from switched line', 'rooms', () => slip('loop-along', { 'loop:0:L': 'r1.SL' })],
-  ['loop-along', 'does not carry the earth on', 'earth', () => slip('loop-along', { 'loop:1:E': null })],
+  ['loop-along', 'does not carry the earth on', 'inspection', () => slip('loop-along', { 'loop:1:E': null })],
   ['stairs', 'puts a strapper on COM', 'either', () => slip('stairs', { 'strap:1:K': 'sw2.COM', 'strap:1:G': 'sw2.L2' })],
   ['stairs', 'forgets the return', 'either', () => slip('stairs', { 'drop:1:N': null })],
   ['long-hall', 'mixes the sides of the intermediate', 'any', () => slip('long-hall', { 's1:1:K': 'mid.B1', 's2:0:B': 'mid.A2' })],
@@ -86,7 +88,9 @@ const mistakes: Array<[job: string, slip: string, goal: string, () => Play]> = [
   ['shower-power', 'swaps supply and load', 'side', () => slip('shower-power', { 'c1:1:L': 'iso.OUT.L', 'c1:1:N': 'iso.OUT.N', 'c2:0:L': 'iso.IN.L', 'c2:0:N': 'iso.IN.N' })],
   ['nail-in-the-wall', 'leaves the bad cable connected', 'quiet', () => slip('nail-in-the-wall', { 'c2:0:L': 's1.L', 'c2:0:E': 's1.E' })],
   ['nail-in-the-wall', 'blames the wrong cable', 'found', () => slip('nail-in-the-wall', {}, p => { p.log.push({ t: 'accuse', fault: null }); })],
-  ['nail-in-the-wall', 'takes a tripped breaker as safe', 'safe', () => slip('nail-in-the-wall', {}, p => { p.log = p.log.filter(a => a.t !== 'lock' && a.t !== 'prove'); })],
+  ['nail-in-the-wall', 'takes a tripped breaker as safe', 'isolated', () => slip('nail-in-the-wall', {}, p => { p.log = p.log.filter(a => a.t !== 'lock' && a.t !== 'prove'); })],
+  ['switch-on', 'takes Mo’s word for it', 'isolated', () => slip('switch-on', {}, p => { p.log = p.log.filter(a => a.t !== 'measure' && a.t !== 'prove'); })],
+  ['switch-on', 'does not prove the tester again', 'isolated', () => slip('switch-on', {}, p => { p.log.splice(p.log.map(a => a.t).lastIndexOf('prove'), 1); })],
   ['switch-on', 'leaves the borrowed neutral', 'quiet', () => slip('switch-on', { 'street:0:N': 'cu.W2.N' })],
   ['switch-on', 'leaves the neutral switched', 'line', () => slip('switch-on', { 'bar:1:L': 'rose.SL', 'bar:1:N': 'rose.LOOP', 'drop:0:N': 'rose.N' })],
   ['switch-on', 'leaves the main earth hanging', 'main', () => slip('switch-on', { 'main:1:E': null })],
@@ -102,7 +106,56 @@ describe('classic mistakes', () => {
   it('covers every wiring job', () => expect(wiring.map(l => l.id).filter(id => !mistakes.some(m => m[0] === id))).toEqual([]));
 });
 
+/** It all works, and it would hurt somebody. Every one of these passed once, or could have. */
+const dangers: Array<[job: string, slip: string, goal: string, () => Play]> = [
+  ['plug-top', 'leaves the brass unearthed', 'inspection', () => slip('plug-top', { 'flex:0:E': null })],
+  ['plug-top', 'puts the earth on the live pin', 'inspection', () => slip('plug-top', { 'flex:0:E': 'plug.L' })],
+  ['the-board', 'puts the sockets’ earth on the live breaker', 'inspection', () => slip('the-board', { 'power:0:E': 'cu.W2.L' })],
+  ['the-board', 'puts the lights’ earth on the live breaker', 'inspection', () => slip('the-board', { 'lights:0:E': 'cu.W1.L' })],
+  ['the-board', 'leaves the sockets’ earth off', 'inspection', () => slip('the-board', { 'power:0:E': null })],
+  ['dead-certain', 'puts the earth on L', 'inspection', () => slip('dead-certain', { 'feed:1:E': 'new.L' })],
+  ['dead-certain', 'leaves the earth off', 'inspection', () => slip('dead-certain', { 'feed:1:E': null })],
+  ['one-way', 'puts the switch’s earth on Loop', 'inspection', () => slip('one-way', { 'drop:0:E': 'rose.LOOP' })],
+  ['one-way', 'leaves the switch unearthed', 'inspection', () => slip('one-way', { 'drop:1:E': null })],
+  ['loop-along', 'puts the new switch’s earth on Loop', 'inspection', () => slip('loop-along', { 'd2:0:E': 'r2.LOOP' })],
+  ['loop-along', 'leaves the second room unearthed', 'inspection', () => slip('loop-along', { 'loop:0:E': null })],
+  ['stairs', 'puts an earth on COM', 'inspection', () => slip('stairs', { 'strap:0:E': 'sw1.COM' })],
+  ['stairs', 'leaves the top switch unearthed', 'inspection', () => slip('stairs', { 'strap:1:E': null })],
+  ['long-hall', 'puts the onward earth on a strapper', 'inspection', () => slip('long-hall', { 's2:0:E': 'mid.A1' })],
+  ['long-hall', 'leaves the back door unearthed', 'inspection', () => slip('long-hall', { 's2:0:E': null })],
+  ['ring-main', 'leaves socket 3 unearthed', 'inspection', () => slip('ring-main', { 'c3:1:E': null, 'c4:0:E': null })],
+  ['ring-main', 'leaves the last live end hanging', 'inspection', () => slip('ring-main', { 'c4:1:L': null })],
+  ['spur', 'wires the boiler to the supply side', 'isolated', () => slip('spur', { 'tail:0:L': 'fcu.IN.L' })],
+  ['spur', 'lets the neutral dodge the switch', 'isolated', () => slip('spur', { 'spur:1:N': 'fcu.OUT.N' })],
+  ['spur', 'leaves the boiler unearthed', 'inspection', () => slip('spur', { 'tail:0:E': null })],
+  ['shower-power', 'wires the shower to the supply side', 'isolated', () => slip('shower-power', { 'c2:0:L': 'iso.IN.L' })],
+  ['shower-power', 'lets the neutral dodge the switch', 'isolated', () => slip('shower-power', { 'c1:1:N': 'iso.OUT.N' })],
+  ['shower-power', 'leaves the shower unearthed', 'inspection', () => slip('shower-power', { 'c2:0:E': null })],
+  ['nail-in-the-wall', 'leaves one end of the old brown connected', 'inspection', () => slip('nail-in-the-wall', { 'c2:0:L': 's1.L' })],
+  ['nail-in-the-wall', 'forgets the new earth', 'inspection', () => slip('nail-in-the-wall', { 'spare:1:E': null })],
+  ['switch-on', 'puts the bar switch’s earth on Loop', 'inspection', () => slip('switch-on', { 'drop:0:E': 'rose.LOOP' })],
+  ['switch-on', 'wires the street to the supply side', 'treeoff', () => slip('switch-on', { 'outside:0:L': 'fcu.IN.L' })],
+  ['switch-on', 'leaves the tree unearthed', 'inspection', () => slip('switch-on', { 'outside:0:E': null })],
+];
+const mains = wiring.filter(l => l.chapter !== 'yard');
+describe('never call something safe that isn’t', () => {
+  it.each(mains.map(l => [l.id, l] as const))('%s: ends with Mo’s inspection', (_, l) => {
+    expect(l.goals.at(-1)!.kind).toBe('safe'); expect(l.goals.at(-1)!.optional).toBeFalsy(); expect(l.goals.filter(g => g.kind === 'safe')).toHaveLength(1);
+  });
+  it('the inspection is explained before the first one', () => expect(mains[0].intro.some(x => /tester/.test(x.text) && /safe/i.test(x.text))).toBe(true));
+  it.each(dangers)('%s: %s fails "%s"', (job, _, goal, play) => {
+    const l = level(job), out = failed(l, play());
+    expect(out.map(g => g.id)).toContain(goal); expect(l.goals.find(g => g.id === goal)!.optional).toBeFalsy();
+  });
+  it('covers every mains job', () => expect(mains.map(l => l.id).filter(id => !dangers.some(d => d[0] === id))).toEqual([]));
+});
+
 describe('other right answers pass too', () => {
+  it('board: a 16 A sockets breaker', () => expect(failed(level('the-board'), slip('the-board', {}, p => { p.inst.devices.cu.state.ratings.W2 = 16; }))).toEqual([]));
+  it('shower: an isolator fed from the other side is safe, just not neat', () => {
+    const l = level('shower-power'), out = failed(l, slip('shower-power', { 'c1:1:L': 'iso.OUT.L', 'c1:1:N': 'iso.OUT.N', 'c2:0:L': 'iso.IN.L', 'c2:0:N': 'iso.IN.N' }));
+    expect(out.map(g => g.id)).toEqual(['side']); expect(l.goals.find(g => g.id === 'side')!.optional).toBe(true);
+  });
   it('stairs: COM to COM, L1 to L1, L2 to L2', () => {
     const p = slip('stairs', {
       'drop:1:L': 'sw1.L1', 'drop:1:N': 'sw1.L2', 'strap:0:B': 'sw1.COM', 'strap:0:K': 'sw1.L1', 'strap:0:G': 'sw1.L2',
@@ -211,6 +264,7 @@ describe('references', () => {
       case 'fault-found': expect(l.faults?.map(f => f.id)).toContain(g.fault); break;
       case 'measure': expect(l.instruments).toContain(g.instrument); break;
       case 'joined': term(g.a); term(g.b); break;
+      case 'isolated-by': dev(g.device); dev(g.switch); break;
     }
     const until = (u: CoachUntil) => { if (u === 'tap') return; if ('landed' in u) end(u.landed); if ('wired' in u) u.wired.forEach(term); if ('switched' in u) way(u.switched); if ('goal' in u) expect(l.goals.map(g => g.id)).toContain(u.goal); };
     for (const c of l.coach ?? []) { until(c.until); if (c.point) expect([...terms, ...devs, ...ends, ...l.cables.map(x => x.id)], c.point).toContain(c.point); }
@@ -296,6 +350,9 @@ describe('words', () => {
       for (const x of Object.values(l.reactions ?? {}).flat()) expect(x.text.length, x.text).toBeLessThanOrEqual(110);
     }
   });
+  it('the first line of the lesson is short, and stands alone', () => {
+    for (const l of content.levels) { const first = /^[\s\S]+?[.!?](?:\*\*)?(?=\s|$)/.exec(l.debrief)![0]; expect(first.replace(/\*\*/g, '').length, `${l.id}: ${first}`).toBeLessThanOrEqual(95); expect(first.split('**').length % 2, first).toBe(1); }
+  });
   it('bold marks are balanced', () => expect(strings.filter(([, s]) => (s.split('**').length - 1) % 2).map(x => x[0])).toEqual([]));
 });
 
@@ -303,6 +360,7 @@ describe('quiz', () => {
   it('has plenty, over at least six topics', () => { expect(content.quiz.length).toBeGreaterThanOrEqual(60); expect(new Set(content.quiz.map(q => q.topic)).size).toBeGreaterThanOrEqual(6); });
   it.each(content.quiz.map(q => [q.id, q] as const))('%s is well formed', (_, q) => {
     expect(q.options.length).toBeGreaterThanOrEqual(3); expect(dupes(q.options)).toEqual([]); expect(q.options[q.answer]).toBeTruthy(); expect(q.why.length).toBeGreaterThan(40);
+    expect(content.levels.map(l => l.id), 'taught by a job').toContain(q.after);
     expect(q.options.join('|')).not.toMatch(/all of the above|none of the above|both [A-D]\b/i); // the game shuffles them
   });
 });
