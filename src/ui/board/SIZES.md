@@ -33,6 +33,8 @@ Board units, measured from the device's own x and y. Use it to space a level out
 - A ceiling rose hangs its lamp below it: keep about 260 clear under its centre.
 - A socket or plug with a `load` puts the appliance beside or below it: keep about 150 clear.
 - Bring a cable in on the side its terminals are on (top for sockets, switches and appliances), with its end about 35 outside the outline. From the wrong side the cores cross the front of the device.
-- Loose cores fan out about 60 from the end of the sheath. Leave that much between two cable ends.
+- Loose cores fan out about 115 from the end of the sheath, about 90 apart at the tips. They swing sideways to miss accessories, so keep about 130 clear on both sides of any end with loose cores (a cable coming down into a socket needs room left and right of it, not below).
+- Keep two ends with loose cores about 250 apart, or on opposite sides of an accessory. Closer still works, but the fans squash up.
+- Ends that start fully landed need none of this.
 - The tester sits top right on a desktop, along the bottom on a phone. Mo talks top left.
 - 1200 x 760 suits most jobs. On a phone, a job whose devices fit in about 850 wide shows whole; wider ones start at the loose ends and the player pans.

@@ -4,8 +4,10 @@ import { engine } from '../engine';
 import { boss, hasUpgrade } from '../state/game';
 import { board, useBoard } from '../board/boardStore';
 import { WIRE } from '../board/bits';
+import { sound } from '../audio/sound';
 import { Portrait } from '../portraits/Portrait';
-import { Cross, Flow, Hand, Lever, Lock, Point, Redo, Reset, Tick, Undo } from '../common/icons';
+import { person } from './Chat';
+import { Flow, Hand, Lever, Lock, Point, Redo, Reset, Tick, Undo } from '../common/icons';
 
 export function MoBubble() {
   const { said, level, coach, phase, shocks, toast } = useBoard(), step = level.coach?.[coach], show = phase === 'sequence' ? said : said ?? (step ? { text: step.text, mood: 'happy' as const } : null);
@@ -16,6 +18,21 @@ export function MoBubble() {
     </div></div>}
     {toast && <div className="toast" key={toast.n} role="status">{toast.text}</div>}
   </>;
+}
+/** The customer, bottom left, for one line. */
+export function Guest() {
+  const g = useBoard(s => s.guest); if (!g) return null; const p = person(g.who);
+  return <div className="guest" key={g.text} role="status"><div className="face"><Portrait who={p} mood={g.mood ?? 'shocked'} /></div><div className="bubble"><b>{p.name}</b>{g.text}</div></div>;
+}
+/** After a bang, somebody over the road comes to the window. */
+export function Neighbour() {
+  const n = useBoard(s => s.peek), bangs = useBoard(s => s.bangs); if (!n) return null; const cat = bangs % 3 === 0;
+  return <div className="nosy" key={n} aria-hidden="true"><svg viewBox="0 0 150 170"><rect x={4} y={4} width={142} height={146} rx={8} fill="#e8ecf5" stroke="#0a1228" strokeWidth="5" /><rect x={16} y={16} width={118} height={122} fill="#ffd986" stroke="#0a1228" strokeWidth="3" />
+    <clipPath id="pane"><rect x={16} y={16} width={118} height={122} /></clipPath><g clipPath="url(#pane)"><g className="nosyhead">{cat
+      ? <g><path d="M42 140V78L50 56 64 72H86L100 56 108 78V140Z" fill="#2c3350" stroke="#0a1228" strokeWidth="3" strokeLinejoin="round" /><path d="M72 104h6l-3 4z" fill="#ff8f87" /><path d="M50 106l-16-3M50 110l-16 4M100 106l16-3M100 110l16 4" stroke="#0a1228" strokeWidth="2" /></g>
+      : <g><path d="M30 140Q34 112 75 112T120 140Z" fill={bangs % 2 ? '#c0392b' : '#3d7f6b'} stroke="#0a1228" strokeWidth="3" /><ellipse cx={75} cy={88} rx={29} ry={32} fill={bangs % 2 ? '#a4683f' : '#f0c4a0'} stroke="#0a1228" strokeWidth="3" />{bangs % 2 ? <path d="M44 76Q46 44 78 44 110 46 122 82L108 78Q98 66 75 66T44 76Z" fill="#7aa7e0" stroke="#0a1228" strokeWidth="3" strokeLinejoin="round" /> : <g fill="#d9a441" stroke="#0a1228" strokeWidth="2.5">{[[48, 66], [62, 54], [80, 52], [96, 60], [104, 76]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={11} />)}</g>}<ellipse cx={75} cy={108} rx={6} ry={5} fill="#5c2230" /></g>}
+      <g fill={cat ? '#f5ea0a' : '#fff'} stroke="#0a1228" strokeWidth="2.5"><circle cx={63} cy={88} r={9} /><circle cx={87} cy={88} r={9} /></g><g className="nosyeyes" fill="#0a1228"><circle cx={63} cy={89} r={4.5} /><circle cx={87} cy={89} r={4.5} /></g></g></g>
+    <path className="nosyl" d="M16 16H76Q70 80 76 138H16Z" fill="#b04a6a" stroke="#0a1228" strokeWidth="3" /><path className="nosyr" d="M134 16H74Q80 80 74 138H134Z" fill="#b04a6a" stroke="#0a1228" strokeWidth="3" /><path d="M8 14H142" stroke="#0a1228" strokeWidth="6" strokeLinecap="round" /><rect x={0} y={146} width={150} height={16} rx={5} fill="#fff" stroke="#0a1228" strokeWidth="4" /></svg></div>;
 }
 const Reel = ({ c }: { c: string }) => <svg viewBox="0 0 34 30" aria-hidden="true"><rect x="8" y="6" width="18" height="18" fill={c} stroke="#0a1228" strokeWidth="1.500" /><path d="M8 11h18M8 15.500h18M8 20h18" stroke="#fff" strokeWidth="1.500" opacity=".45" /><rect x="4" y="2" width="6" height="26" rx="3" fill="#e8ecf3" stroke="#0a1228" strokeWidth="1.500" /><rect x="24" y="2" width="6" height="26" rx="3" fill="#e8ecf3" stroke="#0a1228" strokeWidth="1.500" /></svg>;
 const Tube = ({ c, s }: { c: string; s?: string }) => <svg viewBox="0 0 34 30" aria-hidden="true"><path d="M2 15h30" stroke="#e8ecf3" strokeWidth="5" strokeLinecap="round" /><rect x="7" y="7" width="20" height="16" rx="4" fill={c} stroke="#0a1228" strokeWidth="1.500" />{s && <rect x="7" y="12.500" width="20" height="5" fill={s} />}</svg>;
@@ -67,12 +84,15 @@ export function Tester() {
   </div>;
 }
 export function JobSheet({ open, close, finish }: { open: boolean; close: () => void; finish: () => void }) {
-  const { level, log, results, shown, phase, hints, showedMe, animating } = useBoard(), [sure, setSure] = useState(false);
+  const { level, log, results, shown, phase, hints, showedMe, animating } = useBoard(), [sure, setSure] = useState(false), [why, setWhy] = useState<string[]>([]);
+  useEffect(() => setWhy([]), [results]);
   const opt = new Set(level.goals.filter(g => g.optional).map(g => g.id)), done = phase === 'results' && results && shown >= results.length, ok = done && results.every(r => r.pass || opt.has(r.id));
+  // One thing at a time: only the first job not done yet explains itself, the rest wait to be asked.
+  const seen = (results ?? []).slice(0, shown).filter(r => !r.pass), first = (seen.find(r => !opt.has(r.id)) ?? seen[0])?.id;
   const free = hasUpgrade('flask'), left = level.hints.length - hints;
   return <aside className="sheet" data-open={open} aria-label="Job sheet">
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><h2>Job sheet</h2><button className="btn small sheetchip" onClick={close}>Close</button></div><p className="learn">{level.learn}</p>
-    <ul className="goals">{level.goals.map((g, i) => { const r = results && i < shown ? results.find(x => x.id === g.id) : null; return <li key={g.id} className={r ? (r.pass ? 'pass' : 'fail') : ''}><span className="box">{r && (r.pass ? <Tick /> : <Cross />)}</span><div>{g.text}{g.optional && <em> (neat extra)</em>}<span className="sr">{r ? (r.pass ? ' Passed' : ' Not yet') : ''}</span>{r && !r.pass && <p className="hint">{g.kind === 'isolated-first' && !log.some(a => a.t === 'touch') && engine.isolation(level, log).complete ? 'It’s safely dead, well done. Now switch off again and do the work.' : r.hint ?? g.hint}</p>}</div></li>; })}</ul>
+    <ul className="goals">{level.goals.map((g, i) => { const r = results && i < shown ? results.find(x => x.id === g.id) : null; return <li key={g.id} className={r ? (r.pass ? 'pass' : 'fail') : ''}><span className="box">{r && (r.pass ? <Tick /> : <i className="notyet" />)}</span><div>{g.text}{g.optional && <em> (neat extra)</em>}{r?.pass && <span className="sr"> Passed</span>}{r && !r.pass && <span className="yet"><b>Not yet</b>{g.id !== first && !why.includes(g.id) && <button onClick={() => { sound.tick(); setWhy([...why, g.id]); }}>Why?<span className="sr"> {g.text}</span></button>}</span>}{r && !r.pass && (g.id === first || why.includes(g.id)) && <p className="hint">{g.kind === 'isolated-first' && !log.some(a => a.t === 'touch') && engine.isolation(level, log).complete ? 'It’s safely dead, well done. Now switch off again and do the work.' : r.hint ?? g.hint}</p>}</div></li>; })}</ul>
     {done && <div className="actions">{ok && <button className="btn go" autoFocus onClick={finish}>Finish the job</button>}<button className="btn" onClick={() => { close(); board.powerOff(); }}>{ok ? 'Tidy it up some more' : level.startsLive ? 'Back to it' : 'Switch off and fix it'}</button></div>}
     <Isolation />
     {phase !== 'sequence' && !ok && <div className="hints"><h3>Stuck?</h3>{level.hints.slice(0, hints).map((h, i) => <p key={i} className="note">{h}</p>)}

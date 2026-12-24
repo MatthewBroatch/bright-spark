@@ -16,7 +16,8 @@ export function PlaceJob({ level }: { level: PlaceLevel }) {
   const go = useGame(g => g.go), [phase, setPhase] = useState<'chat' | 'work' | 'done'>(level.intro.length ? 'chat' : 'work');
   const [placed, setPlaced] = useState<Record<string, string>>({}), [sel, setSel] = useState<string | null>(null), [slips, setSlips] = useState<Record<string, number>>({}), [ghost, setGhost] = useState<{ id: string; x: number; y: number } | null>(null), [over, setOver] = useState<string | null>(null);
   const [say, setSay] = useState<{ text: string; mood: 'happy' | 'thinking' | 'proud'; n: number }>({ text: 'Drag each one to where it belongs. Or tap it, then tap the spot.', mood: 'happy', n: 0 });
-  const zones = ZONES[level.scene], scene = BACK[level.scene], known = level.slots.filter(s => zones[s.id]), extra = level.slots.filter(s => !zones[s.id]);
+  // Drawn in the scene's own order, whatever order the job lists them in: zone 0 sits inside zone 1 and has to be on top.
+  const zones = ZONES[level.scene], scene = BACK[level.scene], order = Object.keys(zones), known = level.slots.filter(s => zones[s.id]).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)), extra = level.slots.filter(s => !zones[s.id]);
   const drag = useRef<{ id: string; x: number; y: number; on: boolean; pid: number } | null>(null), left = level.items.filter(i => !placed[i.id]), done = !left.length;
   const label = (id: string) => level.slots.find(s => s.id === id)?.label ?? id;
   const put = (id: string, slot: string) => {
@@ -29,20 +30,22 @@ export function PlaceJob({ level }: { level: PlaceLevel }) {
   const move = (e: RPE) => {
     const d = drag.current; if (!d || d.pid !== e.pointerId) return;
     // Sideways on a phone scrolls the tray; anything upwards picks the thing up.
-    if (!d.on) { const dx = Math.abs(e.clientX - d.x), dy = Math.abs(e.clientY - d.y); if (Math.hypot(dx, dy) < 8 || (e.pointerType !== 'mouse' && dx > dy * 1.4)) return; d.on = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); sound.pick(); setSel(d.id); }
+    if (!d.on) { const dx = Math.abs(e.clientX - d.x), dy = Math.abs(e.clientY - d.y); if (Math.hypot(dx, dy) < 8 || (e.pointerType !== 'mouse' && dx > dy * 1.4 && getComputedStyle(e.currentTarget).touchAction !== 'none')) return; d.on = true; try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* that finger has already gone */ } sound.pick(); setSel(d.id); }
     setGhost({ id: d.id, x: e.clientX, y: e.clientY }); setOver(zoneAt(e.clientX, e.clientY));
   };
   const up = (e: RPE) => { const d = drag.current; drag.current = null; setGhost(null); setOver(null); if (!d?.on || e.type === 'pointercancel') return; swallow.current = true; setTimeout(() => { swallow.current = false; }, 0); const z = zoneAt(e.clientX, e.clientY); if (z) put(d.id, z); else sound.drop(); };
   const swallow = useRef(false);
   const tapZone = (id: string) => { if (sel) put(sel, id); else { sound.tick(); setSay({ text: `${label(id)}. Pick something up first.`, mood: 'thinking', n: say.n + 1 }); } };
   const total = Object.values(slips).reduce((a, b) => a + b, 0), stars = total === 0 ? 3 : total <= 2 ? 2 : 1, count: Record<string, number> = {};
-  const small = typeof innerWidth === 'number' && innerWidth < 600, fs = small ? 36 : 28;
+  const small = typeof innerWidth === 'number' && innerWidth < 600, fs = small ? 40 : 28;
+  // Narrow zones can't fit their whole name on a phone: show "Zone 1" there, and say the rest when it's tapped.
+  const zoneLines = (text: string, wrap: number) => small && wrap < 10 && text.includes(':') ? wrapText(text.split(':')[0], wrap - 3, 2) : wrapText(text, wrap, 4);
   const G = ghost && level.items.find(i => i.id === ghost.id);
   const Back = scene.back, Dims = scene.dims;
   return <div className="screen placejob"><Bar title={level.title} sub={level.address} onBack={() => go({ at: 'street' })} />
     <div className="stage"><div className="placewrap"><svg viewBox={`0 0 ${STAGE.w} ${STAGE.h}`} role="group" aria-label={level.learn}>
       <Back />
-      {known.map(s => { const z = zones[s.id], lines = wrapText(s.label, z.wrap, 4); return <g key={s.id} data-slot={s.id} role="button" tabIndex={0} aria-label={s.label} className={`zone${over === s.id ? ' over' : ''}`} onClick={() => tapZone(s.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapZone(s.id); } }}>
+      {known.map(s => { const z = zones[s.id], lines = zoneLines(s.label, z.wrap); return <g key={s.id} data-slot={s.id} role="button" tabIndex={0} aria-label={s.label} className={`zone${over === s.id ? ' over' : ''}`} onClick={() => tapZone(s.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapZone(s.id); } }}>
         <path d={z.d} fill={z.fill} fillOpacity={z.o ?? .4} className="wash" /><path d={z.d} fill="none" stroke="#14203a" strokeWidth="3.500" strokeDasharray="12 9" className="edge" />{lines.map((t, i) => <text key={i} x={z.label[0]} y={z.label[1] + i * fs * 1.04} fontSize={fs} fontWeight={800} textAnchor="middle" fill="#14203a" stroke="#fff" strokeWidth="7" paintOrder="stroke" strokeLinejoin="round">{t}</text>)}</g>; })}
       <g pointerEvents="none"><Dims /></g>
       <g pointerEvents="none">{level.items.filter(i => placed[i.id] && zones[placed[i.id]]).map(i => { const z = zones[placed[i.id]], n = count[placed[i.id]] = (count[placed[i.id]] ?? -1) + 1; return <g key={i.id} transform={`translate(${z.at[0] + z.step[0] * n} ${z.at[1] + z.step[1] * n}) scale(.68)`}><g className="pinned"><ItemArt art={i.art} name={i.label} /></g></g>; })}</g>

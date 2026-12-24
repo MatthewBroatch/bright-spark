@@ -11,6 +11,8 @@ export interface StrandProps extends StrandTarget {
   /** amps from p to q; undefined hides the flow */
   amps?: number;
   letters?: boolean; patterns?: boolean;
+  /** where along the wire its letters sit, 0 to 1 */
+  at?: number;
 }
 /** Seconds for one gap of the marching dots: more amps, quicker. */
 export const flowPeriod = (amps: number) => Math.max(0.16, 1.5 - 0.36 * Math.log10(1 + Math.abs(amps) * 60));
@@ -24,22 +26,23 @@ export function FlowPaths({ amps, d, refs }: { amps: number; d?: string; refs?: 
 
 export const Strand = memo(function Strand(s: StrandProps) {
   const g = useRef<SVGGElement>(null);
-  const w = coreWidth(s.csa), c = WIRE[s.colour];
+  const loose = s.bare0 || s.bare1, w = coreWidth(s.csa) * (loose ? 1.3 : 1), c = WIRE[s.colour];
   useLayoutEffect(() => {
     const r = g.current!;
     strands.mount(s.id, { p: s.p, pa: s.pa, q: s.q, qa: s.qa, droop: s.droop }, {
       full: [...r.querySelectorAll<SVGPathElement>('path:not([data-tail])')],
       tails: [...r.querySelectorAll<SVGPathElement>('path[data-tail]')].map(el => ({ el, len: Number(el.dataset.tail), end: el.dataset.end === '1' ? 1 : 0 })),
-      mid: r.querySelector<SVGGElement>('g.mid'),
+      mid: r.querySelector<SVGGElement>('g.mid'), at: s.at,
     });
   });
   useLayoutEffect(() => { const id = s.id; return () => strands.unmount(id); }, [s.id]);
   const tail = (end: 0 | 1, len: number, stroke: string, width: number, key: string) => <path key={key} data-tail={len} data-end={end} stroke={stroke} strokeWidth={width} strokeLinecap="butt" />;
   const sleeve = (end: 0 | 1, col: WireColour) => { const k = WIRE[col]; return [tail(end, 44, k.dark, w + 8, `a${end}`), tail(end, 42.5, k.base, w + 5, `b${end}`), ...(k.stripe ? [tail(end, 42.5, k.stripe, (w + 5) * 0.36, `c${end}`)] : [])]; };
-  const tip = (end: 0 | 1) => [tail(end, 14, '#6b3d1a', w * 0.62 + 3, `d${end}`), tail(end, 14, '#eab07c', w * 0.62, `e${end}`)];
+  const tip = (end: 0 | 1) => [tail(end, 20, '#6b3d1a', w * 0.62 + 3.5, `d${end}`), tail(end, 19, '#f0b988', w * 0.62, `e${end}`)];
   return (
     <g ref={g} fill="none" strokeLinecap="round" opacity={s.faded ? 0.45 : 1} data-strand={s.id} pointerEvents="none">
       <path stroke="#3b1c13" strokeWidth={w + 2} opacity=".22" transform="translate(4 8)" />
+      {loose && !s.picked && <path stroke="#fff" strokeWidth={w + 9} opacity=".8" />}
       {s.picked && <path stroke="#fff94a" strokeWidth={w + 13} className="pickglow" />}
       <path stroke={c.dark} strokeWidth={w + 3} />
       <path stroke={c.base} strokeWidth={w} />

@@ -1,0 +1,73 @@
+# Accuracy
+
+What the game says is true, where we checked it, and what we could not check. Checked October to December 2026. Owner: Reg (`src/content/`).
+
+The game teaches. It is not a manual, and it says so wherever real life differs (`realLife` on every job).
+
+**We have not read BS 7671 itself.** It is a paid standard. Everything below comes from bodies that publish guidance on it. Before release, a registered electrician with the current book should read the Sparkopedia and the job debriefs.
+
+## Confirmed
+
+| Fact in the game | Source |
+|---|---|
+| BS 7671:2018+A4:2026 is current, published 15 April 2026. The version before it was withdrawn 15 October 2026 | SELECT, *What's New* [1] |
+| BS 7671 is not a law. Older work is not automatically unsafe | Electrical Safety First (ESF) pocket guide [2] |
+| Bathroom zones: 0 inside the bath; 1 above it to 2.25 m (or the shower head if higher); 2 a further 0.6 m. No tray: zone 1 is 1.2 m from the outlet, no zone 2 | SELECT, Section 701 guide [3] |
+| Zone 0: IPX7, 12 V AC at most, supply outside the zones. Zones 1 and 2: IPX4. Shaver units from zone 2 if clear of spray | [3] |
+| 13 A sockets at least 2.5 m from zone 1 (was 3 m until 2022). 30 mA RCD on every circuit serving the room | [3] |
+| Cables under 50 mm deep run straight from a fitting, or within 150 mm of the top of the wall or a corner, and need 30 mA RCD (or earthed metal protection) | IET [4], SELECT [1] |
+| 30 mA RCD for sockets up to 32 A | IET webinar answers |
+| RCD test at 30 mA: off within 300 ms (general type). The 5x test is no longer required | IET *Wiring Matters*, July 2022 |
+| SPD needed where a surge could mean serious injury or major loss; otherwise fitted unless the owner declines | IET *Wiring Matters* 98, Nov 2023 |
+| AFDDs required for sockets up to 32 A in some higher-risk homes, recommended elsewhere | [1], [2] |
+| Non-combustible consumer units in homes since January 2016 | IET, BEAMA |
+| Part P, England: notifiable work is a new circuit, a replacement consumer unit, or an addition or alteration in a special location. Certificate within 30 days | Approved Document P, 2013 [5] |
+| Scotland: building warrant system. Northern Ireland: no matching scheme | ESF, building regulations page |
+| Plug fuses: 3 A to about 700 W, 13 A above that to 3,000 W. The fuse protects the flex | ESF, plugs and fuses page |
+| Flex ratings used by the engine: 0.75 mm² 6 A, 1 mm² 10 A, 1.25 mm² 13 A, 1.5 mm² 16 A | IET 2018 corrigendum to table 4F3A |
+| Colours: new ones allowed from 31 March 2004, required after 31 March 2006 | IET |
+| Safe isolation order, two-pole tester, proving unit, three dead tests, short bare probe tips | HSE GS38 [6], ESF Best Practice Guide 2 [7] |
+| Voltage sticks and multimeters are not for proving dead. Borrowed neutrals are not permitted. Main switch breaks line and neutral | [6], [7] |
+| Electric shock: don't touch, turn off, or push the limb away with something wooden while standing on dry insulation, then check breathing, 999 or 112 | St John Ambulance, reviewed April 2025 |
+| Home checks: every 10 years if you own it, at least every 5 if rented | ESF |
+| Ring circuits: planned during the war, adopted after it, to save copper | IET *Wiring Matters*, May 2020 [8] |
+
+## Agreed by several secondary sources, not seen in an official one
+
+- 30 mA RCD for lighting circuits in homes.
+- Insulation test at 500 V DC with 1 MΩ minimum, and the order of dead then live tests.
+- An unfused spur may feed one single or double socket, or one fixed appliance.
+- 100 m² for one ring is a rule of thumb.
+- Twin and earth ratings, clipped or in plaster (Method C): 1.5 mm² 20 A, 2.5 mm² 27 A, 4 mm² 37 A, 6 mm² 47 A, 10 mm² 64 A.
+- Wales also counts new wiring in kitchens and outdoors as notifiable. We read a copy of the document, not the gov.wales page.
+- EICR codes C1, C2, C3 and FI, main bonding, the 105 number, IP digit meanings: common trade knowledge, not looked up one by one.
+
+## Could not confirm, so the game does not say it
+
+- How far over its rating a plug fuse goes before it blows (the engine uses a limit; no page quotes one).
+- 25 mm² tails rating, conductor resistances, and 2.5 mm² flex at 25 A. The engine uses values for these. Nothing on screen teaches them.
+- Exactly which tall buildings need AFDDs. SELECT says "high-rise", ESF says "higher-risk". We say "certain tall residential buildings".
+- The exact A4 wording on lighting RCDs, SPDs, loop limits and insulation tables. No loop limits are quoted.
+- That every boiler takes a 3 A fuse. We say most do and to follow the maker.
+- How often to press an RCD test button. We say follow its label.
+- The year BS 1363 was first published. Left out.
+
+## Where the game simplifies on purpose
+
+- Cable ratings assume no insulation, bunching, heat or volt drop. The shower job and *Choosing cable size* both say so.
+- Shower amps use 230 V. Makers often quote kilowatts at 240 V.
+- No main bonding is shown on the boards, and SPDs appear only in the Sparkopedia.
+- Jobs 4, 11, 13 and 16 are new or changed circuits. Their `realLife` notes say who may do that work.
+- *The Lamp & Flag* is a pub. Business premises have their own duties, and the job says so.
+- The isolation job tests one socket. In life you test every point you are about to touch.
+
+## Sources
+
+1. https://select.org.uk/common/uploaded%20files/Technical/FreeDownloads/2026_Amendment_4_Whats_New.pdf
+2. https://www.electricalsafetyfirst.org.uk/media/ozeb10yz/esf_pocket_guide_bs7671_am4_2026_digital_v1-0-4-protected-dp-200526.pdf
+3. https://select.org.uk/common/uploaded%20files/Technical/FreeDownloads/30269_PG_BathOrShower.pdf (written for the 2022 amendment; SELECT's 2026 summary lists no change)
+4. https://electrical.theiet.org/media/1619/requirements-for-cables-concealed-in-a-wall-or-partition-a-brief-overview.pdf
+5. https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/441872/BR_PDF_AD_P_2013.pdf (still prints 3 m for sockets, because it cites the older edition)
+6. https://www.hse.gov.uk/pubns/priced/gs38.pdf
+7. https://www.electricalsafetyfirst.org.uk/media/1p4m1emh/best_practice-guide-2_issue-43_updated.pdf
+8. https://electrical.theiet.org/wiring-matters/years/2020/80-may-2020/back-to-the-forum/

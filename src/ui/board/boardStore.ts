@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { engine } from '../engine';
 import { SWITCH_TYPES, terminalsOf } from '../../shared/devices';
-import type { Action, Csa, GoalResult, Installation, Instrument, Reading, SimEvent, Solution, TerminalRef, WireColour, WiringLevel } from '../../shared/types';
+import type { Action, Csa, Line, GoalResult, Installation, Instrument, Reading, SimEvent, Solution, TerminalRef, WireColour, WiringLevel } from '../../shared/types';
 import { sound } from '../audio/sound';
 import { reducedMotion, useGame } from '../state/game';
 import { addWire, answerSteps, applyStep, coachMet, endAt, endLocked, energised, energiseSteps, goalDevices, isBang, isOrigin, isWireEnd, landEnd, otherEnd, parseWireEnd, restoreWiring, roomAt, setDevice, setWay, switchSteps } from './edit';
@@ -10,7 +10,7 @@ import { parseEnd, sheathPoints, splitRef, terminalPos, type EndRef, type Pt } f
 
 export type Tool = { t: 'hand' } | { t: 'reel'; i: number } | { t: 'sleeve'; colour: WireColour } | { t: 'lock' } | { t: 'accuse' };
 export type Picked = { kind: 'end'; ref: EndRef } | { kind: 'term'; ref: TerminalRef } | null;
-export interface Fx { id: number; kind: 'bang' | 'trip' | 'pop' | 'smoke' | 'arc' | 'spark' | 'shock'; at: Pt; cable?: string; device?: string }
+export interface Fx { id: number; kind: 'bang' | 'trip' | 'pop' | 'smoke' | 'arc' | 'spark' | 'shock' | 'cheer'; at: Pt; cable?: string; device?: string }
 export type Phase = 'wiring' | 'sequence' | 'results' | 'live';
 
 export interface BoardState {
@@ -20,6 +20,8 @@ export interface BoardState {
   log: Action[]; undo: Installation[]; redo: Installation[];
   tool: Tool; picked: Picked; wireSel: string | null;
   results: GoalResult[] | null; shown: number;
+  /** The customer, popping in with one line. And how many neighbours have come to look. */
+  guest: Line | null; peek: number;
   said: Said | null; toast: { text: string; n: number } | null;
   bangs: number; shocks: number; hints: number; showedMe: boolean;
   fx: Fx[]; jolt: number; flash: number; flow: boolean;
@@ -32,7 +34,7 @@ const empty: Installation = { devices: {}, cables: {}, landings: {}, sleeves: {}
 const init = (level: WiringLevel, sandbox: boolean, inst?: Installation): BoardState => ({
   level, sandbox, inst: inst ?? (level.id ? engine.createInstallation(level) : empty), before: null, sol: null, powered: false, phase: 'wiring', dim: false,
   log: [], undo: [], redo: [], tool: level.wirePalette?.length && !level.cables.length ? { t: 'reel', i: 0 } : { t: 'hand' }, picked: null, wireSel: null,
-  results: null, shown: 0, said: null, toast: null, bangs: 0, shocks: 0, hints: 0, showedMe: false, fx: [], jolt: 0, flash: 0, flow: false,
+  results: null, shown: 0, guest: null, peek: 0, said: null, toast: null, bangs: 0, shocks: 0, hints: 0, showedMe: false, fx: [], jolt: 0, flash: 0, flow: false,
   instrument: null, probes: { a: null, b: null }, reading: null, proved: false, coach: 0, switched: new Set(), animating: false, warm: new Set(),
 });
 
@@ -59,6 +61,18 @@ function toast(text: string) { set({ toast: { text, n: toastN++ } }); }
 const say = (s: Said | null) => { if (s) set({ said: s }); };
 const logIt = (...a: Action[]) => set(s => ({ log: [...s.log, ...a] }));
 
+let turn = Math.floor(Math.random() * 9);
+export type Moment = 'bang' | 'trip' | 'works';
+/** The worst thing in a list of events, as the customer would see it. */
+export const momentOf = (events: SimEvent[]): Moment | null => events.some(isBang) ? 'bang' : events.some(e => e.kind === 'mcb-trip' || e.kind === 'rcd-trip' || e.kind === 'fuse-blown') ? 'trip' : null;
+/** Whoever is on site says one thing, then leaves the floor to Mo. */
+async function react(kind: Moment | null, me: number) {
+  const s = get(), lines = kind && !s.sandbox ? s.level.reactions?.[kind] : undefined; if (!lines?.length) return;
+  const guest = lines[turn++ % lines.length]; sound.tick(); set({ guest });
+  await wait(Math.min(4200, 1300 + guest.text.length * 34));
+  if (run === me) set({ guest: null });
+}
+
 /** Acts out what just happened, in order. */
 async function playEvents(events: SimEvent[], settled: Installation, me: number) {
   if (!events.length) { set({ inst: settled }); return; }
@@ -81,6 +95,8 @@ async function playEvents(events: SimEvent[], settled: Installation, me: number)
   if (run !== me) return;
   if (bang) { set(s => ({ bangs: s.bangs + 1 })); useGame.getState().countBang(); }
   set({ inst: settled });
+  if (bang) { const n = get().peek + 1; set({ peek: n }); setTimeout(() => { if (get().peek === n) set({ peek: 0 }); }, 3800); }
+  await react(momentOf(events), me); if (run !== me) return;
   say(moOnEvents(events, settled));
 }
 
@@ -123,7 +139,7 @@ function mayHandle(refs: Array<TerminalRef | null>): boolean {
 function shock(at: TerminalRef) {
   sound.shock(); logIt({ t: 'shock', at });
   addFx({ kind: 'shock', at: termAt(get().inst, at) }, 900);
-  set(s => ({ shocks: s.shocks + 1, jolt: s.jolt + 1, said: moOnShock(), picked: null }));
+  set(s => ({ shocks: s.shocks + 1, jolt: s.jolt + 1, said: moOnShock(), guest: null, picked: null }));
   useGame.getState().countShock();
 }
 
@@ -218,7 +234,7 @@ export const board = {
     const s = get(); if (s.phase === 'sequence' || s.animating) return;
     const me = ++run, calm = reducedMotion();
     logIt({ t: 'power-on' });
-    set({ phase: 'sequence', before: get().inst, results: null, shown: 0, picked: null, wireSel: null, said: null, dim: true, powered: true, instrument: null, warm: new Set() });
+    set({ phase: 'sequence', before: get().inst, results: null, shown: 0, picked: null, wireSel: null, said: null, guest: null, peek: 0, dim: true, powered: true, instrument: null, warm: new Set() });
     advanceCoach();
     sound.bigSwitch(); await wait(calm ? 200 : 620); if (run !== me) return;
     sound.loop('hum', true);
@@ -249,15 +265,19 @@ export const board = {
     for (let i = 1; i <= results.length; i++) { await wait(calm ? 90 : 360); if (run !== me) return; set({ shown: i }); if (results[i - 1].pass) sound.tickGood(); else sound.tickBad(); }
     const opt = new Set(s.level.goals.filter(g => g.optional).map(g => g.id)), ok = results.every(r => r.pass || opt.has(r.id));
     const c = get(), drama = !ok && c.said && c.bangs > s.bangs;
+    if (ok) {
+      await wait(200); if (run !== me) return;
+      sound.success();
+      for (const d of goalDevices(s.level)) if (get().sol?.devices[d]?.working) addFx({ kind: 'cheer', at: devAt(get().inst, d) }, 1800);
+      await react('works', me); if (run !== me) return;
+    }
     if (!drama && !(c.said && !ok)) say(moOnResults(results, opt, c.bangs + c.shocks + c.hints === 0 && !c.showedMe));
-    await wait(200); if (run !== me) return;
-    if (ok) sound.success();
   },
   /** Back to the wiring, with fresh fuses and the breakers where they were. */
   powerOff() {
     const s = get(); run++; sound.loop('hum', false); sound.clunk();
-    if (s.level.startsLive) { let i = s.inst; for (const [id, d] of Object.entries(i.devices)) if (d.state.blown) i = setDevice(i, id, { blown: false }); set({ inst: i, sol: engine.solve(i), phase: 'live', dim: false, results: null, fx: [] }); return; }
-    set({ powered: false, phase: 'wiring', dim: false, inst: s.sandbox ? rest(s.inst) : s.before ?? s.inst, sol: null, results: null, flow: false, fx: [], warm: new Set() });
+    if (s.level.startsLive) { let i = s.inst; for (const [id, d] of Object.entries(i.devices)) if (d.state.blown) i = setDevice(i, id, { blown: false }); set({ inst: i, sol: engine.solve(i), phase: 'live', guest: null, peek: 0, dim: false, results: null, fx: [] }); return; }
+    set({ powered: false, phase: 'wiring', guest: null, peek: 0, dim: false, inst: s.sandbox ? rest(s.inst) : s.before ?? s.inst, sol: null, results: null, flow: false, fx: [], warm: new Set() });
   },
   toggleFlow() { sound.tick(); set(s => ({ flow: !s.flow })); },
   coachNext() { sound.tick(); set(s => ({ coach: s.coach + 1 })); advanceCoach(); },

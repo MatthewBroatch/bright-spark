@@ -313,6 +313,8 @@ interface LevelBase {
   /** What changes in real life: Part P, who may do it, what the regs say. */
   realLife?: string;
   outro?: Line[];
+  /** Someone on site pipes up in the moment. One picked at random; never on a shock (that stays serious). */
+  reactions?: { bang?: Line[]; trip?: Line[]; works?: Line[] };
   /** Codex entries unlocked by finishing. */
   unlocks: string[];
   /** Pounds earned at three stars. */
@@ -374,7 +376,40 @@ export interface PlaceLevel extends LevelBase {
   slots: Array<{ id: string; label: string }>;
 }
 
-export type Level = WiringLevel | SpotLevel | PlaceLevel;
+/**
+ * Hands-on bench for ideas you feel before you name: volts, amps, watts, what a fuse is for.
+ * No wiring. The player moves something, the meters and the picture answer at once.
+ * Sums live in shared/lab.ts.
+ */
+export interface LabLevel extends LevelBase {
+  kind: 'lab';
+  steps: LabStep[];
+}
+
+export type LabRange = { min: number; max: number; start: number; step?: number };
+
+export type LabStep = {
+  id: string;
+  /** What Mo asks you to do. One or two short sentences. */
+  ask: string;
+  /** Names the idea, once the player has just seen it happen. */
+  learned: string;
+  hint: string;
+} & (
+  /** Low-voltage bulb with a volts knob and (optionally) an ohms knob. Reach the target reading. */
+  | { kind: 'dials'; volts: LabRange; ohms: LabRange; lock?: Array<'volts' | 'ohms'>; show: Array<'volts' | 'amps' | 'watts'>;
+      target: { read: 'volts' | 'amps' | 'watts'; from: number; to: number } }
+  /** Mains socket with an ammeter in front. Plug things in and compare. Done after `tryAtLeast` different ones. */
+  | { kind: 'compare'; loads: LoadSpec[]; tryAtLeast: number }
+  /** Read the rating plate, do the sum: how many amps? Pass within `tolerance` amps. */
+  | { kind: 'work-out'; load: LoadSpec; tolerance: number }
+  /** Same thin flex, two fuses. Turn up a fault current and see which gives up first, fuse or flex. Try both. */
+  | { kind: 'fuse-or-flex'; flexAmps: number; fuses: number[]; amps: LabRange }
+  /** Read the plate, choose a fuse, switch on. Too small pops; too big gets a "but look at that flex". */
+  | { kind: 'pick-fuse'; load: LoadSpec; options: number[]; expect: number }
+);
+
+export type Level = WiringLevel | SpotLevel | PlaceLevel | LabLevel;
 
 export interface Chapter { id: string; title: string; strap: string; /** one sentence */ about: string; levels: string[] }
 

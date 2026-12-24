@@ -6,7 +6,7 @@
 import { curvePath, curveTail, splitCurve, wireCurve, type Pt } from './layout';
 
 export interface StrandTarget { p: Pt; pa: number | null; q: Pt; qa: number | null; droop: number }
-export interface StrandEls { full: SVGPathElement[]; tails: Array<{ el: SVGPathElement; len: number; end: 0 | 1 }>; mid?: SVGGElement | null }
+export interface StrandEls { full: SVGPathElement[]; tails: Array<{ el: SVGPathElement; len: number; end: 0 | 1 }>; mid?: SVGGElement | null; at?: number }
 interface Node { t: StrandTarget; p: Pt; q: Pt; pa: number | null; qa: number | null; o: Pt; v: Pt; els: StrandEls | null; dragP: Pt | null; dragQ: Pt | null; still: boolean }
 
 const nodes = new Map<string, Node>();
@@ -19,7 +19,7 @@ function draw(n: Node) {
   const k = wireCurve(n.p, n.pa, n.q, n.qa, n.o, n.t.droop), d = curvePath(k);
   for (const e of n.els.full) e.setAttribute('d', d);
   for (const t of n.els.tails) t.el.setAttribute('d', curvePath(curveTail(t.end ? k : rev(k), t.len)));
-  if (n.els.mid) { const m = splitCurve(k, 0.5)[0].d; n.els.mid.setAttribute('transform', `translate(${m.x.toFixed(1)} ${m.y.toFixed(1)})`); }
+  if (n.els.mid) { const m = splitCurve(k, n.els.at ?? 0.5)[0].d; n.els.mid.setAttribute('transform', `translate(${m.x.toFixed(1)} ${m.y.toFixed(1)})`); }
 }
 function tick(now: number) {
   const dt = Math.min(0.033, (now - last) / 1000 || 0.016); last = now; let busy = false;

@@ -3,7 +3,7 @@ import { memo, type ReactNode } from 'react';
 import type { DeviceResult, DeviceSpec, DeviceState } from '../../shared/types';
 import { ApplianceArt } from './appliances';
 import { BackBox, Plate, Rocker, Screw, Shadow, Text, wrapText } from './bits';
-import { CU, cuColumns, layoutOf } from './layout';
+import { CU, cuColumns, labelSpots, labelWidth } from './layout';
 
 export interface ArtProps { spec: DeviceSpec; state: DeviceState; res?: DeviceResult; /** the supply is on */ hot?: boolean }
 const INK = '#1b2233';
@@ -27,10 +27,10 @@ export function Bulb({ level, blown, r = 38, cap = 'up' }: { level: number; blow
 const Bloom = ({ y, r, level }: { y: number; r: number; level: number }) => level > 0.02 ? <circle cy={y} r={r * Math.min(1.5, 0.45 + level * 0.6)} fill="url(#glow)" opacity={Math.min(1, 0.2 + level * 0.8)} className="bloom" style={{ mixBlendMode: 'screen' }} /> : null;
 
 /** Sticky label under an accessory. */
-export function DeviceLabel({ spec }: { spec: DeviceSpec }) {
+export function DeviceLabel({ spec, at }: { spec: DeviceSpec; at?: { x: number; y: number } }) {
   if (!spec.label) return null;
-  const l = layoutOf(spec), w = Math.max(70, spec.label.length * 10 + 26), y = spec.type === 'ceiling-rose' ? l.y0 - 32 : l.y1 + 10;
-  return <g transform={`translate(0 ${y}) rotate(-.7)`}><rect x={-w / 2} width={w} height={27} rx={2} fill="#fff" opacity=".93" /><path d={`M${-w / 2} 0h${w}`} stroke="#c9ced6" strokeWidth="1" /><Text x={0} y={20} size={18} fill={INK} weight={400} font="Kalam, cursive">{spec.label}</Text></g>;
+  const { x, y, w } = at ? { ...at, w: labelWidth(spec.label) } : labelSpots(spec)[0];
+  return <g transform={`translate(${x} ${y}) rotate(-.7)`}><rect x={-w / 2} width={w} height={27} rx={2} fill="#fff" opacity=".93" /><path d={`M${-w / 2} 0h${w}`} stroke="#c9ced6" strokeWidth="1" /><Text x={0} y={20} size={18} fill={INK} weight={400} font="Kalam, cursive">{spec.label}</Text></g>;
 }
 
 const resistorBands = (ohms: number) => {
@@ -150,7 +150,7 @@ function SwitchFace({ on, h, top, ry, two, inter, metal }: { on: boolean; h: num
     {inter ? <><rect x={-92} y={-100} width={52} height={78} rx={5} fill="#f6f2e9" stroke="#a89f8c" /><rect x={40} y={-100} width={52} height={78} rx={5} fill="#f6f2e9" stroke="#a89f8c" /></>
       : <rect x={-94} y={-81} width={two ? 140 : 118} height={30} rx={5} fill="#f6f2e9" stroke="#a89f8c" />}
     <Plate x={-102} y={top} w={204} h={h / 2 - top} fill={metal ? 'url(#steel)' : undefined} /><Screw x={-82} y={ry} r={8} /><Screw x={82} y={ry} r={8} rot={75} /><Rocker x={0} y={ry} w={54} h={80} on={on} />
-    {two && <Text x={-60} y={h / 2 - 12} size={14} fill="#6f6755">{inter ? 'INTERMEDIATE' : '2 WAY'}</Text>}
+    {two && !inter && <Text x={-60} y={h / 2 - 12} size={14} fill="#6f6755">2 WAY</Text>}
   </>;
 }
 

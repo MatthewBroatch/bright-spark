@@ -54,6 +54,12 @@ export const House = memo(function House({ n, lit }: { n: number; lit: boolean }
   </g>;
 });
 
+/** Eyes at a dark window: somebody heard that. */
+export function Peek({ n, late }: { n: number; late: number }) {
+  const x = n % 2 === 0 ? 114 : 24;
+  return <g transform={`translate(${x} 452)`} className="peek" style={{ animationDelay: `${late}s` }} pointerEvents="none"><rect width={98} height={104} fill="#e9b04c" opacity=".55" /><g transform="translate(49 52)"><path d="M-26 52V8Q-26-26 0-26T26 8V52Z" fill="#1c2440" /><g fill="#fff"><circle cx={-9} cy={-2} r={7} /><circle cx={9} cy={-2} r={7} /></g><g className="peekeyes" fill="#0a1228"><circle cx={-9} cy={-1} r={3.6} /><circle cx={9} cy={-1} r={3.6} /></g></g><path className="peekl" d="M0 0H50Q44 60 50 104H0Z" fill="#6a3b5c" stroke="#0a1228" strokeWidth="2" /><path className="peekr" d="M98 0H48Q54 60 48 104H98Z" fill="#6a3b5c" stroke="#0a1228" strokeWidth="2" /></g>;
+}
+
 export function VanArt({ livery = 'ink', upgrades = [] as string[] }: { livery?: string; upgrades?: string[] }) {
   const c = ({ ink: ['#223566', '#f5ea0a'], red: ['#b8322c', '#fff3d9'], teal: ['#1b7178', '#fff94a'], plum: ['#5d3b7d', '#ffd9ec'], white: ['#eef1f7', '#14203a'] } as Record<string, string[]>)[livery] ?? ['#223566', '#f5ea0a'];
   const has = (u: string) => upgrades.includes(u);

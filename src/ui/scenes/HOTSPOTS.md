@@ -79,6 +79,6 @@ Only the hazards and red herrings a level lists are drawn, so a scene can be reu
 
 ## Item art for `place` levels
 
-`socket`, `shaver`, `downlight`, `light`, `pendant`, `pull-cord`, `switch`, `towel-rail`, `fused-spur`, `mirror`, `cable-vertical`, `cable-horizontal`, `cable-diagonal`, `cable-top`, `cable-corner`, `cable-bend`, `picture`, `nail`, `shelf`, `drill`
+`socket`, `shaver`, `bath-light`, `downlight`, `light`, `pendant`, `pull-cord`, `switch`, `towel-rail`, `fused-spur`, `mirror`, `cable-vertical`, `cable-horizontal`, `cable-diagonal`, `cable-top`, `cable-corner`, `cable-bend`, `picture`, `nail`, `shelf`, `drill`
 
 Anything else shows its label on a plain card.

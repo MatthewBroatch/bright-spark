@@ -6,6 +6,8 @@
 
 ## Pillars
 
+0. **Never ask for something we haven't taught.** (From the CPTO's first playthrough.) If a job needs a number or a choice, the player has already felt why, and can find the information on the board and work it out.
+
 1. **Real circuits, not a memory test.** Every level runs on a real solver. Any correct wiring passes, even if it isn't ours. Any wrong wiring does what it would really do.
 2. **Mistakes are the best bit.** Getting it wrong is spectacular (bang, smoke, the whole street hears it), quick to undo, and always explained. Never a red cross and "incorrect".
 3. **The flip of the switch.** Every job builds to one moment: hand on the breaker, power on. That gets the best sound, light and animation in the game.
@@ -28,13 +30,14 @@ Street map → pick a door → short chat with the client → **the board**: lan
 - **Tea break**: quick-fire quiz, 6 questions before the kettle boils.
 - **The Shed**: sandbox. Any parts, any wiring, real physics. See what happens.
 
-## Campaign (16 jobs)
+## Campaign (17 jobs)
 
 | # | id | Kind | Where | Job | Teaches |
 |---|---|---|---|---|---|
 | **1. The Yard** (bench, battery, no danger) |
 | 1 | first-light | wiring | The Yard | Battery, switch, bulb | A circuit is a loop; a switch is a gap |
 | 2 | two-bulbs | wiring | The Yard | Two bulbs, both at full brightness | Series shares volts, parallel doesn't: why homes are parallel |
+| 2b | watts-watt | lab | The Yard, in Mo's shed | Turn the knobs, plug things in, blow some fuses | Volts push, amps flow, watts are the work; amps = watts ÷ volts; a fuse protects the flex |
 | **2. First Day** |
 | 3 | plug-top | wiring | No. 1 | Wire a 13A plug for Nan's lamp, right fuse | Line/neutral/earth, colours, what a fuse protects |
 | 4 | the-board | wiring | No. 2 | Make up a small consumer unit, switch on in order | What a switchboard/consumer unit is, main switch, MCB, RCBO |

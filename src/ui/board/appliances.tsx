@@ -64,9 +64,9 @@ const ART: Record<string, (p: P) => ReactNode> = {
     <path d="M-10 6q5-9 10 0t10 0" stroke={on ? '#ffb04a' : '#8d94a0'} strokeWidth="4" fill="none" className={on ? 'glowbar' : ''} />{on && <Steam x={26} y={-52} />}
   </>,
   tree: ({ on }) => <>
-    {on && <circle cy={-6} r={92} fill="url(#glow)" opacity=".7" className="bloom" />}<rect x={-9} y={42} width={18} height={20} fill="url(#wood)" {...S} /><path d="M0-66 30-26H17L42 10H26L54 46H-54L-26 10H-42L-17-26H-30Z" fill="#23513a" {...S} />
-    {[[-8, -34], [10, -22], [-18, -4], [6, 2], [24, 18], [-30, 34], [-4, 30], [32, 38], [0, 14]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={5.5} fill={on ? ['#ffd84a', '#ff6b6b', '#fff', '#8fe3ff'][i % 4] : '#59606c'} className={on ? 'twinkle' : ''} style={{ animationDelay: `${i * 0.17}s` }} />)}
-    <path d="M0-80 5-69 17-68 8-60 11-48 0-55-11-48-8-60-17-68-5-69Z" fill={on ? '#fff3a0' : '#c7b45a'} {...S} strokeWidth={2} />
+    {on && <g className="bloom"><ellipse cy={-6} rx={82} ry={84} fill="#ffc53d" opacity=".22" /><ellipse cy={-8} rx={62} ry={70} fill="#ffc53d" opacity=".3" /><circle cy={-66} r={30} fill="#ffe066" opacity=".75" /></g>}<rect x={-9} y={42} width={18} height={20} fill="url(#wood)" {...S} /><path d="M0-66 30-26H17L42 10H26L54 46H-54L-26 10H-42L-17-26H-30Z" fill={on ? '#2f8a55' : '#23483a'} {...S} />{on && <g className="twinkle">{[[-8, -34], [10, -22], [-18, -4], [6, 2], [24, 18], [-30, 34], [-4, 30], [32, 38], [0, 14]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={12} fill={['#ffd84a', '#ff6b6b', '#fff', '#8fe3ff'][i % 4]} opacity=".42" />)}</g>}
+    {[[-8, -34], [10, -22], [-18, -4], [6, 2], [24, 18], [-30, 34], [-4, 30], [32, 38], [0, 14]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={on ? 6.5 : 5.5} fill={on ? ['#ffd84a', '#ff6b6b', '#fff', '#8fe3ff'][i % 4] : '#59606c'} className={on ? 'twinkle' : ''} style={{ animationDelay: `${i * 0.17}s` }} />)}
+    <path d="M0-80 5-69 17-68 8-60 11-48 0-55-11-48-8-60-17-68-5-69Z" fill={on ? '#fff27a' : '#a89a5e'} {...S} strokeWidth={2} />
   </>,
   boiler: ({ on }) => <>
     <rect x={-48} y={-62} width={96} height={112} rx={9} fill="url(#white)" {...S} /><rect x={-34} y={12} width={68} height={24} rx={5} fill="#232833" /><rect x={-28} y={17} width={30} height={14} rx={2} fill={on ? '#a8f0e4' : '#3b4250'} /><circle cx={20} cy={24} r={6} fill="url(#ivory)" />
@@ -81,7 +81,7 @@ export const applianceArts = Object.keys(ART);
 
 export function ApplianceArt({ art, ...p }: P & { art: string }) {
   const draw = ART[art] ?? ART[ALIAS[art]];
-  if (draw) return <g className="appliance">{draw(p)}</g>;
+  if (draw) return <g key={String(p.on)} className={`appliance${p.on ? ' perk' : ''}`}>{draw(p)}</g>;
   return (
     <g className="appliance">
       <rect x={-60} y={-46} width={120} height={92} rx={12} fill="url(#metalCase)" {...S} />

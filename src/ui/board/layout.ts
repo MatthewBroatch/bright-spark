@@ -86,25 +86,74 @@ export function occupants(inst: Installation): Map<TerminalRef, EndRef[]> {
 const rad = (d: number) => d * Math.PI / 180;
 export const polar = (p: Pt, deg: number, r: number): Pt => ({ x: p.x + Math.cos(rad(deg)) * r, y: p.y + Math.sin(rad(deg)) * r });
 
-/** Resting places for loose cores: splayed out where a finger can get at them, clear of accessories. */
-export function looseTips(level: Pick<WiringLevel, 'board'>, devices: DeviceSpec[], end: CableEnd, cores: string[], taken: Pt[] = []): Record<string, Pt> {
-  const boxes = devices.map(d => { const l = layoutOf(d); return { x0: d.x + l.x0 - 8, x1: d.x + l.x1 + 8, y0: d.y + l.y0 - 8, y1: d.y + l.y1 + 8 }; });
-  const used: Pt[] = [...taken], out: Record<string, Pt> = {};
-  cores.forEach((c, i) => {
-    const want = (i - (cores.length - 1) / 2) * 34;
-    let best: Pt | null = null, cost = Infinity;
-    for (let da = -150; da <= 150; da += 10) for (const r of [66, 52, 82, 100]) {
-      const p = polar(end, end.angle + da, r);
-      if (p.x < 24 || p.y < 24 || p.x > level.board.w - 24 || p.y > level.board.h - 24) continue;
-      let k = Math.abs(da - want) + Math.abs(r - 66) * 0.4;
-      for (const b of boxes) if (p.x > b.x0 && p.x < b.x1 && p.y > b.y0 && p.y < b.y1) k += 400;
-      for (const u of used) { const d = Math.hypot(u.x - p.x, u.y - p.y); if (d < 50) k += (50 - d) * 12; }
+/** Reach and turn per core for a fan of loose cores. Every pair keeps neighbouring tips about 90 apart. */
+export const FANS: ReadonlyArray<readonly [r: number, step: number]> = [[118, 45], [132, 40], [104, 52], [92, 59]];
+/**
+ * Resting places for loose cores. The whole fan is placed as one: neighbours can never overlap,
+ * and it swings round the end of the sheath until it finds clear wall.
+ */
+export function looseTips(level: Pick<WiringLevel, 'board'>, devices: DeviceSpec[], end: CableEnd, cores: string[], taken: Pt[] = [], runs: Pt[][] = []): Record<string, Pt> {
+  const boxes = devices.map(d => { const l = layoutOf(d); return { x0: d.x + l.x0, x1: d.x + l.x1, y0: d.y + l.y0, y1: d.y + l.y1 }; });
+  const within = (p: Pt, m: number) => boxes.some(b => p.x > b.x0 - m && p.x < b.x1 + m && p.y > b.y0 - m && p.y < b.y1 + m);
+  const n = cores.length, { w, h } = level.board, e = { x: end.x, y: end.y };
+  let best: Pt[] = [], cost = Infinity;
+  for (const [r, step] of FANS) for (let turn = -150; turn <= 150; turn += 5) {
+    const tips = cores.map((_, i) => polar(e, end.angle + turn + (i - (n - 1) / 2) * step, r));
+    let k = Math.abs(turn) * 0.7 + Math.abs(r - 118) * 0.5;
+    tips.forEach((p, i) => {
+      k += Math.max(0, 34 - p.x, 34 - p.y, p.x - (w - 34), p.y - (h - 34)) * 14;
+      if (within(p, 24)) k += 600; else if (within({ x: (p.x + e.x) / 2, y: (p.y + e.y) / 2 }, 0)) k += 70;
+      const off = Math.abs(turn + (i - (n - 1) / 2) * step); if (off > 145) k += (off - 145) * 8;   // doubling back over its own sheath
+      for (const u of taken) { const d = Math.hypot(u.x - p.x, u.y - p.y); if (d < 90) k += (90 - d) * 14; }
+      for (const run of runs) for (let q = 1; q < run.length; q++) if (toSegment(p, run[q - 1], run[q]) < 34) k += 45;
+    });
+    if (k < cost) { cost = k; best = tips; }
+  }
+  return Object.fromEntries(cores.map((c, i) => [c, best[i]]));
+}
+/** Which way a loose core sets off: part way round towards its tip, so it never curls tight against the sheath. */
+export const leaning = (end: CableEnd, tip: Pt) => { const d = ((Math.atan2(tip.y - end.y, tip.x - end.x) * 180 / Math.PI - end.angle + 540) % 360) - 180; return end.angle + Math.max(-75, Math.min(75, d * 0.62)); };
+export const labelWidth = (t: string) => Math.max(70, t.length * 10 + 26);
+/** Where a device's name strip may go, best first. Top middle of the strip, relative to the device. */
+export function labelSpots(d: DeviceSpec): Array<Pt & { w: number }> {
+  const l = layoutOf(d), w = labelWidth(d.label ?? ''), above = { x: 0, y: l.y0 - 37, w }, below = { x: 0, y: l.y1 + 10, w }, sides = [{ x: l.x1 + w / 2 + 12, y: 40, w }, { x: l.x0 - w / 2 - 12, y: 40, w }];
+  return d.type === 'ceiling-rose' ? [above, { x: 0, y: l.y1 + 150, w }, ...sides] : [below, above, ...sides];
+}
+/** Pick a clear strip position for every named device: off the cables, their cores and each other. */
+export function labelPlaces(devices: DeviceSpec[], busy: Pt[], board: { w: number; h: number }): Map<string, Pt & { w: number }> {
+  const out = new Map<string, Pt & { w: number }>(), rects: Array<{ x0: number; y0: number; x1: number; y1: number }> = devices.map(d => { const l = layoutOf(d); return { x0: d.x + l.x0, y0: d.y + l.y0, x1: d.x + l.x1, y1: d.y + l.y1 }; });
+  devices.forEach((d, me) => {
+    if (!d.label) return; let best = labelSpots(d)[0], cost = Infinity;
+    labelSpots(d).forEach((p, i) => {
+      const r = { x0: d.x + p.x - p.w / 2, x1: d.x + p.x + p.w / 2, y0: d.y + p.y, y1: d.y + p.y + 27 }; let k = i * 3;
+      for (const b of busy) if (b.x > r.x0 - 4 && b.x < r.x1 + 4 && b.y > r.y0 - 4 && b.y < r.y1 + 4) k += 6;
+      rects.forEach((q, n) => { if (n !== me && r.x1 > q.x0 && r.x0 < q.x1 && r.y1 > q.y0 && r.y0 < q.y1) k += 40; });
+      if (r.x0 < 4 || r.x1 > board.w - 4 || r.y0 < 4 || r.y1 > board.h - 4) k += 40;
       if (k < cost) { cost = k; best = p; }
-    }
-    out[c] = best ?? polar(end, end.angle + want, 66);
-    used.push(out[c]);
+    });
+    out.set(d.id, best); rects.push({ x0: d.x + best.x - best.w / 2, x1: d.x + best.x + best.w / 2, y0: d.y + best.y, y1: d.y + best.y + 27 });
   });
   return out;
+}
+/** A place for the paper tag on a cable end: beside its sheath, off the cores, accessories and other tags. */
+export function tagSpot(end: CableEnd, text: string, board: { w: number; h: number }, busy: Pt[], devices: DeviceSpec[], others: Array<Pt & { w?: number }>, scale = 1, strips: Array<{ x0: number; y0: number; x1: number; y1: number }> = []): Pt & { hook: Pt; w: number; cost: number } {
+  const w = (text.length * 9.6 + 34) * scale; let best = { ...polar(end, end.angle + 180, 60), hook: { x: end.x, y: end.y }, w, cost: Infinity }, cost = Infinity;
+  const boxes = devices.map(d => { const l = layoutOf(d); return { x0: d.x + l.x0, x1: d.x + l.x1, y0: d.y + l.y0, y1: d.y + l.y1 }; }).concat(strips);
+  for (const back of [30, 60, 95, 130, 170, 215]) for (const side of [90, -90]) for (const gap of [34 * scale, 48 * scale, 66 * scale, 92 * scale, 125 * scale]) {
+    const hook = polar(end, end.angle + 180, back), out = polar({ x: 0, y: 0 }, end.angle + 180 + side, 1);
+    const p = { x: hook.x + out.x * (gap - 14 + Math.abs(out.x) * w / 2), y: hook.y + out.y * gap };
+    let k = back * 0.3 + gap * 0.4 + (out.y < -0.5 ? 8 : 0);
+    k += Math.max(0, w / 2 + 6 - p.x, p.x + w / 2 + 6 - board.w, 22 - p.y, p.y + 22 - board.h) * 12;
+    for (const b of busy) if (Math.abs(b.x - p.x) < w / 2 + 12 && Math.abs(b.y - p.y) < 16 * scale + 11) k += 22;
+    for (const b of boxes) if (p.x + w / 2 > b.x0 && p.x - w / 2 < b.x1 && p.y + 16 * scale > b.y0 && p.y - 16 * scale < b.y1) k += 130;
+    for (const o of others) if (Math.abs(o.x - p.x) < ((o.w ?? w) + w) / 2 + 8 && Math.abs(o.y - p.y) < 38 * scale) k += 150;
+    if (k < cost) { cost = k; best = { ...p, hook, w, cost: k }; }
+  }
+  return best;
+}
+export function toSegment(p: Pt, a: Pt, c: Pt): number {
+  const L = (c.x - a.x) ** 2 + (c.y - a.y) ** 2 || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * (c.x - a.x) + (p.y - a.y) * (c.y - a.y)) / L));
+  return Math.hypot(p.x - a.x - (c.x - a.x) * t, p.y - a.y - (c.y - a.y) * t);
 }
 
 export interface Curve { a: Pt; b: Pt; c: Pt; d: Pt }

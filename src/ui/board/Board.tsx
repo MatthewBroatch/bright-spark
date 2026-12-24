@@ -9,7 +9,8 @@ import { DeviceArt, DeviceLabel } from './devices';
 import { isWireEnd, parseWireEnd, roomAt } from './edit';
 import { Arcs, FxLayer } from './FxLayer';
 import { layoutOf, loadSpot, offsetPoints, polar, roundedPath, splitCurve, splitRef, terminalPos, wireCurve, type EndRef, type Pt } from './layout';
-import { buildModel, clampView, inBox, nearest, restingPlaces, type BoardModel, type ControlTarget, type EndTarget, type TermTarget, type View } from './model';
+import { engine } from '../engine';
+import { boundsOf, buildModel, coreWord, clampView, frameFor, inBox, nearest, pieces, restingPlaces, tagPlaces, type TagModel, type BoardModel, type ControlTarget, type EndTarget, type TermTarget, type View } from './model';
 import { Popover, type Choice } from './Popover';
 import { Scene } from './Scene';
 import { FlowPaths, Strand } from './Strand';
@@ -31,12 +32,16 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
   const model = useMemo(() => buildModel(level, inst, rest), [level, inst, rest]);
   const box = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ w: 800, h: 500 });
+  /** Writing on the board grows on a phone so it stays readable. */
+  const big = size.w < 620 ? 1.4 : 1;
+  const { tags, labels } = useMemo(() => tagPlaces(level, buildModel(level, engine.createInstallation(level), rest), big), [level, rest, big]);
   const [view, setViewRaw] = useState<View>({ cx: level.board.w / 2, cy: level.board.h / 2, k: 0.5 });
   const viewRef = useRef(view); viewRef.current = view;
   const setView = useCallback((v: View) => { const c = clampView(v, size.w, size.h, level.board.w, level.board.h); viewRef.current = c; setViewRaw(c); }, [size, level]);
   const [cand, setCand] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ ref?: EndRef; from?: TerminalRef } | null>(null);
-  const [tip, setTip] = useState<{ at: Pt; title: string; text: string } | null>(null);
+  const [tip, setTip] = useState<{ ref: string; at: Pt; title: string; text: string } | null>(null);
+  const [over, setOver] = useState<EndRef | null>(null), word = useRef<HTMLDivElement>(null);
   const [pop, setPop] = useState<{ at: Pt; title: string; choices: Choice[] } | null>(null);
   const [park, setPark] = useState<{ a: Pt; b: Pt } | null>(null);
   const modelRef = useRef(model); modelRef.current = model;
@@ -46,24 +51,35 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
     const el = box.current!; const m = () => setSize({ w: Math.max(80, el.clientWidth), h: Math.max(80, el.clientHeight) });
     m(); const ro = new ResizeObserver(m); ro.observe(el); return () => ro.disconnect();
   }, []);
+  const spots = useMemo(() => { const ds = level.devices, ends = level.cables.flatMap(c => c.ends.map(e => ({ x: e.x, y: e.y }))), m = new Map<string, Pt>(); for (const d of Object.values(inst.devices)) if (d.spec.props?.load && d.spec.type !== 'appliance') m.set(d.spec.id, loadSpot(level.board, ds.length ? ds : Object.values(inst.devices).map(x => x.spec), ends, ds.find(x => x.id === d.spec.id) ?? d.spec)); return m; }, [level, inst.devices]);
   const framed = useRef('');
   const coachAt = useMemo(() => pointOf(level.coach?.[s.coach]?.point, model, inst.devices), [level, s.coach, model, inst.devices]);
   useLayoutEffect(() => {
     const key = `${level.id}:${size.w > size.h}`, bw = level.board.w, bh = level.board.h, fit = Math.min(size.w / bw, size.h / bh);
     if (framed.current === key) { setView(viewRef.current); return; }
     framed.current = key;
-    const on = Object.values(inst.devices);
-    if (on.length) {
-      const b = on.map(({ spec: d }) => { const l = layoutOf(d), low = d.type === 'ceiling-rose' ? 280 : d.type === 'socket' ? l.y1 + 170 : l.y1; return [d.x + l.x0, d.y + l.y0 - 60, d.x + l.x1, d.y + low]; });
-      const x0 = Math.min(...b.map(q => q[0])), y0 = Math.min(...b.map(q => q[1])), x1 = Math.max(...b.map(q => q[2])), y1 = Math.max(...b.map(q => q[3]));
-      const all = Math.min(size.w / (x1 - x0 + (s.sandbox ? 120 : 50)), size.h / (y1 - y0 + 100));
-      // The Shed frames its bench. On a phone, a small job shows the lot rather than one corner.
-      if (s.sandbox || (fit < 0.45 && all >= 0.4)) { setView({ cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, k: Math.min(0.95, Math.max(0.27, all)) }); return; }
-    }
-    const loose = model.ends.filter(e => !e.landed), k = Math.max(fit, Math.min(0.62, size.h / bh));
-    const to = coachAt ?? (loose.length ? { x: loose.reduce((a, e) => a + e.at.x, 0) / loose.length, y: bh / 2 } : { x: bw / 2, y: bh / 2 });
-    setView({ cx: to.x, cy: to.y, k });
+    if (!s.sandbox) { setView(frameFor(boundsOf(level, inst, model, spots), size, coachAt ?? pieces(level, inst, model), false, level.coach?.length ? (size.w < 620 ? 150 : 112) : 0)); return; }
+    // The Shed frames its bench.
+    const b = Object.values(inst.devices).map(({ spec: d }) => { const l = layoutOf(d), low = d.type === 'ceiling-rose' ? 280 : d.type === 'socket' ? l.y1 + 170 : l.y1; return [d.x + l.x0, d.y + l.y0 - 60, d.x + l.x1, d.y + low]; });
+    if (!b.length) { setView({ cx: bw / 2, cy: bh / 2, k: Math.max(fit, Math.min(0.62, size.h / bh)) }); return; }
+    const x0 = Math.min(...b.map(q => q[0])), y0 = Math.min(...b.map(q => q[1])), x1 = Math.max(...b.map(q => q[2])), y1 = Math.max(...b.map(q => q[3]));
+    setView({ cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, k: Math.min(0.95, Math.max(0.27, Math.min(size.w / (x1 - x0 + 120), size.h / (y1 - y0 + 100)))) });
   }, [size, level]); // eslint-disable-line
+  // Step back to watch the switch-on, so the thing that lights up is never off screen, then go back to where the player was working.
+  const glide = useRef(0), was = useRef<View | null>(null), live = useRef({ setView, size }); live.current = { setView, size };
+  const glideTo = (to: () => View) => {
+    const me = ++glide.current, from = viewRef.current, t0 = performance.now(); if (calm) { live.current.setView(to()); return; }
+    const step = (t: number) => { if (glide.current !== me) return; const f = Math.min(1, Math.max(0, (t - t0) / 420)), e = 1 - (1 - f) ** 3, b = to(); live.current.setView({ cx: from.cx + (b.cx - from.cx) * e, cy: from.cy + (b.cy - from.cy) * e, k: from.k * (b.k / from.k) ** e }); if (f < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  };
+  const steer = () => { glide.current++; was.current = null; };
+  useEffect(() => {
+    if (s.sandbox) return;
+    if (s.phase === 'sequence') {
+      const all = () => frameFor(boundsOf(level, inst, model, spots), live.current.size, null, true), v = viewRef.current; if (all().k > v.k * 0.98) return;
+      was.current ??= v; glideTo(all);
+    } else if (s.phase === 'wiring' && was.current) { const back = was.current; was.current = null; glideTo(() => back); }
+  }, [s.phase]); // eslint-disable-line
   // Bring the coach's pointer on screen when it moves.
   useEffect(() => { if (coachAt) reveal(coachAt); }, [s.coach]); // eslint-disable-line
   const reveal = (p: Pt) => { const v = viewRef.current, hw = size.w / v.k / 2 - 70, hh = size.h / v.k / 2 - 60; const cx = Math.abs(p.x - v.cx) > hw ? p.x : v.cx, cy = Math.abs(p.y - v.cy) > hh ? p.y : v.cy; if (cx !== v.cx || cy !== v.cy) setView({ ...v, cx, cy }); };
@@ -94,23 +110,31 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
       let best: { id: string; d: number } | null = null; for (const c of m.cables) { const d = distTo(c.pts, p); if (d < 60 && (!best || d < best.d)) best = { id: c.id, d }; }
       return best ? { k: 'cable', id: best.id } : null;
     }
-    const e = nearest(m.ends, p, reach, t => t.locked ? 14 : 0), t = nearest(m.terms, p, reach);
-    if (tool.t === 'sleeve') { const x = nearest(m.ends, p, reach * 1.2, q => q.locked ? 30 : 0); if (x) return { k: 'end', t: x.t }; return ctl ? { k: 'control', t: ctl } : null; }
+    // Anywhere along the outer half of a core counts as that core, not just its tip.
+    const coreBody = (): EndTarget | null => {
+      let best: EndTarget | null = null, bd = (touch ? 24 : 14) / k + 8;
+      for (const x of m.strands) { if (x.end0) continue; const t = m.ends.find(y => y.ref === x.end1); if (!t || t.locked) continue; const c = wireCurve(x.p, x.pa, x.q, x.qa, undefined, x.droop); for (let i = 5; i <= 12; i++) { const q = splitCurve(c, i / 12)[0].d, d = Math.hypot(q.x - p.x, q.y - p.y) + (t.landed ? 6 : 0); if (d < bd) { bd = d; best = t; } } }
+      return best;
+    };
+    // Loose cores win ties and reach further: they are what people come to grab.
+    const e = nearest(m.ends, p, Math.max(reach, 34), t => t.locked ? 14 : t.landed ? 0 : -6), t = nearest(m.terms, p, reach);
+    if (tool.t === 'sleeve') { const x = nearest(m.ends, p, reach * 1.2, q => q.locked ? 30 : 0); const body = x && x.d < 14 ? null : coreBody(); if (body) return { k: 'end', t: body }; if (x) return { k: 'end', t: x.t }; return ctl ? { k: 'control', t: ctl } : null; }
     const preferTerm = !!s.picked || tool.t === 'reel';
     const bestD = Math.min(e?.d ?? 1e9, t?.d ?? 1e9);
     if (ctl && bestD > 15) return { k: 'control', t: ctl };
     if (t && (preferTerm ? (!e || t.d < e.d + 14 || s.picked) : (!e || t.d < e.d))) return { k: 'term', t: t.t };
     if (e) return { k: 'end', t: e.t };
     if (t) return { k: 'term', t: t.t };
+    const lc = coreBody(); if (lc) return { k: 'end', t: lc };
     for (const x of m.strands) if (x.end0) { const c = wireCurve(x.p, x.pa, x.q, x.qa, undefined, x.droop); for (let i = 1; i < 16; i++) { const q = splitCurve(c, i / 16)[0].d; if (Math.hypot(q.x - p.x, q.y - p.y) < (touch ? 24 : 14) / k + 6) return { k: 'wire', id: x.id }; } }
     if (onDeviceMove) for (const d of Object.values(inst.devices).reverse()) { const l = layoutOf(d.spec); if (p.x > d.spec.x + l.x0 && p.x < d.spec.x + l.x1 && p.y > d.spec.y + l.y0 && p.y < d.spec.y + l.y1) return { k: 'device', d: d.spec }; }
     return null;
   };
 
   const showTip = (h: Hit) => {
-    if (h?.k === 'term') { const d = inst.devices[splitRef(h.t.ref)[0]].spec; setTip({ at: h.t.at, title: h.t.label, text: `${h.t.tip}${d.label ? ` (${d.label})` : ''}` }); }
-    else if (h?.k === 'end') setTip({ at: h.t.at, title: h.t.name, text: h.t.locked ? 'Already made off by someone else.' : h.t.landed ? `In ${terminalInfo(inst, h.t.landed)?.label ?? 'a terminal'}. Drag it out to move it.` : 'Loose. Drag it to a terminal.' });
+    if (h?.k === 'term') { const d = inst.devices[splitRef(h.t.ref)[0]].spec; setTip({ ref: h.t.ref, at: h.t.at, title: h.t.label, text: `${h.t.tip}${d.label ? ` (${d.label})` : ''}` }); }
     else setTip(null);
+    setOver(h?.k === 'end' ? h.t.ref : null);
   };
   const lastOccupant = (t: TerminalRef) => [...model.ends].reverse().find(e => e.landed === t && !e.locked);
 
@@ -170,7 +194,7 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
   const cancelDrag = () => { const q = P.current; if (q.mode === 'drag' || q.mode === 'draft') { const [k, i] = dragKey(q.hit); strands.drag(k, i, null); setDrag(null); setCand(null); } cancelAnimationFrame(q.edge); q.edge = 0; q.snap = null; };
 
   const begin = () => {
-    const q = P.current, h = q.hit; clearTimeout(q.long); setTip(null);
+    const q = P.current, h = q.hit; clearTimeout(q.long); setTip(null); setOver(null);
     if (h?.k === 'end' && tool.t !== 'sleeve' && tool.t !== 'lock' && tool.t !== 'accuse') { if (!board.mayGrab(h.t.ref)) { q.mode = 'dead'; return; } board.pick(null); sound.pick(); q.mode = 'drag'; setDrag({ ref: h.t.ref }); return; }
     if (h?.k === 'term' && tool.t === 'reel') { if (!board.mayWire(h.t.ref)) { q.mode = 'dead'; return; } board.pick(null); sound.pick(); q.mode = 'draft'; setDrag({ from: h.t.ref }); return; }
     if (h?.k === 'probe') { q.mode = 'probe'; return; }
@@ -189,6 +213,7 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
     const n = nearest(m.terms, p, near, t => t.ref === from || !roomAt(cur, t.ref, own?.ref) ? 999 : 0);
     const id = n?.t.ref ?? null, [key, i] = dragKey(q.hit);
     if (id !== q.snap) { q.snap = id; setCand(id); if (id) sound.hover(); }
+    if (word.current) putWord(word.current, toScreen(p), size);
     strands.drag(key, i, n ? { x: n.t.at.x * 0.86 + p.x * 0.14, y: n.t.at.y * 0.86 + p.y * 0.14 } : p);
   };
   const edgePan = () => {
@@ -200,8 +225,9 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
   };
   const move = (e: RPE) => {
     const q = P.current;
-    if (!q.pts.has(e.pointerId)) { if (e.pointerType === 'mouse' && !s.instrument) { const p = toBoard(e.clientX, e.clientY), k = viewRef.current.k, t = nearest(model.terms, p, 15 / k + 4); if (t) showTip({ k: 'term', t: t.t }); else if (tip) setTip(null); } return; }
+    if (!q.pts.has(e.pointerId)) { if (e.pointerType === 'mouse' && !s.instrument) { const h = hit(toBoard(e.clientX, e.clientY), false); if (h?.k === 'term' || h?.k === 'end') { if (h.k === 'term' ? tip?.ref !== h.t.ref : over !== h.t.ref) showTip(h); } else { if (tip) setTip(null); if (over) setOver(null); } } return; }
     q.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); q.last = { x: e.clientX, y: e.clientY };
+    if (q.mode === 'pinch' || q.mode === 'pan') steer();
     if (q.mode === 'pinch') { if (q.pts.size < 2) return; const [a, b] = [...q.pts.values()], r = box.current!.getBoundingClientRect(), k = q.v0.k * Math.hypot(a.x - b.x, a.y - b.y) / Math.max(20, q.d0), mx = (a.x + b.x) / 2 - r.left - size.w / 2, my = (a.y + b.y) / 2 - r.top - size.h / 2; const kk = clampView({ ...q.v0, k }, size.w, size.h, level.board.w, level.board.h).k; setView({ k, cx: q.m0.x - mx / kk, cy: q.m0.y - my / kk }); return; }
     if (q.mode === 'press' && Math.hypot(e.clientX - q.sx, e.clientY - q.sy) > (q.touch ? 9 : 5)) { begin(); if (!q.edge) q.edge = requestAnimationFrame(edgePan); }
     if (q.mode === 'pan') setView({ ...q.v0, cx: q.v0.cx - (e.clientX - q.sx) / q.v0.k, cy: q.v0.cy - (e.clientY - q.sy) / q.v0.k });
@@ -216,8 +242,8 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
     if (mode === 'drag' && h?.k === 'end') { if (snap) board.land(h.t.ref, snap); else if (h.t.landed) board.land(h.t.ref, null); else sound.drop(); }
     if (mode === 'draft' && h?.k === 'term') { if (snap) board.wire(h.t.ref, snap); else sound.drop(); }
   };
-  useEffect(() => { const el = box.current!; const w = (e: WheelEvent) => { e.preventDefault(); const v = viewRef.current; if (e.ctrlKey || !e.shiftKey && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) { const p = toBoard(e.clientX, e.clientY), k = clampView({ ...v, k: v.k * Math.exp(-e.deltaY * 0.0014) }, size.w, size.h, level.board.w, level.board.h).k; setView({ k, cx: p.x - (p.x - v.cx) * v.k / k, cy: p.y - (p.y - v.cy) * v.k / k }); } else setView({ ...v, cx: v.cx + (e.deltaX || e.deltaY) / v.k }); }; el.addEventListener('wheel', w, { passive: false }); return () => el.removeEventListener('wheel', w); }, [setView, size, level]); // eslint-disable-line
-  const zoom = (f: number) => { const v = viewRef.current; setView({ ...v, k: v.k * f }); };
+  useEffect(() => { const el = box.current!; const w = (e: WheelEvent) => { e.preventDefault(); steer(); const v = viewRef.current; if (e.ctrlKey || !e.shiftKey && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) { const p = toBoard(e.clientX, e.clientY), k = clampView({ ...v, k: v.k * Math.exp(-e.deltaY * 0.0014) }, size.w, size.h, level.board.w, level.board.h).k; setView({ k, cx: p.x - (p.x - v.cx) * v.k / k, cy: p.y - (p.y - v.cy) * v.k / k }); } else setView({ ...v, cx: v.cx + (e.deltaX || e.deltaY) / v.k }); }; el.addEventListener('wheel', w, { passive: false }); return () => el.removeEventListener('wheel', w); }, [setView, size, level]); // eslint-disable-line
+  const zoom = (f: number) => { steer(); const v = viewRef.current; setView({ ...v, k: v.k * f }); };
 
   // ── keyboard: every terminal, end and control is a real button
   const key = (e: KeyboardEvent, h: Hit, at: Pt) => {
@@ -233,16 +259,20 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
   // ── drawing
   const lit = s.sol ? Math.min(1, Math.max(0, ...Object.entries(s.sol.devices).filter(([id]) => ['ceiling-rose', 'light', 'bulb-lv'].includes(inst.devices[id]?.spec.type)).map(([, r]) => r.level))) : 0;
   const busy = drag || s.picked, moving = drag?.ref ?? (s.picked?.kind === 'end' ? s.picked.ref : undefined), fromTerm = drag?.from ?? (s.picked?.kind === 'term' ? s.picked.ref : undefined);
-  const spots = useMemo(() => { const ds = level.devices, ends = level.cables.flatMap(c => c.ends.map(e => ({ x: e.x, y: e.y }))), m = new Map<string, Pt>(); for (const d of Object.values(inst.devices)) if (d.spec.props?.load && d.spec.type !== 'appliance') m.set(d.spec.id, loadSpot(level.board, ds.length ? ds : Object.values(inst.devices).map(x => x.spec), ends, ds.find(x => x.id === d.spec.id) ?? d.spec)); return m; }, [level, inst.devices]);
   const flowing = s.flow && s.sol, amps = (k: string) => s.sol?.coreAmps[k] ?? 0;
   const pal = level.wirePalette?.[s.tool.t === 'reel' ? s.tool.i : 0];
   const draft = drag?.from ? terminalPos(inst, drag.from) : null;
   const wsel = s.wireSel ? model.strands.find(x => x.id === s.wireSel) : null;
   const tp = tip && toScreen(tip.at), candT = cand ? model.terms.find(t => t.ref === cand) : null;
   const torch = hasUpgrade('torch');
+  // One word tag at a time: the core in the hand, else the one pointed at.
+  const wordRef = moving ?? over, wordEnd = wordRef ? model.ends.find(e => e.ref === wordRef) : undefined;
+  const wordAxis = wordEnd && !wordEnd.landed ? inst.cables[wordEnd.ref.split(':')[0]]?.spec.ends[Number(wordEnd.ref.split(':')[1])] : undefined;
+  const wordOut = wordAxis && wordEnd ? polar({ x: 0, y: 0 }, Math.atan2(wordEnd.at.y - wordAxis.y, wordEnd.at.x - wordAxis.x) * 180 / Math.PI, 1) : undefined;
+  const wordOf = drag?.from && pal ? { at: draft!, text: coreWord(pal.colour, { bench: Object.values(inst.devices).some(d => d.spec.type === 'battery') }), colour: pal.colour } : wordEnd ? { at: wordEnd.at, text: wordEnd.word, colour: inst.cables[wordEnd.ref.split(':')[0]]?.spec.cores.find(c => c.id === wordEnd.ref.split(':')[2])?.colour ?? inst.wires[wordEnd.ref.split('#')[0]]?.colour ?? 'bare' } : null;
 
   return (
-    <div ref={box} className={`board${drag ? ' dragging' : ''}`} data-tool={tool.t} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => setTip(null)}>
+    <div ref={box} className={`board${drag ? ' dragging' : ''}`} data-tool={tool.t} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => { setTip(null); setOver(null); }}>
       <svg ref={svg} viewBox={`${view.cx - size.w / view.k / 2} ${view.cy - size.h / view.k / 2} ${size.w / view.k} ${size.h / view.k}`} role="group" aria-label={`Wiring board: ${level.title}`}>
         <Scene scene={level.board.scene} w={level.board.w} h={level.board.h} />
         <rect x={-2000} y={-2000} width={5200} height={4800} fill="#0b1330" className="dimmer" opacity={s.dim ? 0.56 - lit * 0.4 : 0} />
@@ -252,16 +282,16 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
           return <g key={spec.id} transform={`translate(${spec.x} ${spec.y})`} data-device={spec.id}>
             {sel && <rect x={l.x0 - 12} y={l.y0 - 12} width={l.x1 - l.x0 + 24} height={l.y1 - l.y0 + 24} rx={18} fill="none" stroke="#fff94a" strokeWidth="6" strokeDasharray="16 10" />}
             {spot && <LoadArt spec={spec} at={{ x: spot.x - spec.x, y: spot.y - spec.y }} level={res?.level ?? 0} caseLive={res?.caseLive} />}
-            <DeviceArt spec={spec} state={state} res={res} hot={s.powered} /><DeviceLabel spec={spec} />
+            <DeviceArt spec={spec} state={state} res={res} hot={s.powered} /><DeviceLabel spec={spec} at={labels.get(spec.id)} />
             {res?.caseLive && s.powered && !spot && <Arcs r={Math.min(130, (l.x1 - l.x0) / 2 + 10)} />}
           </g>;
         })}
         <g>{model.terms.map(t => <g key={t.ref} transform={`translate(${t.at.x} ${t.at.y})`}><circle r={17} fill="url(#brass)" stroke="#5b3f12" strokeWidth="2" /><circle r={11} fill="#33230a" /></g>)}</g>
+        <g>{tags.map(t => <Tag key={t.key} t={t} k={big} />)}</g>
         <g>{model.cables.map(({ id }) => { const c = inst.cables[id]; return c.spec.ends.map((e, i) => <SheathEnd key={id + i} x={e.x} y={e.y} angle={e.angle} csa={c.csa} kind={c.spec.kind} />); })}</g>
-        {model.strands.map(x => <Strand key={x.id} id={x.id} colour={x.colour} csa={x.csa} p={x.p} pa={x.pa} q={x.q} qa={x.qa} droop={x.droop} sleeve1={x.sleeve1} bare1={x.loose1} picked={moving !== undefined && (moving === x.end1 || moving === x.end0) || s.wireSel === x.id || (torch && x.loose1)} amps={flowing ? amps(x.flowKey) * x.flowSign : undefined} letters={settings.wireLetters} patterns={settings.wirePatterns} />)}
+        {model.strands.map(x => <Strand key={x.id} id={x.id} colour={x.colour} csa={x.csa} p={x.p} pa={x.pa} q={x.q} qa={x.qa} droop={x.droop} sleeve1={x.sleeve1} bare1={x.loose1} picked={moving !== undefined && (moving === x.end1 || moving === x.end0) || s.wireSel === x.id || (torch && x.loose1)} amps={flowing ? amps(x.flowKey) * x.flowSign : undefined} letters={settings.wireLetters} at={x.at} patterns={settings.wirePatterns} />)}
         {draft && pal && <Strand id="draft" colour={pal.colour} csa={pal.csa} p={draft} pa={draft.a} q={draft} qa={null} droop={1} bare1 />}
-        <g>{model.terms.map(t => { const d = inst.devices[splitRef(t.ref)[0]].spec, n = model.ends.filter(e => e.landed === t.ref).length, lp = polar({ x: 0, y: 0 }, t.a + 180, 32); return <g key={t.ref} transform={`translate(${t.at.x} ${t.at.y})`} pointerEvents="none"><Screw x={0} y={0} r={10.5} rot={n * 110 + (t.at.x * 7) % 60} fill="url(#brass)" />{!NO_LABEL.has(d.type) && <text x={lp.x} y={lp.y + 7} fontSize={19} fontWeight={800} textAnchor="middle" className="tlabel" fill={DARK_BOX.has(d.type) ? '#fff' : INK} stroke={DARK_BOX.has(d.type) ? '#1d222c' : '#f6f2e9'} strokeWidth="5" paintOrder="stroke">{t.label.replace(/ (supply|load)$/, '')}</text>}</g>; })}</g>
-        <g>{model.cables.map(({ id }) => inst.cables[id].spec.ends.map((e, i) => e.tag ? <Tag key={id + i} end={e} board={level.board} text={e.tag} /> : null))}</g>
+        <g>{model.terms.map(t => { const d = inst.devices[splitRef(t.ref)[0]].spec, n = model.ends.filter(e => e.landed === t.ref).length, lp = d.type === 'plug-13a' && t.ref.endsWith('.L') ? { x: -31, y: 0 } : d.type === 'switch-intermediate' && !t.ref.endsWith('.E') ? { x: (t.at.x < d.x ? 1 : -1) * 30, y: 0 } : polar({ x: 0, y: 0 }, t.a + 180, big > 1 ? 35 : 32); return <g key={t.ref} transform={`translate(${t.at.x} ${t.at.y})`} pointerEvents="none"><Screw x={0} y={0} r={10.5} rot={n * 110 + (t.at.x * 7) % 60} fill="url(#brass)" />{!NO_LABEL.has(d.type) && <text x={lp.x} y={lp.y + 7 * big} fontSize={19 * (big > 1 ? 1.3 : 1)} fontWeight={800} textAnchor="middle" className="tlabel" fill={DARK_BOX.has(d.type) ? '#fff' : INK} stroke={DARK_BOX.has(d.type) ? '#1d222c' : '#f6f2e9'} strokeWidth="5" paintOrder="stroke">{t.label.replace(/ (supply|load)$/, '')}</text>}</g>; })}</g>
         <g>{model.controls.filter(c => c.what === 'csa' || c.what === 'rating' || c.what === 'fuse').map(c => <ChoicePill key={c.id + (c.device ?? '')} c={c} csa={c.cable ? inst.cables[c.cable].csa : undefined} />)}</g>
         {busy && <g pointerEvents="none">{model.terms.map(t => { const ok = t.ref !== fromTerm && roomAt(inst, t.ref, moving); return ok ? <circle key={t.ref} cx={t.at.x} cy={t.at.y} r={cand === t.ref ? 31 : 23} className={`halo${cand === t.ref ? ' on' : ''}`} /> : null; })}</g>}
         {s.picked?.kind === 'term' && (() => { const t = model.terms.find(x => x.ref === fromTerm); return t ? <circle cx={t.at.x} cy={t.at.y} r={28} className="halo on" /> : null; })()}
@@ -276,15 +306,23 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
       </svg>
       {s.flash > 0 && !calm && <div key={s.flash} className="flash" aria-hidden="true" />}
       {tip && tp && !drag && <div className="tip" role="tooltip" data-ui style={place(tp, size)}><b>{tip.title}</b><span>{tip.text}</span></div>}
-      {drag && candT && (() => { const p = toScreen(candT.at); return <div className="tip snap" style={place(p, size)}><b>{candT.label}</b><span>{candT.tip}</span></div>; })()}
+      {wordOf && !(drag && candT) && <div className="coreword" ref={el => { word.current = el; if (el && !drag) putWord(el, toScreen(wordOf.at), size, wordOut); }} data-ui><i style={{ background: WIRE[wordOf.colour].stripe ? `linear-gradient(135deg, ${WIRE[wordOf.colour].base} 50%, ${WIRE[wordOf.colour].stripe} 50%)` : WIRE[wordOf.colour].base }} />{wordOf.text}</div>}
+      {drag && candT && (() => { const p = toScreen(candT.at); return <div className="tip snap" style={place(p, size)}>{wordOf && <em>{wordOf.text}</em>}<b>{candT.label}</b><span>{candT.tip}</span></div>; })()}
       {pop && <Popover at={toScreen(pop.at)} size={size} title={pop.title} choices={pop.choices} close={() => setPop(null)} />}
       {wsel && !drag && (() => { const c = wireCurve(wsel.p, wsel.pa, wsel.q, wsel.qa, undefined, wsel.droop), p = toScreen(splitCurve(c, 0.5)[0].d); return <button className="btn small snip" data-ui style={{ left: Math.max(60, Math.min(size.w - 60, p.x)), top: Math.max(40, p.y - 14) }} onClick={() => board.snip(wsel.id)}>Snip it out</button>; })()}
-      <div className="zoom" data-ui><button aria-label="Zoom in" onClick={() => zoom(1.35)}>+</button><button aria-label="Zoom out" onClick={() => zoom(1 / 1.35)}>−</button></div>
+      <div className="zoom" data-ui><button aria-label="Zoom in" onClick={() => zoom(1.35)}>+</button><button aria-label="Zoom out" onClick={() => zoom(1 / 1.35)}>−</button>{!s.sandbox && <button aria-label="See the whole job" onClick={() => { steer(); setView(frameFor(boundsOf(level, inst, model, spots), size, null, true)); }}><Whole /></button>}</div>
       {children}
     </div>
   );
 }
 
+/** The word tag sits just above the core, inside the board, and follows the hand without a redraw. */
+const putWord = (el: HTMLElement, p: Pt, s: { w: number; h: number }, out?: Pt) => {
+  const hw = el.offsetWidth / 2, h = el.offsetHeight; let x = p.x, y = p.y < 64 ? p.y + 26 : p.y - 24 - h;
+  // A loose core points somewhere: carry on that way, past the tip, so the tag never lands on its neighbours.
+  if (out) { x = p.x + out.x * (hw + 16); y = p.y + out.y * (h / 2 + 18) - h / 2; if (x - hw < 6 || x + hw > s.w - 6) { x = p.x; y = out.y < 0 ? p.y - h - 18 : p.y + 18; } }
+  el.style.transform = `translate(${Math.max(hw + 6, Math.min(s.w - hw - 6, x))}px, ${Math.max(6, Math.min(s.h - h - 6, y))}px) translateX(-50%)`;
+};
 const place = (p: Pt, s: { w: number; h: number }) => { const up = p.y > 120, x = Math.max(8, Math.min(s.w - 248, p.x - 120)); return { left: x, top: up ? undefined : p.y + 34, bottom: up ? s.h - p.y + 34 : undefined }; };
 function distTo(pts: Pt[], p: Pt) { let b = Infinity; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], c = pts[i], L = (c.x - a.x) ** 2 + (c.y - a.y) ** 2 || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * (c.x - a.x) + (p.y - a.y) * (c.y - a.y)) / L)); b = Math.min(b, Math.hypot(p.x - a.x - (c.x - a.x) * t, p.y - a.y - (c.y - a.y) * t)); } return b; }
 /** A coach mark can point at a terminal, a core end, a device or a cable. */
@@ -302,6 +340,8 @@ function probeSpots(m: BoardModel, inst: string | null, devices: Record<string, 
   return [...m.terms.map(t => ({ ref: t.ref, at: t.at })), ...m.ends.filter(e => !e.landed).map(e => ({ ref: e.ref, at: e.at }))];
 }
 
+const Whole = () => <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+
 const SHEATH: Record<string, [string, string]> = { 'twin-earth': ['#c3c7cd', '#7d838d'], 'three-core-earth': ['#c3c7cd', '#7d838d'], 'flex': ['#f4f5f7', '#9aa1ac'], 'tails': ['#8f959f', '#50565f'], 'single': ['#c3c7cd', '#7d838d'] };
 function Cables({ model, s, flow, amps }: { model: BoardModel; s: ReturnType<typeof useBoard.getState>; flow: boolean; amps: (k: string) => number }) {
   return <g fill="none" strokeLinecap="round">{model.cables.map(({ id, pts }) => {
@@ -317,12 +357,9 @@ function Cables({ model, s, flow, amps }: { model: BoardModel; s: ReturnType<typ
   })}</g>;
 }
 const SheathEnd = ({ x, y, angle, csa, kind }: { x: number; y: number; angle: number; csa: number; kind: string }) => { if (kind === 'single') return null; const w = sheathWidth(csa), [b, d] = SHEATH[kind]; return <g transform={`translate(${x} ${y}) rotate(${angle})`}><path d={`M-26 ${-w / 2}H4V${w / 2}H-26Z`} fill={b} stroke={d} strokeWidth="1.5" /><ellipse cx={4} rx={5} ry={w / 2 + 0.5} fill={d} /><ellipse cx={4.5} rx={3} ry={w / 2 - 4} fill="#4a4f59" /></g>; };
-function Tag({ end, text, board: b }: { end: { x: number; y: number; angle: number }; text: string; board: { w: number; h: number } }) {
-  const w = text.length * 9.6 + 34, back = polar(end, end.angle + 180, 30), horiz = Math.abs(Math.cos(end.angle * Math.PI / 180)) > 0.7;
-  const at = horiz ? { x: back.x + Math.cos((end.angle + 180) * Math.PI / 180) * w * 0.34, y: back.y + 50 } : { x: back.x + (back.x + w + 40 < b.w ? 1 : -1) * (w / 2 + 28), y: back.y - 8 };
-  at.x = Math.max(w / 2 + 6, Math.min(b.w - w / 2 - 6, at.x));
-  const hole = { x: at.x + (back.x > at.x ? 1 : -1) * (w / 2 - 10), y: at.y };
-  return <g pointerEvents="none"><path d={`M${back.x} ${back.y}Q${(back.x + hole.x) / 2} ${(back.y + hole.y) / 2 + 12} ${hole.x} ${hole.y}`} stroke="#f4f5f7" strokeWidth="2.5" fill="none" /><g transform={`rotate(${horiz ? -2 : 2} ${at.x} ${at.y})`}><rect x={at.x - w / 2 + 3} y={at.y - 12} width={w} height={32} rx={4} fill="#3b1c13" opacity=".25" /><rect x={at.x - w / 2} y={at.y - 16} width={w} height={32} rx={4} fill="#fdfdfb" stroke="#c4c0b8" /><circle cx={hole.x} cy={hole.y} r={4} fill="#b98370" /><Text x={at.x + (hole.x > at.x ? -6 : 6)} y={at.y + 7} size={19} fill={INK} weight={400} font="Kalam, cursive">{text}</Text></g></g>;
+function Tag({ t: { x, y, w, hook: h, text }, k }: { t: TagModel; k: number }) {
+  const hole = { x: x + Math.max(-w / 2 + 10, Math.min(w / 2 - 10, h.x - x)), y }, edge = Math.abs(hole.x - x) > w / 2 - 14;
+  return <g pointerEvents="none"><path d={`M${h.x} ${h.y}Q${(h.x + hole.x) / 2} ${(h.y + hole.y) / 2 + 10} ${hole.x} ${edge ? y : y + (h.y > y ? 14 : -14) * k}`} stroke="#f4f5f7" strokeWidth="2.5" fill="none" /><g transform={`rotate(${h.x > x ? -2 : 2} ${x} ${y})`}><rect x={x - w / 2 + 3} y={y - 16 * k + 4} width={w} height={32 * k} rx={4} fill="#3b1c13" opacity=".25" /><rect x={x - w / 2} y={y - 16 * k} width={w} height={32 * k} rx={4} fill="#fdfdfb" stroke="#c4c0b8" />{edge && <circle cx={hole.x} cy={y} r={4} fill="#b98370" />}<Text x={x + (edge ? (hole.x > x ? -6 : 6) : 0)} y={y + 7 * k} size={19 * k} fill={INK} weight={400} font="Kalam, cursive">{text}</Text></g></g>;
 }
 const ChoicePill = ({ c, csa }: { c: ControlTarget; csa?: number }) => c.what === 'csa'
   ? <g transform={`translate(${c.at.x} ${c.at.y})`}><rect x={-56} y={-19} width={112} height={38} rx={19} fill="#fff94a" stroke={INK} strokeWidth="3" /><Text x={-8} y={7} size={19} fill={INK}>{csa} mm²</Text><path d="M34-4l7 8 7-8" stroke={INK} strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" /></g>

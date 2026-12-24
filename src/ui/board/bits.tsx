@@ -13,8 +13,8 @@ export const WIRE: Record<WireColour, { base: string; dark: string; stripe?: str
   'bench-red': { base: '#e03131', dark: '#6d1010', letters: 'Rd', name: 'red', dash: '10 8' },
   'bench-black': { base: '#2b2d33', dark: '#08090b', letters: 'Bk', name: 'black', dash: '16 6' },
 };
-export const coreWidth = (csa: number) => ({ 0.75: 7, 1: 7, 1.5: 8, 2.5: 9.5, 4: 10.5, 6: 12, 10: 13.5, 16: 15, 25: 17 } as Record<number, number>)[csa] ?? 8;
-export const sheathWidth = (csa: number) => ({ 0.75: 15, 1: 18, 1.5: 20, 2.5: 23, 4: 25, 6: 28, 10: 32, 16: 36, 25: 40 } as Record<number, number>)[csa] ?? 20;
+export const coreWidth = (csa: number) => ({ 0.75: 9, 1: 9.5, 1.5: 11, 2.5: 12.5, 4: 14, 6: 15.5, 10: 17, 16: 19, 25: 21 } as Record<number, number>)[csa] ?? 11;
+export const sheathWidth = (csa: number) => ({ 0.75: 18, 1: 21, 1.5: 24, 2.5: 27, 4: 30, 6: 33, 10: 37, 16: 41, 25: 45 } as Record<number, number>)[csa] ?? 24;
 
 /** One hidden SVG holds every gradient, so any drawing on any screen can use them. */
 export function Defs() {

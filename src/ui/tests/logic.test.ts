@@ -7,8 +7,10 @@ import type { DeviceSpec, DeviceType, SpotLevel, WiringLevel } from '../../share
 import { diagramFor, DIAGRAMS, pinAt, SIZE } from '../codex/diagrams';
 import { engine } from '../engine';
 import { endAt, landEnd, restoreWiring, setWay, addWire } from '../board/edit';
-import { layoutOf } from '../board/layout';
-import { buildModel, restingPlaces } from '../board/model';
+import { layoutOf, looseTips, polar, splitCurve, wireCurve } from '../board/layout';
+import { buildModel, coreWord, frameFor, restingPlaces, tagPlaces } from '../board/model';
+import { momentOf } from '../board/boardStore';
+import { moOnResults } from '../board/moSays';
 import { parseLook } from '../portraits/look';
 import { deal } from '../quiz/Quiz';
 import { LIB, spotsFor } from '../scenes/spots';
@@ -35,6 +37,42 @@ describe('progress', () => {
     s.levels[first.id] = { stars: 1, paid: 1 }; expect(isOpen(content, s, first.id)).toBe(true); expect(nextJob(content, s)?.id).not.toBe(first.id);
   });
 });
+const ANGLES = Array.from({ length: 24 }, (_, i) => i * 15);
+describe('loose cores', () => {
+  const room = { board: { w: 1200, h: 760, scene: 'bench' as const } };
+  const fan = (n: number, angle: number, at = { x: 600, y: 380 }, devices: DeviceSpec[] = []) => { const end = { ...at, angle }, ids = ['a', 'b', 'c', 'd'].slice(0, n), t = looseTips(room, devices, end, ids); return ids.map((id, i) => ({ tip: t[id], curve: wireCurve(polar(end, angle + 90, (i - (n - 1) / 2) * 7), angle, t[id], null, undefined, 0) })); };
+  it.each([2, 3, 4].flatMap(n => ANGLES.map(a => [n, a] as const)))('%i cores at %i degrees keep apart', (n, a) => {
+    const f = fan(n, a);
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      expect(Math.hypot(f[i].tip.x - f[j].tip.x, f[i].tip.y - f[j].tip.y)).toBeGreaterThanOrEqual(88);
+      // Outer half of each wire stays clear of the next one, casing and all.
+      for (let p = 6; p <= 12; p++) for (let q = 6; q <= 12; q++) { const u = splitCurve(f[i].curve, p / 12)[0].d, v = splitCurve(f[j].curve, q / 12)[0].d; expect(Math.hypot(u.x - v.x, u.y - v.y)).toBeGreaterThan(24); }
+    }
+  });
+  it.each([2, 3, 4])('%i cores above a socket end up off the front of it', n => { const s = { ...spec('socket'), x: 600, y: 400 }, l = layoutOf(s); for (const { tip } of fan(n, 90, { x: 600, y: 400 + l.y0 - 35 }, [s])) expect(tip.y < 400 + l.y0 || tip.x < 600 + l.x0 || tip.x > 600 + l.x1).toBe(true); });
+  it('names a core by colour and job', () => {
+    expect([coreWord('brown'), coreWord('bare'), coreWord('blue', { kind: 'flex', switching: true }), coreWord('blue', { kind: 'twin-earth', switching: true }), coreWord('blue', { sleeve: 'brown' }), coreWord('bench-red', { bench: true })])
+      .toEqual(['Brown: line', 'Bare copper: earth', 'Blue: neutral', 'Blue: usually neutral', 'Blue, sleeved brown: line', 'Red: plus side']);
+  });
+});
+describe('what people say', () => {
+  const r = (...p: number[]) => p.map((x, i) => ({ id: `g${i}`, pass: !!x }));
+  it('Mo never says part of it is right when none of it is', () => {
+    for (let i = 0; i < 6; i++) { expect(moOnResults(r(0, 0, 0), new Set(), true).text).not.toMatch(/part|some|close/i); expect(moOnResults(r(0, 0, 1), new Set(['g2']), true).text).not.toMatch(/part|some|close/i); }
+    expect(moOnResults(r(1, 0), new Set(), true).text).toMatch(/part|some/i);
+  });
+  it('the customer reacts to the worst of it, and only to a bang or a trip', () => {
+    expect(momentOf([])).toBeNull();
+    expect(momentOf([{ kind: 'mcb-trip', device: 'cu', way: 'W1', reason: 'overload', amps: 40 }])).toBe('trip');
+    expect(momentOf([{ kind: 'bang', at: 'a.L', amps: 900 }, { kind: 'mcb-trip', device: 'cu', way: 'W1', reason: 'short-circuit', amps: 900 }])).toBe('bang');
+  });
+});
+describe('opening view', () => {
+  const small = { x0: 400, y0: 200, x1: 800, y1: 600 }, wide = { x0: 50, y0: 100, x1: 1150, y1: 600 }, phone = { w: 390, h: 560 };
+  it('fills the screen with a small job', () => { const v = frameFor(small, phone, null); expect(v.k).toBeGreaterThan(0.85); expect(v.cx).toBe(600); });
+  it('keeps cores finger sized on a phone, starting at the work', () => { const v = frameFor(wide, phone, { x: 200, y: 300 }); expect(v.k * 90).toBeGreaterThanOrEqual(44); expect(v.cx).toBeLessThan(500); });
+  it('can still show the whole job', () => expect(frameFor(wide, phone, null, true).k * 1100).toBeLessThanOrEqual(390));
+});
 describe('board', () => {
   it.each(Object.keys(TERMINALS) as DeviceType[])('%s has a place for every terminal, inside its outline', type => {
     const s = spec(type), l = layoutOf(s);
@@ -46,11 +84,19 @@ describe('board', () => {
     rest.forEach((p, i) => { expect(p.x).toBeGreaterThan(0); expect(p.x).toBeLessThan(level.board.w); for (const q of rest.slice(i + 1)) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(20); for (const t of m.terms) expect(Math.hypot(p.x - t.at.x, p.y - t.at.y)).toBeGreaterThan(18); });
   });
   it('undo restores wiring but not breakers', () => {
-    const level = wiring.find(l => l.cables.length)!, a = engine.createInstallation(level), end = Object.keys(a.landings).find(k => !a.landings[k])!, cu = Object.values(a.devices).find(d => d.spec.props?.ways?.length)!, way = cu.spec.props!.ways![0].id;
+    const level = wiring.find(l => l.cables.some(c => c.ends.some(e => !e.locked)) && l.devices.some(d => d.props?.ways?.length) && Object.values(engine.createInstallation(l).landings).includes(null))!, a = engine.createInstallation(level), end = Object.keys(a.landings).find(k => !a.landings[k])!, cu = Object.values(a.devices).find(d => d.spec.props?.ways?.length)!, way = cu.spec.props!.ways![0].id;
     const term = `${cu.spec.id}.${way}.L`, b = setWay(landEnd(a, end, term), cu.spec.id, way, { on: true }), c = restoreWiring(b, a);
     expect(endAt(b, end)).toBe(term); expect(endAt(c, end)).toBeNull(); expect(c.devices[cu.spec.id].state.ways[way].on).toBe(true);
   });
   it('pulling one end of a free wire off removes it', () => { const i = addWire(engine.createInstallation(wiring[0]), { from: 'a.x', to: 'b.y', colour: 'brown', csa: 1.5 }); expect(Object.keys(landEnd(i, 'w1#1', null).wires)).toEqual([]); });
+});
+describe('paper tags', () => {
+  it.each([1, 1.4])('never lie on top of each other, at size %d', scale => {
+    for (const l of wiring) {
+      const { tags } = tagPlaces(l, buildModel(l, engine.createInstallation(l), restingPlaces(l)), scale);
+      tags.forEach((a, i) => tags.slice(i + 1).forEach(b => expect(Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < 30 * scale, `${l.id}: ${a.text} on ${b.text}`).toBe(false)));
+    }
+  });
 });
 describe('pictures', () => {
   it('every pin is on its drawing', () => { for (const [id, d] of Object.entries(DIAGRAMS)) for (const p of Object.keys(d.pins)) { const [x, y] = pinAt(d, p)!; expect(x > 0 && x < SIZE.w && y > 0 && y < SIZE.h, `${id}.${p}`).toBe(true); } });
