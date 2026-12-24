@@ -1,6 +1,6 @@
 /** Turns an installation into things to draw and things to grab. Pure. */
 import type { Installation, TerminalRef, WireColour, WiringLevel } from '../../shared/types';
-import { terminalsOf } from '../../shared/devices';
+import { termWords } from './termWords';
 import { SWITCH_TYPES } from '../../shared/devices';
 import { labelPlaces, layoutOf, leaning, looseTips, splitCurve, tagSpot, wireCurve, occupants, polar, sheathPoints, terminalPos, wireEnd, type Control, type EndRef, type Pt } from './layout';
 import type { StrandTarget } from './strands';
@@ -8,7 +8,7 @@ import { WIRE } from './bits';
 
 export interface StrandModel extends StrandTarget { id: string; colour: WireColour; csa: number; end0?: EndRef; end1: EndRef; loose1?: boolean; /** where its letters sit */ at?: number; sleeve0?: WireColour; sleeve1?: WireColour; flowKey: string; flowSign: 1 | -1 }
 export interface EndTarget { ref: EndRef; at: Pt; landed: TerminalRef | null; locked: boolean; name: string; word: string }
-export interface TermTarget { ref: TerminalRef; at: Pt; label: string; tip: string; a: number }
+export interface TermTarget { ref: TerminalRef; at: Pt; /** said about it */ name: string; text: string; where: string; a: number }
 export interface ControlTarget extends Control { device?: string; cable?: string; what: Control['kind'] | 'csa'; at: Pt; name: string }
 export interface CableModel { id: string; pts: Pt[]; mid: Pt }
 export interface BoardModel { strands: StrandModel[]; ends: EndTarget[]; terms: TermTarget[]; controls: ControlTarget[]; cables: CableModel[] }
@@ -29,7 +29,7 @@ const isBench = (inst: Installation) => Object.values(inst.devices).some(d => d.
 /** The one readable tag for a core: what colour it is and what that colour is for. */
 export function coreWord(c: WireColour, o: { kind?: string; sleeve?: WireColour; bench?: boolean; switching?: boolean } = {}): string {
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1), name = WIRE[c].name, maybe = o.switching && o.kind === 'twin-earth' ? 'usually neutral' : 'neutral';
-  const job: Partial<Record<WireColour, string>> = { 'brown': 'line', 'blue': maybe, 'green-yellow': 'earth', 'bare': 'earth', 'black': 'line', 'grey': 'line', 'old-red': 'line', 'old-black': maybe };
+  const job: Partial<Record<WireColour, string>> = { 'brown': 'live', 'blue': maybe, 'green-yellow': 'earth', 'bare': 'earth', 'black': 'live', 'grey': 'live', 'old-red': 'live', 'old-black': maybe };
   if (o.sleeve && o.sleeve !== c) return `${cap(name)}, sleeved ${WIRE[o.sleeve].name}: ${job[o.sleeve] === 'usually neutral' ? 'neutral' : job[o.sleeve] ?? 'marked'}`;
   if (c === 'bench-red' || c === 'bench-black') return o.bench ? `${cap(name)}: ${c === 'bench-red' ? 'plus side' : 'minus side'}` : cap(name);
   return job[c] ? `${cap(name)}: ${job[c]}` : cap(name);
@@ -57,8 +57,10 @@ function midOf(pts: Pt[]): Pt {
 export function buildModel(level: WiringLevel, inst: Installation, rest: Map<EndRef, Pt>): BoardModel {
   const occ = occupants(inst), strands: StrandModel[] = [], ends: EndTarget[] = [], terms: TermTarget[] = [], controls: ControlTarget[] = [], cables: CableModel[] = [];
   const switching = Object.values(inst.devices).some(d => SWITCH_TYPES.includes(d.spec.type)) && !!level.sleevePalette?.includes('brown');
-  const slot = (t: TerminalRef, e: EndRef) => {
-    const p = terminalPos(inst, t); if (!p) return null;
+  const slot = (t: TerminalRef, e: EndRef, from?: Pt) => {
+    let p = terminalPos(inst, t); if (!p) return null;
+    // A connector is fed from whichever side the wire comes, so it never hooks over and hides its own sleeve.
+    if (p.device.type === 'connector' && from && from.y > p.y + 30) p = { ...p, a: 90 };
     const l = occ.get(t) ?? [], i = Math.max(0, l.indexOf(e)), k = slotOffset(i, l.length, p.spread ?? 9, (p.spread ?? 9) > 20);
     return { at: polar(p, p.a + 90, k), a: p.a, nudge: k };
   };
@@ -67,23 +69,23 @@ export function buildModel(level: WiringLevel, inst: Installation, rest: Map<End
     spec.ends.forEach((end, ei) => {
       const n = spec.cores.length;
       spec.cores.forEach((core, ci) => {
-        const ref = `${spec.id}:${ei}:${core.id}`, t = inst.landings[ref] ?? null, s = t ? slot(t, ref) : null;
+        const ref = `${spec.id}:${ei}:${core.id}`, t = inst.landings[ref] ?? null, s = t ? slot(t, ref, end) : null;
         const p = polar(end, end.angle + 90, (ci - (n - 1) / 2) * 7), q = s?.at ?? rest.get(ref) ?? polar(end, end.angle, 60);
-        strands.push({ id: ref, colour: core.colour, csa, p, pa: s ? end.angle : leaning(end, q), q, qa: s ? s.a : null, droop: s ? 0.55 : 0, end1: ref, loose1: !t, at: t ? 0.3 + 0.4 * (ci / Math.max(1, n - 1)) : 0.7, sleeve1: inst.sleeves[ref], flowKey: `${spec.id}:${core.id}`, flowSign: ei === 0 ? -1 : 1 });
+        strands.push({ id: ref, colour: core.colour, csa, p, pa: s ? end.angle : leaning(end, q), q, qa: s ? s.a : null, droop: s ? 0.55 : 0, end1: ref, loose1: !t, at: t ? undefined : 0.7, sleeve1: inst.sleeves[ref], flowKey: `${spec.id}:${core.id}`, flowSign: ei === 0 ? -1 : 1 });
         ends.push({ ref, at: s ? polar(s.at, s.a, 24) : q, landed: t, locked: !!end.locked, name: `${coreWord(core.colour, { kind: spec.kind, sleeve: inst.sleeves[ref], bench: isBench(inst), switching })}${end.tag ? `, ${end.tag}` : ''}` , word: coreWord(core.colour, { kind: spec.kind, sleeve: inst.sleeves[ref], bench: isBench(inst), switching }) });
       });
     });
     if (spec.csaOptions && spec.csaOptions.length > 1) controls.push({ id: `csa:${spec.id}`, kind: 'rating', what: 'csa', cable: spec.id, x: 0, y: 0, w: 110, h: 40, at: mid, name: `Cable size, ${csa} square millimetres. Change it` });
   }
   for (const w of Object.values(inst.wires)) {
-    const e0 = wireEnd(w.id, 0), e1 = wireEnd(w.id, 1), a = slot(w.from, e0), b = slot(w.to, e1); if (!a || !b) continue;
+    const e0 = wireEnd(w.id, 0), e1 = wireEnd(w.id, 1), a = slot(w.from, e0, terminalPos(inst, w.to) ?? undefined), b = slot(w.to, e1, terminalPos(inst, w.from) ?? undefined); if (!a || !b) continue;
     const wireWord = coreWord(w.colour, { bench: isBench(inst), switching });
     strands.push({ id: w.id, colour: w.colour, csa: w.csa, p: a.at, pa: a.a, q: b.at, qa: b.a, droop: 1, end0: e0, end1: e1, flowKey: w.id, flowSign: 1 });
     ends.push({ ref: e0, at: polar(a.at, a.a, 26), landed: w.from, locked: !!w.locked, name: `${wireWord} wire`, word: wireWord }, { ref: e1, at: polar(b.at, b.a, 26), landed: w.to, locked: !!w.locked, name: `${wireWord} wire`, word: wireWord });
   }
   for (const { spec, state } of Object.values(inst.devices)) {
-    const l = layoutOf(spec), info = new Map(terminalsOf(spec).map(t => [t.id, t]));
-    for (const [id, p] of Object.entries(l.terms)) { const t = info.get(id); if (t) terms.push({ ref: `${spec.id}.${id}`, at: { x: spec.x + p.x, y: spec.y + p.y }, label: t.label || 'Connector', tip: t.tip, a: p.a }); }
+    const l = layoutOf(spec);
+    for (const [id, p] of Object.entries(l.terms)) terms.push({ ref: `${spec.id}.${id}`, at: { x: spec.x + p.x, y: spec.y + p.y }, ...termWords(inst, `${spec.id}.${id}`), a: p.a });
     for (const c of l.controls) {
       if (c.kind === 'switch' && !SWITCH_TYPES.includes(spec.type)) continue;
       const what = spec.label ?? spec.type.replace(/-/g, ' '), way = c.way && spec.props?.ways?.find(w => w.id === c.way);
@@ -104,7 +106,7 @@ export interface Box { x0: number; y0: number; x1: number; y1: number }
 /** Everything worth seeing in a job: accessories with what hangs off them, cable ends, their tags and loose cores. */
 export function boundsOf(level: WiringLevel, inst: Installation, m: BoardModel, loads: Map<string, Pt> = new Map()): Box {
   const xs: number[] = [], ys: number[] = [], add = (x0: number, y0: number, x1: number, y1: number) => { xs.push(x0, x1); ys.push(y0, y1); };
-  for (const { spec: d } of Object.values(inst.devices)) { const l = layoutOf(d); add(d.x + l.x0, d.y + l.y0 - (d.label ? 30 : 0), d.x + l.x1, d.y + (d.type === 'ceiling-rose' ? 250 : l.y1)); const s = loads.get(d.id); if (s) add(s.x - 70, s.y - 74, s.x + 70, s.y + 74); }
+  for (const { spec: d } of Object.values(inst.devices)) { const l = layoutOf(d); add(d.x + l.x0, d.y + l.y0 - (d.label ? 30 : 0), d.x + l.x1, d.y + (d.type === 'ceiling-rose' ? 250 : l.y1 + (d.label || d.type === 'consumer-unit' ? 38 : 0))); const s = loads.get(d.id); if (s) add(s.x - 70, s.y - 74, s.x + 70, s.y + 74); }
   for (const c of level.cables) c.ends.forEach(e => { if (e.tag) add(e.x - 45, e.y - 40, e.x + 45, e.y + 40); else add(e.x, e.y, e.x, e.y); });
   for (const e of m.ends) if (!e.landed) add(e.at.x - 22, e.at.y - 22, e.at.x + 22, e.at.y + 22);
   for (const c of m.cables) for (const p of c.pts) add(p.x, p.y, p.x, p.y);

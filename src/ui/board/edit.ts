@@ -1,6 +1,6 @@
 /** Pure edits to an installation, and the small questions the board asks about it. */
 import { terminalsOf, SWITCH_TYPES } from '../../shared/devices';
-import type { Action, CoachUntil, DeviceState, GoalResult, Installation, SimEvent, TerminalRef, WireSpec, WiringLevel } from '../../shared/types';
+import type { Action, CoachUntil, DeviceState, GoalResult, IsolationReport, Installation, SimEvent, TerminalRef, WireSpec, WiringLevel } from '../../shared/types';
 import { occupants, parseEnd, splitRef, type EndRef } from './layout';
 
 export const isWireEnd = (e: EndRef) => e.includes('#');
@@ -70,12 +70,13 @@ export function energised(inst: Installation): Installation { return energiseSte
 
 export const isBang = (e: SimEvent) => e.kind === 'bang' || e.kind === 'main-fuse-blown' || e.kind === 'fuse-blown' || e.kind === 'bulb-blown' || (e.kind === 'mcb-trip' && e.reason === 'short-circuit');
 
-export function coachMet(u: CoachUntil, inst: Installation, log: Action[], switched: ReadonlySet<string>, goals: () => GoalResult[]): boolean {
+export function coachMet(u: CoachUntil, inst: Installation, log: Action[], switched: ReadonlySet<string>, goals: () => GoalResult[], isolation: () => IsolationReport): boolean {
   if (u === 'tap') return false;
   if ('landed' in u) return !!inst.landings[u.landed];
   if ('wired' in u) { const [a, b] = u.wired; return Object.values(inst.wires).some(w => (w.from === a && w.to === b) || (w.from === b && w.to === a)); }
   if ('action' in u) return log.some(a => a.t === u.action);
   if ('switched' in u) return switched.has(u.switched);
+  if ('isolation' in u) return !!isolation().steps.find(s => s.id === u.isolation)?.done;
   return goals().some(g => g.id === u.goal && g.pass);
 }
 

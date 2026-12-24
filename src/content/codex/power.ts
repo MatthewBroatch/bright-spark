@@ -10,7 +10,7 @@ export const power: CodexEntry[] = [
       'It’s also the most painful thing in the house to stand on.',
     ],
     diagram: { art: 'plug-13a', pins: [
-      { id: 'L', label: 'Line', text: 'Brown. Goes through the fuse first.' },
+      { id: 'L', label: 'Live', text: 'Brown. Goes through the fuse first.' },
       { id: 'N', label: 'Neutral', text: 'Blue. BLue, Bottom Left.' },
       { id: 'E', label: 'Earth', text: 'Green and yellow, with a little slack so it’s the last to pull out.' },
       { id: 'fuse', label: 'Fuse', text: '3 A or 13 A. It protects the flex.' },
@@ -40,7 +40,7 @@ export const power: CodexEntry[] = [
       'Two cables behind it usually means it’s on a ring, or part way along a radial. One cable means a spur or the end of the line.',
     ],
     diagram: { art: 'socket', pins: [
-      { id: 'L', label: 'Line', text: 'Brown.' }, { id: 'N', label: 'Neutral', text: 'Blue.' }, { id: 'E', label: 'Earth', text: 'Often with a link to the metal back box.' },
+      { id: 'L', label: 'Live', text: 'Brown.' }, { id: 'N', label: 'Neutral', text: 'Blue.' }, { id: 'E', label: 'Earth', text: 'Often with a link to the metal back box.' },
       { id: 'shutters', label: 'Shutters', text: 'Closed until the earth pin arrives.' }, { id: 'back-box', label: 'Back box', text: 'Holds the socket and protects the joints.' },
     ] },
     myth: { claim: 'Plastic socket covers keep children safe', truth: 'British sockets already have shutters. Covers can defeat them. Leave them in the shop.' },
@@ -89,7 +89,7 @@ export const power: CodexEntry[] = [
     ],
     diagram: { art: 'fcu', pins: [
       { id: 'supply', label: 'Supply', text: 'From the circuit. Live even when it’s switched off.' }, { id: 'load', label: 'Load', text: 'To the appliance, through the switch and fuse.' },
-      { id: 'fuse', label: 'Fuse', text: 'In a little drawer at the front.' }, { id: 'switch', label: 'Switch', text: 'Breaks line and neutral together on most units.' }, { id: 'E', label: 'Earth', text: 'Both earths, joined. Never switched.' },
+      { id: 'fuse', label: 'Fuse', text: 'In a little drawer at the front.' }, { id: 'switch', label: 'Switch', text: 'Cuts live and neutral together on most units.' }, { id: 'E', label: 'Earth', text: 'Both earths, joined. Never switched.' },
     ] },
     related: ['spur', 'fuse-types', 'plug'],
   },

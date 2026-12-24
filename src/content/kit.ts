@@ -1,5 +1,5 @@
 /** Shorthand for writing jobs. Data only: no logic the game depends on. */
-import type { Action, CoreSpec, Goal, Mood, Line, TerminalRef } from '../shared/types';
+import type { Action, CoreSpec, Goal, Mood, Line, TerminalRef, WiringLevel } from '../shared/types';
 
 /** Twin and earth: brown, blue, bare. */
 export const twin: CoreSpec[] = [{ id: 'L', colour: 'brown' }, { id: 'N', colour: 'blue' }, { id: 'E', colour: 'bare' }];
@@ -39,4 +39,16 @@ export const isolate = (wayId: string, at: string, board = 'cu'): Action[] => [
   { t: 'way', device: board, way: wayId, on: false },
   { t: 'lock', device: board, way: wayId },
   ...proveDead(at),
+];
+
+type Coach = NonNullable<WiringLevel['coach']>[number];
+/**
+ * The testing half of safe isolation, one line for each step of the checklist. Each points at where the moving
+ * probe goes next. A dark reading from before the padlock went on doesn't count, so the first says to test afresh.
+ */
+export const deadCoach = (at: string): Coach[] => [
+  { text: 'Now prove it’s dead. One probe on L, one on N: no lights. Probes already there? Lift one off and put it back, so it’s a fresh test.', point: `${at}.L`, until: { isolation: 'dead-ln' } },
+  { text: 'Dark. Leave one probe on L and move the other to earth, the upside-down tree. With a broken neutral, L to N can look dead when it isn’t.', point: `${at}.E`, until: { isolation: 'dead-le' } },
+  { text: 'One pair left: N to earth. A neutral ought to be harmless, but if somebody’s wired it wrong it can still bite.', point: `${at}.N`, until: { isolation: 'dead-ne' } },
+  { text: 'All dark. Press Prove it once more. If the tester died halfway through, it would say “dead” to everything, and you’d believe it. That’s why we prove it twice.', until: { isolation: 'prove-after' } },
 ];

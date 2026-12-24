@@ -1,7 +1,7 @@
 /** Judges what the wiring DOES. Nothing here ever looks at the level's reference answer. */
 import type { Action, CoreEndRef, DeviceSpec, Goal, GoalResult, Installation, WiringLevel } from '../shared/types';
 import { build, earthTerminal, isMultiway, isSwitch, poles, switchedTerminals } from './circuit';
-import { findIssues } from './inspect';
+import { findIssues, reversed } from './inspect';
 import { isolationStory } from './isolation';
 import { GOOD_JOINT, Judge, UNPOWERED } from './judge';
 import { capital, nameOf } from './names';
@@ -56,12 +56,7 @@ function polarity(j: Judge, spec: DeviceSpec): boolean {
 function swapped(j: Judge, spec?: DeviceSpec): { why?: string; at?: string } {
   const p = spec && poles(spec);
   if (!spec || !p || spec.type === 'bulb-lv' || spec.type === 'resistor') return {};
-  const back = j.everythingOn().some(set => {
-    const { c, same } = j.passive(set);
-    const on = (t: string, refs: number[]) => refs.some(r => same(`${spec.id}.${t}`, r));
-    return p.line.some(t => on(t, c.neutrals)) && p.neutral.some(t => on(t, c.lines));
-  });
-  return back ? { why: `Live and neutral are swapped at ${nameOf(spec)}. It may still work, but things can look off and still give you a shock.`, at: `${spec.id}.${p.line[0]}` } : {};
+  return reversed(j, spec) ? { why: `Live and neutral are swapped at ${nameOf(spec)}. It may still work, but things can look off and still give you a shock.`, at: `${spec.id}.${p.line[0]}` } : {};
 }
 
 function switchInLine(j: Judge, spec: DeviceSpec): boolean {
@@ -137,9 +132,9 @@ export function ringProblem(j: Judge, cables: string[]): string | null {
 
   const ways = Object.values(j.inst.devices).flatMap(d => (d.spec.props?.ways ?? []).filter(w => w.kind !== 'spare').map(w => `${d.spec.id}.${w.id}`));
   const way = ways.map(w => ({ w, size: reach(at(`${w}.L`)).found.size })).sort((a, b) => b.size - a.size)[0];
-  if (!way?.size) return 'No line from the board reaches the ring.';
+  if (!way?.size) return 'No live from the board reaches the ring.';
 
-  const legs = ([['L', 'line'], ['N', 'neutral'], ['E', 'earth']] as const).map(([t, name]) => ({ name, ...reach(at(`${way.w}.${t}`)) }));
+  const legs = ([['L', 'live'], ['N', 'neutral'], ['E', 'earth']] as const).map(([t, name]) => ({ name, ...reach(at(`${way.w}.${t}`)) }));
   const seen = new Map<number, string>();
   for (const { nodes, name } of legs) {
     for (const n of nodes) {
@@ -299,7 +294,7 @@ function isolatedBy(j: Judge, spec: DeviceSpec, by: DeviceSpec): Verdict {
         const crossing = terminalsOf(by).map(t => `${by.id}.${t.id}`).find(t => group[c.net.node(t)] === group[pole]);
         return {
           pass: false, at: crossing ?? c.net.names[pole],
-          why: `With ${nameOf(by)} off, ${fromLine(pole) ? 'the line still gets' : 'the neutral is still joined'} through to ${nameOf(spec)}.`,
+          why: `With ${nameOf(by)} off, ${fromLine(pole) ? 'the live still gets' : 'the neutral is still joined'} through to ${nameOf(spec)}.`,
         };
       }
     }

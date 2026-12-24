@@ -72,7 +72,13 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 
 - Mo's inspection looks for live metal, missing earths and live loose ends. A real one also tests earth continuity, insulation, polarity, loop impedance and RCD times, and is written up on a certificate.
 - Bare earths are drawn without their green and yellow sleeves, so the wires stay easy to follow. *The Board* and *One Way* both say real ones get them. *Up and Down* says the black and grey get brown sleeves in life; the job only asks for the blue.
+- Proving the tester: GS38 [6], paragraph 20, says to prove it before and after use, preferably on a proving unit, or otherwise on a known live source of about the same voltage, taking care. So the engine counts a reading of 200 V or more as proof, just like Prove it. The coach teaches the proving unit, because it is the preferred way.
+- Our proving unit shows 230 V. Real ones make their own test voltage from a battery, and many go up to 690 V to check every light on the tester.
 - *The Big Switch-On* starts with Mo having locked the board off. In life you put your own padlock on and keep the key. The job makes you prove it dead yourself.
+
+- The game says **live** for the brown wire, because that is what people say at home and what the L stands for to them. BS 7671 says "line", and counts neutral as a live conductor too. *Nan's Lamp* and *Wire colours* both say that rule books use "line". The Sparkopedia still warns that a broken neutral can sit at mains voltage.
+- "Building control has to know" is our short version of notifiable. In England and Wales a registered electrician usually tells them through their own scheme.
+- "Two fat wires", "upside-down Christmas tree" and similar are ours, for people who have never held a screwdriver. `src/content/words.ts` lists every trade word the jobs use and the job that explains it, and a test holds the jobs to it.
 
 ## Sources
 

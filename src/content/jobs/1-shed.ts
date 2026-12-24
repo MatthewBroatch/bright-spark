@@ -30,7 +30,7 @@ export const wattsWatt: LabLevel = {
       volts: { min: 0, max: 12, start: 6, step: 0.5 }, ohms: { min: 4, max: 24, start: 12, step: 0.5 }, show: ['volts', 'amps', 'watts'],
       target: { read: 'watts', from: 22.5, to: 25.5 } },
     { id: 'mains', kind: 'compare', tryAtLeast: 4,
-      ask: 'Mains now. The push is always 230 volts, and you can’t turn it. Plug all four in and watch the amps.',
+      ask: 'Mains now: that’s what comes out of your walls. The push is always 230 volts, and you can’t turn it. Plug all four in and watch the amps.',
       learned: '**More watts, more amps.** At home the push never changes, so the watts decide how much flows. The things that make heat are the greedy ones.',
       hint: 'Plug in the lamp, then the kettle. Then the other two, and compare.',
       loads: [
@@ -43,7 +43,7 @@ export const wattsWatt: LabLevel = {
       hint: 'Watts first: 2,300. Then divide. Then 230.',
       load: { name: 'Washing machine', watts: 2300, art: 'washer' }, tolerance: 0.5 },
     { id: 'burn', kind: 'fuse-or-flex',
-      ask: 'Now, fuses. Same thin flex on both, but one plug has a 13 amp fuse and one has a 3. Turn up the amps, as if something’s gone wrong inside, and keep turning.',
+      ask: 'Now, fuses. A fuse is a thin bit of wire that melts when too many amps go through. Flex is the bendy cable from the plug. Same thin flex on both, but one has a 13 amp fuse and one a 3. Turn up the amps, and keep turning.',
       learned: '**The fuse is there to save the flex.** The 3 gave up in time. The 13 sat there and watched it burn. That’s why you don’t fit a 13 every time.',
       hint: 'Turn it right up and leave it there. One of them will let go. Then keep watching the other.',
       flexAmps: 3, fuses: [13, 3], amps: { min: 0, max: 12, start: 1, step: 0.5 } },
@@ -64,7 +64,7 @@ export const wattsWatt: LabLevel = {
       load: { name: 'Little heater', watts: 800, art: 'heater' }, options: [3, 13], expect: 13 },
   ],
   debrief: '**Volts** push, **amps** flow, **watts** are the work. At home the push is always 230, so **watts ÷ 230 = amps**. The fuse is there for the **flex**: pick the smallest one that carries the amps. In your head, every 1,000 watts is a bit over 4 amps.',
-  realLife: 'My bench speeds things up. A real fuse can put up with a small overload for a long time, and a flex cooks slowly, out of sight, behind the sofa. So always fit the size the maker asks for: it’s on the plate, the plug or the instructions. And leave the burning to me. Never test a fuse at home.',
+  realLife: 'My bench speeds things up. A real fuse can put up with a few amps too many for a long time, and a flex cooks slowly, out of sight, behind the sofa. So always fit the size the maker asks for: it’s on the plate, the plug or the instructions. And leave the burning to me. Never test a fuse at home.',
   outro: [
     say('mo', 'There. You know more about that kettle than most people who’ve owned one for years.', 'proud'),
     say('mo', 'Wash your hands. You’re coming to meet Nan.'),

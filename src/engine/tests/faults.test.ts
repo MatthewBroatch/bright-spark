@@ -171,7 +171,7 @@ describe('log goals and reference answers', () => {
     const m = (a: string, b: string): Action => ({ t: 'measure', instrument: 'voltage-indicator', a, b, value: 0 });
     level.solution = {
       landings: { 'c:1:L': 's.L', 'c:1:N': 's.N', 'c:1:E': 's.E' }, ratings: { 'cu.W1': 20 },
-      log: [{ t: 'way', device: 'cu', way: 'W1', on: false }, { t: 'lock', device: 'cu', way: 'W1' }, { t: 'prove' }, m('s.L', 's.N'), m('s.L', 's.E'), m('s.N', 's.E'), { t: 'prove' }, { t: 'way', device: 'cu', way: 'W1', on: true }],
+      log: [{ t: 'way', device: 'cu', way: 'W1', on: false }, { t: 'lock', device: 'cu', way: 'W1' }, { t: 'prove' }, m('c:1:L', 'c:1:N'), m('c:1:L', 'c:1:E'), m('c:1:N', 'c:1:E'), { t: 'prove' }, { t: 'way', device: 'cu', way: 'W1', on: true }],
     };
     const start = engine.createInstallation(level);
     const copy = structuredClone(start);

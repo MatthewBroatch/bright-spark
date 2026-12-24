@@ -11,8 +11,8 @@ export const board: CodexEntry[] = [
     ],
     diagram: { art: 'consumer-unit', pins: [
       { id: 'tails', label: 'Meter tails', text: 'Two thick cables bringing the supply in. Still live with the main switch off.' },
-      { id: 'main-switch', label: 'Main switch', text: 'Breaks line and neutral to every circuit at once.' },
-      { id: 'busbar', label: 'Busbar', text: 'A copper comb feeding line to every breaker.' },
+      { id: 'main-switch', label: 'Main switch', text: 'Cuts live and neutral to every circuit at once.' },
+      { id: 'busbar', label: 'Busbar', text: 'A copper comb feeding live to every breaker.' },
       { id: 'rcbo', label: 'RCBO', text: 'One circuit’s breaker and RCD in one body.' },
       { id: 'neutral-bar', label: 'Neutral bar', text: 'Where the neutrals come home. With RCBOs, each circuit’s neutral goes through its own RCBO first.' },
       { id: 'earth-bar', label: 'Earth bar', text: 'Every circuit’s earth meets here, then goes to the main earth.' },
@@ -30,7 +30,7 @@ export const board: CodexEntry[] = [
       'Never break those seals or pull that fuse, even if it looks easy. If anything here is hot, buzzing, scorched or damaged, stay clear and ring your network operator. In England, Scotland and Wales that’s **105**, free. In Northern Ireland it’s NIE Networks on **03457 643 643**.',
     ],
     diagram: { art: 'supply', pins: [
-      { id: 'L', label: 'Line tail', text: 'Live all the time.' }, { id: 'N', label: 'Neutral tail', text: 'The way back to the street.' }, { id: 'E', label: 'Supply earth', text: 'Goes to the main earthing terminal.' },
+      { id: 'L', label: 'Live tail', text: 'Live all the time.' }, { id: 'N', label: 'Neutral tail', text: 'The way back to the street.' }, { id: 'E', label: 'Supply earth', text: 'Goes to the main earthing terminal.' },
     ] },
     related: ['consumer-unit', 'earthing', 'main-switch'],
   },
@@ -38,7 +38,7 @@ export const board: CodexEntry[] = [
     id: 'main-switch', title: 'Main switch', group: 'At the board',
     oneLiner: 'The big one. Know where yours is.',
     body: [
-      'It cuts line and neutral to every circuit in the house in one go. In an emergency it’s the quickest way to make most things safe.',
+      'It cuts live and neutral to every circuit in the house in one go. In an emergency it’s the quickest way to make most things safe.',
       'Find yours today, in daylight, and make sure everyone at home can reach it. It’s no help behind the Christmas decorations.',
       'It’s a switch, not a protective device. It never trips by itself. If something in the board has turned itself off, that’s a breaker or an RCD.',
     ],
@@ -69,14 +69,14 @@ export const board: CodexEntry[] = [
     id: 'rcd', title: 'RCD', group: 'At the board',
     oneLiner: 'It counts the current out and counts it back in.',
     body: [
-      'A **residual current device** compares line with neutral. In a healthy circuit they match exactly. If some is missing, it’s leaking to earth, perhaps through a person, so it switches off in a fraction of a second.',
+      'A **residual current device** compares live with neutral. In a healthy circuit they match exactly. If some is missing, it’s leaking to earth, perhaps through a person, so it switches off in a fraction of a second.',
       'The usual one at home trips at **30 milliamps**, less than a thousandth of what a power shower draws. New sockets and new lighting circuits in homes need one.',
       'It has a **test button**. Press it as often as its label says. If it doesn’t trip, get an electrician.',
     ],
     diagram: { art: 'consumer-unit', pins: [
       { id: 'rcd', label: 'RCD', text: 'On some boards one RCD looks after a whole group of circuits, so one fault takes out all of them.' },
     ] },
-    myth: { claim: 'With an RCD you can’t get a shock', truth: 'You’ll still get one. It just stops it quickly. And if you hold line in one hand and neutral in the other, the sums balance and it won’t trip at all.' },
+    myth: { claim: 'With an RCD you can’t get a shock', truth: 'You’ll still get one. It just stops it quickly. And if you hold live in one hand and neutral in the other, the sums balance and it won’t trip at all.' },
     related: ['rcbo', 'mcb', 'electric-shock', 'rcd-test'],
   },
   {
@@ -88,7 +88,7 @@ export const board: CodexEntry[] = [
       'Each one watches its **own** neutral. Put a circuit’s neutral on the RCBO next door and the sums don’t match, so both trip.',
     ],
     diagram: { art: 'rcbo', pins: [
-      { id: 'toroid', label: 'Sensing ring', text: 'Line and neutral both pass through. If they don’t match, it knows.' },
+      { id: 'toroid', label: 'Sensing ring', text: 'Live and neutral both pass through. If they don’t match, it knows.' },
       { id: 'electronics', label: 'Electronics', text: 'Decides when a mismatch is too much.' },
       { id: 'bimetal', label: 'Bimetal strip', text: 'For slow overloads.' },
       { id: 'coil', label: 'Coil', text: 'For short circuits.' },

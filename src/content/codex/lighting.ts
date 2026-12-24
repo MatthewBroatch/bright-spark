@@ -6,13 +6,13 @@ export const lighting: CodexEntry[] = [
     oneLiner: 'A junction box pretending to be a light fitting.',
     body: [
       'The round white thing your pendant hangs from. Inside, three or four cables meet: the feed in, the feed on to the next room, the switch cable, and the flex to the lamp.',
-      'The clever bit is **Loop**, a set of terminals that’s live all the time. Power is picked up there, sent down to the switch, and comes back on a different terminal as **switched line**.',
+      'The clever bit is **Loop**, a set of terminals that’s live all the time. Power is picked up there, sent down to the switch, and comes back on a different terminal as **switched live**.',
       'It’s why changing a light fitting surprises people. You take the rose down and find a handful of wires, and two of the blues aren’t the same thing at all. Take a photo first.',
     ],
     diagram: { art: 'ceiling-rose', pins: [
       { id: 'LOOP', label: 'Loop', text: 'Always live. The switch makes no difference to it.' },
       { id: 'N', label: 'Neutral', text: 'The true blues, and the lamp’s way home.' },
-      { id: 'SL', label: 'Switched line', text: 'Live only when the switch is on.' },
+      { id: 'SL', label: 'Switched live', text: 'Live only when the switch is on.' },
       { id: 'E', label: 'Earth', text: 'Every earth, joined together.' },
       { id: 'flex', label: 'Flex', text: 'Down to the lampholder.' },
       { id: 'cord-grip', label: 'Cord grip', text: 'Hooks that take the weight, so the terminals don’t have to.' },
@@ -32,13 +32,13 @@ export const lighting: CodexEntry[] = [
   },
   {
     id: 'one-way-switching', title: 'One-way switch', group: 'Lighting',
-    oneLiner: 'On, off, and always in the line.',
+    oneLiner: 'On, off, and always in the live.',
     body: [
-      'Line goes in at **COM** and out at **L1**. The switch must break the **line**, never the neutral. Break the neutral and the light goes out, but the lampholder stays live for whoever changes the bulb.',
-      'There’s normally no neutral at a British light switch. The blue there is the line coming back.',
+      'The live goes in at **COM** and out at **L1**. The switch must cut the **live**, never the neutral. Cut the neutral and the light goes out, but the lampholder stays live for whoever changes the bulb.',
+      'There’s normally no neutral at a British light switch. The blue there is the live coming back.',
     ],
     diagram: { art: 'switch-1way', pins: [
-      { id: 'COM', label: 'COM', text: 'Common. Line comes in here.' }, { id: 'L1', label: 'L1', text: 'Switched line goes out.' }, { id: 'E', label: 'Earth', text: 'For the box, and for a metal plate if it has one.' },
+      { id: 'COM', label: 'COM', text: 'Common. The live comes in here.' }, { id: 'L1', label: 'L1', text: 'Switched live goes out.' }, { id: 'E', label: 'Earth', text: 'For the box, and for a metal plate if it has one.' },
     ] },
     related: ['two-way-switching', 'ceiling-rose', 'sleeving'],
   },
@@ -51,11 +51,11 @@ export const lighting: CodexEntry[] = [
       'The other common way joins COM to COM, L1 to L1 and L2 to L2 between the switches, and brings the rose’s cable to L1 and L2 at one of them. Same result, no spare joint needed.',
     ],
     diagram: { art: 'two-way-switch', pins: [
-      { id: 'feed', label: 'Line in', text: 'Arrives at the first COM.' },
+      { id: 'feed', label: 'Live in', text: 'Arrives at the first COM.' },
       { id: 'com-1', label: 'First COM', text: 'Joins one strapper or the other.' },
       { id: 'strappers', label: 'Strappers', text: 'The two roads between the switches.' },
       { id: 'com-2', label: 'Second COM', text: 'Picks up whichever road it’s set to.' },
-      { id: 'switched-line', label: 'Switched line', text: 'On to the lamp.' },
+      { id: 'switched-line', label: 'Switched live', text: 'On to the lamp.' },
     ] },
     related: ['intermediate-switching', 'one-way-switching'],
   },
@@ -77,8 +77,8 @@ export const lighting: CodexEntry[] = [
     id: 'sleeving', title: 'Sleeving', group: 'Lighting',
     oneLiner: 'Two centimetres of honesty.',
     body: [
-      'A short bit of coloured tube on the end of a wire. **Green and yellow** goes over the bare earth. **Brown** goes over any other colour that’s being used as a line.',
-      'The blue in a switch cable is the famous one. It carries line back from the switch, and without its brown sleeve it’s a lie waiting for the next person.',
+      'A short bit of coloured tube on the end of a wire. **Green and yellow** goes over the bare earth. **Brown** goes over any other colour that’s being used as a live.',
+      'The blue in a switch cable is the famous one. It carries the live back from the switch, and without its brown sleeve it’s a lie waiting for the next person.',
     ],
     related: ['wire-colours', 'ceiling-rose', 'twin-and-earth'],
   },

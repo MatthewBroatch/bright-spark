@@ -134,7 +134,7 @@ function socketTester(inst: Installation, ref: TerminalRef): Reading {
     '010': ['NO NEUTRAL', 'Line is here, but the way back is missing.'],
     '101': ['L-N SWAPPED', 'Line and neutral are the wrong way round.'],
     '011': ['L-E SWAPPED', 'Line is on the earth terminal. Do not plug anything in.'],
-    '000': ['NO POWER', 'Nothing at all. Off, tripped, or no line here.'],
+    '000': ['NO POWER', 'Nothing at all. Off, tripped, or no live here.'],
   };
   const [display, meaning] = verdict[lamps.map(Number).join('')] ?? ['FAULT', 'The lights make no sense, so neither does the wiring.'];
   return { value: null, display, lamps, meaning };

@@ -57,7 +57,7 @@ export const show = {
   /** Switch on, and watch. Says how it went. */
   async run(replay = false): Promise<'ok' | 'held' | 'cancelled'> {
     const s = get(), level = s.level, calm = reducedMotion(), me = stage.begin(), before = replay && s.before ? s.before : s.inst, gone = () => !stage.live(me) || !rig.now; skip = false;
-    if (!replay) stage.log({ t: 'power-on' });
+    if (!replay) { stage.log({ t: 'power-on' }); stage.tryOut(); }
     set({ phase: 'sequence', scene: 'run', before, inst: before, sol: null, results: null, shown: 0, picked: null, wireSel: null, said: null, guest: null, peek: 0, dim: true, powered: true, instrument: null, flow: false, warm: new Set(), fx: [], trace: null, mark: null, held: null, caption: null });
     if (!replay) stage.coach();
     const rest = restingPlaces(level), plan = planRun(level, before, i => buildModel(level, i, rest)), tr = plan.trace, circuit = [...tr.runs.flatMap(r => r.pts), ...tr.loads.map(l => rig.now?.find(l.device, true)).filter((p): p is Pt => !!p)], whole = (rows: number) => fit(circuit.length > 2 ? around(circuit, 92) : rig.now!.all(), rig.now!.size(), under(rows), 1.2, 6);
@@ -116,12 +116,12 @@ export const show = {
     d = tr.end + 1; step(0);
     if (ok) { await hold(me, calm ? 500 : 800, step); return settle(me); }
     const said = plan.soft.length ? moOnEvents(plan.soft, now)?.text : undefined, bad = results.find(r => !r.pass && !opt.has(r.id))!, ref = goalRef(level.goals.find(g => g.id === bad.id)!, plan.on), at = plan.soft.length ? stage.eventAt(now, plan.soft[0]) : (bad.at && rig.now!.find(bad.at)) || (ref ? rig.now!.find(ref) : null);
-    return await rests(me, results, at, said ?? moOnResults(results, opt, false).text);
+    return await rests(me, results, at, said ?? moOnResults(results, opt, false, { lit: Object.values(plan.sol.devices).some(x => x.level > 0.03), tries: get().tries }).text);
   },
 
   /** Off, and straight back to the bit that needs another look. */
   async back() {
-    const at = get().mark, me = stage.begin(); board.powerOff(); board.hush(); set({ scene: null, trace: null, mark: null, held: null, shown: 0 });
+    const at = get().mark, me = stage.begin(); board.powerOff(); board.hush(); set({ scene: null, trace: null, mark: null, held: null, results: null, shown: 0 });
     await frame(); await frame(); await frame(); const r = rig.now; if (!r || !stageSame(me)) return;
     const home = r.home(), to = at ? { ...home, ...close(at, Math.max(home.k, 0.62)) } : home; await glideFree(() => to, 420); r.commit();
   },

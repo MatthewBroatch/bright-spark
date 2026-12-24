@@ -61,7 +61,7 @@ describe('loose cores', () => {
   it.each([2, 3, 4])('%i cores above a socket end up off the front of it', n => { const s = { ...spec('socket'), x: 600, y: 400 }, l = layoutOf(s); for (const { tip } of fan(n, 90, { x: 600, y: 400 + l.y0 - 35 }, [s])) expect(tip.y < 400 + l.y0 || tip.x < 600 + l.x0 || tip.x > 600 + l.x1).toBe(true); });
   it('names a core by colour and job', () => {
     expect([coreWord('brown'), coreWord('bare'), coreWord('blue', { kind: 'flex', switching: true }), coreWord('blue', { kind: 'twin-earth', switching: true }), coreWord('blue', { sleeve: 'brown' }), coreWord('bench-red', { bench: true })])
-      .toEqual(['Brown: line', 'Bare copper: earth', 'Blue: neutral', 'Blue: usually neutral', 'Blue, sleeved brown: line', 'Red: plus side']);
+      .toEqual(['Brown: live', 'Bare copper: earth', 'Blue: neutral', 'Blue: usually neutral', 'Blue, sleeved brown: live', 'Red: plus side']);
   });
 });
 describe('what people say', () => {

@@ -36,3 +36,17 @@
   .banners { left: auto; width: min(344px, 41vw); right: max(12px, env(safe-area-inset-right)); bottom: auto; top: 50%; transform: translateY(-50%); gap: 7px; } .banners li { min-height: 50px; font-size: 17px; padding: 6px 11px 6px 9px; } .caption { bottom: 84px; font-size: 19px; padding: 9px 16px; } .job:not(.cinema) .skiplayer span { top: 60px; }
   .held { left: auto; width: min(350px, 42vw); right: max(10px, env(safe-area-inset-right)); top: 10px; bottom: 10px; max-height: none; font-size: 16.5px; align-content: start; gap: 9px; padding: 12px; } .held .btn { position: sticky; bottom: 0; } .heldtop .face { width: 50px; height: 50px; } .held h2 { font-size: 23px; } .heldhint { font-size: 15.5px; }
 }
+/* A job held sideways: the bar and the tools share one column, so the work gets the whole height. */
+@media (max-width: 960px) and (max-height: 500px) and (orientation: landscape) {
+  body .job { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) calc(186px + env(safe-area-inset-right)); } body .job > .board { grid-column: 1; grid-row: 1 / -1; }
+  body .job > .bar { grid-column: 2; grid-row: 1; min-height: 0; gap: 6px; padding: 8px max(8px, env(safe-area-inset-right)) 4px 8px; flex-wrap: nowrap; justify-content: space-between; } body .job > .bar .grow { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } body .job > .bar .icon { width: 44px; height: 44px; } body .job > .bar .sheetchip { order: 0; min-height: 44px; padding: 4px 8px; gap: 5px; font-size: 15px; }
+  body .job > .tray { grid-column: 2; grid-row: 2; flex-flow: column nowrap; align-items: stretch; gap: 6px; min-height: 0; padding: 4px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) 8px; }
+  body .job .tools { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 6px; overflow: hidden auto; } body .job .tools .sep { display: none; } body .job .tools .tool { min-width: 0; width: 100%; height: 50px; padding: 3px 2px; font-size: 13px; white-space: normal; line-height: 1; } body .job .tools .tool svg { height: 22px; }
+  body .job .tools.morebelow { mask-image: linear-gradient(#000 calc(100% - 30px), transparent); }
+  body .job .traybtns { flex: none; justify-content: space-between; } body .job .traybtns .icon { width: 48px; height: 44px; } body .job .tray .power { flex: none; width: 100%; height: 50px; font-size: 17.5px; padding: 0 8px 0 6px; gap: 6px; } body .job .tray .power svg { width: 22px; height: 34px; }
+  body .job.shed .tray .sizer { order: 0; grid-template-columns: auto 1fr; align-items: center; gap: 6px; } body .job.shed .sizer select { width: 100%; }
+  body .job.cinema { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 0; } body .job.cinema > .bar, body .job.cinema > .tray { left: auto; width: 186px; transform: translateX(110%); } body .job.cinema > .board { grid-row: 1; }
+  body .job .tester { display: block; width: 236px; top: 8px; bottom: auto; right: 8px; left: auto; padding: 8px; } body .job .tester.low { top: auto; bottom: 8px; } body .job .tester.left { right: auto; left: 8px; } body .job .tester p { min-height: 2.5em; margin: 5px 2px 6px; font-size: 14px; } body .job .tester .row { flex-direction: row; gap: 6px; } body .job .tester .row .btn { flex: 1; padding: 4px 6px; } body .job .tester .lcd { min-height: 36px; padding: 4px 9px; }
+  body .job .board:has(.tester.left:not(.low)) .mo { left: 252px; } body .job .board:has(.tester) .toast { bottom: 14px; }
+  body .job.shed > .bar .sheetchip svg { display: none; }
+}

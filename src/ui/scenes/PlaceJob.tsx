@@ -45,10 +45,12 @@ export function PlaceJob({ level }: { level: PlaceLevel }) {
   return <div className="screen placejob"><Bar title={level.title} sub={level.address} onBack={() => go({ at: 'street' })} />
     <div className="stage"><div className="placewrap"><svg viewBox={`0 0 ${STAGE.w} ${STAGE.h}`} role="group" aria-label={level.learn}>
       <Back />
-      {known.map(s => { const z = zones[s.id], lines = zoneLines(s.label, z.wrap); return <g key={s.id} data-slot={s.id} role="button" tabIndex={0} aria-label={s.label} className={`zone${over === s.id ? ' over' : ''}`} onClick={() => tapZone(s.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapZone(s.id); } }}>
-        <path d={z.d} fill={z.fill} fillOpacity={z.o ?? .4} className="wash" /><path d={z.d} fill="none" stroke="#14203a" strokeWidth="3.500" strokeDasharray="12 9" className="edge" />{lines.map((t, i) => <text key={i} x={z.label[0]} y={z.label[1] + i * fs * 1.04} fontSize={fs} fontWeight={800} textAnchor="middle" fill="#14203a" stroke="#fff" strokeWidth="7" paintOrder="stroke" strokeLinejoin="round">{t}</text>)}</g>; })}
+      {known.map(s => { const z = zones[s.id]; return <g key={s.id} data-slot={s.id} role="button" tabIndex={0} aria-label={s.label} className={`zone${over === s.id ? ' over' : ''}`} onClick={() => tapZone(s.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapZone(s.id); } }}>
+        <path d={z.d} fill={z.fill} fillOpacity={z.o ?? .4} className="wash" /><path d={z.d} fill="none" stroke="#14203a" strokeWidth="3.500" strokeDasharray="12 9" className="edge" /></g>; })}
       <g pointerEvents="none"><Dims /></g>
       <g pointerEvents="none">{level.items.filter(i => placed[i.id] && zones[placed[i.id]]).map(i => { const z = zones[placed[i.id]], n = count[placed[i.id]] = (count[placed[i.id]] ?? -1) + 1; return <g key={i.id} transform={`translate(${z.at[0] + z.step[0] * n} ${z.at[1] + z.step[1] * n}) scale(.68)`}><g className="pinned"><ItemArt art={i.art} name={i.label} /></g></g>; })}</g>
+      {/* The zone names are the lesson, so they go on last and nothing covers them. */}
+      <g pointerEvents="none" aria-hidden="true">{known.map(s => { const z = zones[s.id]; return zoneLines(s.label, z.wrap).map((t, i) => <text key={s.id + i} x={z.label[0]} y={z.label[1] + i * fs * 1.04} fontSize={fs} fontWeight={800} textAnchor="middle" fill="#14203a" stroke="#fff" strokeWidth="7" paintOrder="stroke" strokeLinejoin="round">{t}</text>); })}</g>
     </svg></div>
       {extra.length > 0 && <div className="parts" style={{ paddingBottom: 0 }}>{extra.map(s => <button key={s.id} data-slot={s.id} className="btn small" onClick={() => tapZone(s.id)}>{s.label}{level.items.filter(i => placed[i.id] === s.id).map(i => ` ✓ ${i.label}`)}</button>)}</div>}
     </div>

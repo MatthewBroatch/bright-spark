@@ -16,14 +16,14 @@ export interface TerminalInfo {
 
 const t = (id: string, label: string, tip: string, capacity = 2): TerminalInfo => ({ id, label, tip, capacity });
 
-const L = (tip = 'Line: the live feed. Brown goes here.', cap = 3) => t('L', 'L', tip, cap);
+const L = (tip = 'Live: power comes in here. Brown goes here.', cap = 3) => t('L', 'L', tip, cap);
 const N = (tip = 'Neutral: the return path. Blue goes here.', cap = 3) => t('N', 'N', tip, cap);
 const E = (tip = 'Earth: the escape route if something goes wrong. Green and yellow.', cap = 4) => t('E', '⏚', tip, cap);
 
 const IN_OUT = [
-  t('IN.L', 'L supply', 'Line coming IN from the board.', 3),
+  t('IN.L', 'L supply', 'Live coming IN from the board.', 3),
   t('IN.N', 'N supply', 'Neutral coming IN from the board.', 3),
-  t('OUT.L', 'L load', 'Switched line going OUT to the appliance.'),
+  t('OUT.L', 'L load', 'Switched live going OUT to the appliance.'),
   t('OUT.N', 'N load', 'Switched neutral going OUT to the appliance.'),
   E(),
 ];
@@ -35,18 +35,18 @@ export const TERMINALS: Record<Exclude<DeviceType, 'consumer-unit'>, TerminalInf
   'resistor': [t('A', 'A', 'One end', 4), t('B', 'B', 'Other end', 4)],
 
   'supply': [
-    t('L', 'L', 'Line from the meter', 1), t('N', 'N', 'Neutral from the meter', 1), t('E', '⏚', 'Earth from the supplier', 2),
+    t('L', 'L', 'Live from the meter', 1), t('N', 'N', 'Neutral from the meter', 1), t('E', '⏚', 'Earth from the supplier', 2),
   ],
   'met': [E('Main earthing terminal: every earth in the house meets here.', 8)],
   'pipe': [E('Clamp onto clean metal pipe, with its "do not remove" label.', 1)],
 
   'ceiling-rose': [
-    t('LOOP', 'Loop', 'Permanent line: always live, even with the switch off. It loops the feed on to the next light and down to the switch.', 4),
+    t('LOOP', 'Loop', 'Permanent live: always on, even with the switch off. It loops the feed on to the next light and down to the switch.', 4),
     t('N', 'N', 'Neutral: all the blues, plus the lamp flex neutral.', 4),
-    t('SL', 'L', 'Switched line: only live when the switch is on. Feeds the lamp.', 2),
+    t('SL', 'L', 'Switched live: only live when the switch is on. Feeds the lamp.', 2),
     E(),
   ],
-  'light': [L('Switched line', 2), N('Neutral', 3), E()],
+  'light': [L('Switched live', 2), N('Neutral', 3), E()],
   'switch-1way': [t('COM', 'COM', 'Common: the way in.'), t('L1', 'L1', 'The way out to the light.'), E('Earth terminal in the back box.')],
   'switch-2way': [
     t('COM', 'COM', 'Common: always connected to L1 or L2, never both.'),
@@ -61,15 +61,15 @@ export const TERMINALS: Record<Exclude<DeviceType, 'consumer-unit'>, TerminalInf
   'pull-cord': [t('COM', 'COM', 'Common: the way in.'), t('L1', 'L1', 'The way out.'), E()],
 
   'plug-13a': [
-    t('L', 'L', 'Line: brown, on the fuse side.', 1), t('N', 'N', 'Neutral: blue. BLue goes Bottom Left.', 1),
+    t('L', 'L', 'Live: brown, on the fuse side.', 1), t('N', 'N', 'Neutral: blue. BLue goes Bottom Left.', 1),
     t('E', '⏚', 'Earth: green and yellow, top pin.', 1),
   ],
-  'socket': [L('Line: two browns here means a ring.'), N('Neutral: two blues here means a ring.'), E()],
+  'socket': [L('Live: two browns here means a ring.'), N('Neutral: two blues here means a ring.'), E()],
   'fcu': IN_OUT,
   'dp-switch': IN_OUT,
   'cooker-switch': IN_OUT,
   'connector': [t('C', '', 'Joins every conductor pushed into it.', 5)],
-  'appliance': [L('Line', 2), N('Neutral', 2), E()],
+  'appliance': [L('Live', 2), N('Neutral', 2), E()],
 };
 
 /** Consumer unit terminals depend on its ways: IN.L IN.N IN.E, then W1.L W1.N W1.E, ... */
@@ -77,11 +77,11 @@ export function terminalsOf(spec: DeviceSpec): TerminalInfo[] {
   if (spec.type !== 'consumer-unit') return TERMINALS[spec.type];
   const ways = (spec.props?.ways ?? []).filter(w => w.kind !== 'spare');
   return [
-    t('IN.L', 'L', 'Main switch, line in from the meter.', 1),
+    t('IN.L', 'L', 'Main switch, live in from the meter.', 1),
     t('IN.N', 'N', 'Main switch, neutral in from the meter.', 1),
     t('IN.E', '⏚', 'Earth bar, back to the main earthing terminal.', 2),
     ...ways.flatMap(w => [
-      t(`${w.id}.L`, 'L', `${w.label}: line out of the ${w.rating}A breaker.`, 2),
+      t(`${w.id}.L`, 'L', `${w.label}: live out of the ${w.rating}A breaker.`, 2),
       t(`${w.id}.N`, 'N', `${w.label}: neutral.`, 2),
       t(`${w.id}.E`, '⏚', `${w.label}: earth.`, 2),
     ]),

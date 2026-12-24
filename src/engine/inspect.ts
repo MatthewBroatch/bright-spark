@@ -1,6 +1,6 @@
 /** Mo's walk round with the tester: what would hurt the next person, however well the job seems to work. */
 import type { DeviceSpec, Installation, Positions, SafetyIssue, WiringLevel } from '../shared/types';
-import { build, earthTerminal, hasMetalCase, isSwitch, type Circuit } from './circuit';
+import { build, earthTerminal, hasMetalCase, isSwitch, poles, type Circuit } from './circuit';
 import { GOOD_JOINT, Judge, UNPOWERED, type Run } from './judge';
 import { capital, nameOf, nameOfEnd } from './names';
 import { DANGER_VOLTS, shockAt } from './solve';
@@ -62,6 +62,16 @@ function needsEarth(spec: DeviceSpec): boolean {
   return !(doubleInsulated && (spec.type === 'appliance' || spec.type === 'light'));
 }
 
+/** Fed backwards: neutral on its live side, live on its neutral side. It runs, so nobody notices. */
+export function reversed(j: Judge, spec: DeviceSpec): boolean {
+  const p = poles(spec);
+  return !!p && j.everythingOn().some(set => {
+    const { c, same } = j.passive(set);
+    const on = (t: string, refs: number[]) => refs.some(r => same(`${spec.id}.${t}`, r));
+    return p.line.some(t => on(t, c.neutrals)) && p.neutral.some(t => on(t, c.lines));
+  });
+}
+
 export function findIssues(j: Judge): SafetyIssue[] {
   const { inst } = j;
   const devices = Object.values(inst.devices).map(d => d.spec);
@@ -98,7 +108,10 @@ export function findIssues(j: Judge): SafetyIssue[] {
     .sort(([, a], [, b]) => rank(a) - rank(b))
     .map(([at, spec]): SafetyIssue => ({ kind: 'no-earth', at, hint: noEarth(spec) }));
 
-  return [...metal, ...ends, ...unearthed];
+  const backwards = devices.filter(spec => (spec.type === 'ceiling-rose' || spec.type === 'light') && reversed(j, spec))
+    .map((spec): SafetyIssue => ({ kind: 'swapped', at: `${spec.id}.${poles(spec)!.line[0]}`, hint: `Live and neutral are swapped at ${nameOf(spec)}. It lights, but the outside of a screw-in bulb holder goes live, right where fingers go.` }));
+
+  return [...metal, ...ends, ...unearthed, ...backwards];
 }
 
 /** The board first, since everything hangs off it. Then metal people touch every day. */

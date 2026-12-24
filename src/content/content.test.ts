@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { content } from '.';
 import { engine } from '../engine';
 import { TERMINALS, terminalsOf } from '../shared/devices';
+import { bookWords, words } from './words';
 import { MAINS, ampsFrom, ampsThrough, fuseHolds, rightFuse, wattsFrom } from '../shared/lab';
-import type { Action, CoachUntil, DeviceSpec, Installation, LabLevel, LabRange, WiringLevel } from '../shared/types';
+import type { Action, CoachUntil, DeviceSpec, Installation, LabLevel, LabRange, Level, WiringLevel } from '../shared/types';
 import sizeSheet from '../ui/board/SIZES.md?raw';
 import pinSheet from '../ui/codex/PINS.md?raw';
 import spotSheet from '../ui/scenes/HOTSPOTS.md?raw';
@@ -266,7 +267,7 @@ describe('references', () => {
       case 'joined': term(g.a); term(g.b); break;
       case 'isolated-by': dev(g.device); dev(g.switch); break;
     }
-    const until = (u: CoachUntil) => { if (u === 'tap') return; if ('landed' in u) end(u.landed); if ('wired' in u) u.wired.forEach(term); if ('switched' in u) way(u.switched); if ('goal' in u) expect(l.goals.map(g => g.id)).toContain(u.goal); };
+    const until = (u: CoachUntil) => { if (u === 'tap') return; if ('landed' in u) end(u.landed); if ('wired' in u) u.wired.forEach(term); if ('switched' in u) way(u.switched); if ('goal' in u) expect(l.goals.map(g => g.id)).toContain(u.goal); if ('isolation' in u) expect(l.startsLive, 'only a live job has anything to isolate').toBe(true); };
     for (const c of l.coach ?? []) { until(c.until); if (c.point) expect([...terms, ...devs, ...ends, ...l.cables.map(x => x.id)], c.point).toContain(c.point); }
     expect(l.hints).toHaveLength(3);
   });
@@ -354,6 +355,87 @@ describe('words', () => {
     for (const l of content.levels) { const first = /^[\s\S]+?[.!?](?:\*\*)?(?=\s|$)/.exec(l.debrief)![0]; expect(first.replace(/\*\*/g, '').length, `${l.id}: ${first}`).toBeLessThanOrEqual(95); expect(first.split('**').length % 2, first).toBe(1); }
   });
   it('bold marks are balanced', () => expect(strings.filter(([, s]) => (s.split('**').length - 1) % 2).map(x => x[0])).toEqual([]));
+});
+
+/** Somebody who does exactly what the coach says, line by line, reading the tester for real as they go. */
+function follow(l: WiringLevel, first: Action[]) {
+  const inst = engine.createInstallation(l), log: Action[] = [], cu = inst.devices.cu, answer = solved(l), stuck: string[] = [], shown: string[] = [];
+  const act = (a: Action) => {
+    if (a.t === 'way') cu.state.ways[a.way].on = a.on;
+    if (a.t === 'main') cu.state.on = a.on;
+    if (a.t === 'lock') cu.state.ways[a.way].locked = true;
+    log.push(a.t === 'measure' ? { ...a, value: engine.measure(inst, a.instrument, a.a, a.b).value } : a);
+  };
+  const goal = (id: string) => engine.checkGoals(l, inst, log).some(g => g.id === id && g.pass);
+  const met = (u: CoachUntil) => u !== 'tap' && ('isolation' in u ? engine.isolation(l, log).steps.find(s => s.id === u.isolation)!.done : 'action' in u ? log.some(a => a.t === u.action) : 'landed' in u ? !!inst.landings[u.landed] : 'goal' in u && goal(u.goal));
+  const right = l.solution.log?.find(a => a.t === 'way')?.way ?? 'W1', pairs = { 'dead-ln': ['L', 'N'], 'dead-le': ['L', 'E'], 'dead-ne': ['N', 'E'] } as Record<string, string[]>;
+  const land = (end: string) => { act({ t: 'touch', ref: end }); inst.landings[end] = answer.inst.landings[end]; };
+  for (const c of l.coach!) {
+    const u = c.until; if (met(u) || u === 'tap') continue; shown.push(c.text);
+    if ('action' in u) act(first.find(a => a.t === u.action)!);
+    else if ('landed' in u) land(u.landed);
+    else if ('goal' in u) { const m = l.solution.log?.find(a => a.t === 'measure' && a.instrument === l.goals.flatMap(g => g.id === u.goal && g.kind === 'measure' ? [g.instrument] : [])[0]); if (m) act(m); else Object.keys(l.solution.landings ?? {}).forEach(land); }
+    else if ('isolation' in u) {
+      const at = c.point?.slice(0, c.point.lastIndexOf('.')), two = pairs[u.isolation];
+      if (two) { expect(two, 'points at a terminal in the pair it names').toContain(c.point!.slice(-1)); act({ t: 'measure', instrument: 'voltage-indicator', a: `${at}.${two[0]}`, b: `${at}.${two[1]}`, value: null }); }
+      else act(u.isolation === 'off' ? { t: 'way', device: 'cu', way: right, on: false } : u.isolation === 'lock' ? { t: 'lock', device: 'cu', way: right } : { t: 'prove' });
+    }
+    if (!met(u)) stuck.push(c.text);
+  }
+  const left = engine.isolation(l, log).steps.filter(s => !s.done).map(s => s.id);
+  Object.keys(l.solution.landings ?? {}).forEach(land); // and then the rest of the job
+  return { stuck, shown, left, isolated: goal('isolated') };
+}
+const wrong: Action[] = [{ t: 'way', device: 'cu', way: 'W2', on: false }, { t: 'lock', device: 'cu', way: 'W2' }], spotOn: Action[] = [{ t: 'way', device: 'cu', way: 'W1', on: false }, { t: 'lock', device: 'cu', way: 'W1' }];
+
+describe('doing what the coach says', () => {
+  const live = wiring.filter(l => l.startsLive), steps = ['prove-before', 'dead-ln', 'dead-le', 'dead-ne', 'prove-after'];
+  it.each(live.map(l => [l.id, l] as const))('%s: every line moves on, and the circuit ends up isolated', (_, l) => {
+    for (const first of [wrong, spotOn]) { const r = follow(l, first); expect(r.stuck).toEqual([]); expect(r.left).toEqual([]); expect(r.isolated, 'nothing touched too soon').toBe(true); }
+  });
+  it.each(live.map(l => [l.id, l] as const))('%s: has a line for each step, and none that waits for hands to go in', (_, l) => {
+    const asks = l.coach!.map(c => c.until);
+    expect(asks.flatMap(u => u !== 'tap' && 'isolation' in u ? [u.isolation as string] : []).filter(s => steps.includes(s))).toEqual(steps);
+    expect(asks).not.toContainEqual({ action: 'touch' }); expect(asks).not.toContainEqual({ action: 'measure' });
+  });
+  it('Dead Certain lets you find the label is a liar, and skips that if you guessed right', () => {
+    const l = level('dead-certain'), a = follow(l, wrong).shown.length, b = follow(l, spotOn).shown.length; expect(a).toBe(l.coach!.length - 1); expect(b).toBe(a - 2);
+  });
+});
+
+/** Everything a player reads in a job, in the order they meet it. */
+const said = (list: Array<string | undefined>) => list.filter((t): t is string => !!t);
+function reading(l: Level): string[] {
+  const first = l.intro.map(x => x.text), last = [...(l.outro ?? []).map(x => x.text), l.debrief, l.realLife];
+  switch (l.kind) {
+    case 'wiring': return said([
+      ...first, ...l.goals.map(g => g.text), ...(l.coach ?? []).map(c => c.text), ...l.goals.map(g => g.hint), ...l.hints,
+      ...Object.values(l.reactions ?? {}).flat().map(x => x.text), ...last,
+    ]);
+    case 'lab': return said([...first, ...l.steps.flatMap(x => [x.ask, x.hint, x.learned]), ...last]);
+    case 'spot': return said([...first, ...l.hazards.flatMap(h => [h.title, h.why, h.fix]), ...l.redHerrings.map(h => h.why), ...last]);
+    case 'place': return said([...first, ...l.slots.map(x => x.label), ...l.items.flatMap(i => [i.label, i.why]), ...last]);
+  }
+}
+/** Names and tags on the board, the title and the promise: read before anybody has explained anything. */
+const signs = (l: Level): string[] => [l.title, l.learn, ...(l.kind === 'wiring' ? [...l.devices.map(d => d.label ?? ''), ...l.cables.flatMap(c => c.ends.map(e => e.tag ?? ''))] : [])];
+
+describe('trade words', () => {
+  const at = (id: string) => content.levels.findIndex(l => l.id === id), using = (list: string[], re: RegExp) => list.filter(t => re.test(t));
+  it('each is in the list once, taught by a real job', () => { expect(dupes(words.map(w => w.word))).toEqual([]); for (const w of words) expect(at(w.job), w.word).toBeGreaterThanOrEqual(0); });
+  it.each(words.map(w => [w.word, w] as const))('%s: no job uses it before the one that explains it', (_, w) => {
+    expect(content.levels.slice(0, at(w.job)).flatMap(l => using([...signs(l), ...reading(l)], w.uses).map(t => `${l.id}: ${t}`))).toEqual([]);
+  });
+  it.each(words.map(w => [w.word, w] as const))('%s: explained the first time it comes up', (_, w) => {
+    const first = reading(content.levels[at(w.job)]).find(t => w.uses.test(t)); expect(first, `${w.job} never says it`).toBeTruthy(); expect(first).toMatch(w.taught);
+  });
+  it('book words stay in the book', () => expect(content.levels.flatMap(l => using([...signs(l), ...reading(l)], bookWords).map(t => `${l.id}: ${t}`))).toEqual([]));
+  it('the quiz only asks in words the player has met', () => {
+    expect(content.quiz.flatMap(q => words.filter(w => at(w.job) > at(q.after!) && w.uses.test(`${q.q} ${q.options[q.answer]}`)).map(w => `${q.id} (after ${q.after}) says “${w.word}”, taught in ${w.job}`))).toEqual([]);
+  });
+  it('a hint for something not done yet says enough, and not too much', () => {
+    for (const l of wiring) for (const g of l.goals) { expect(g.hint.length, `${l.id}.${g.id}`).toBeLessThanOrEqual(260); expect(g.hint.length, `${l.id}.${g.id}`).toBeGreaterThanOrEqual(80); }
+  });
 });
 
 describe('quiz', () => {

@@ -257,7 +257,8 @@ export interface SafetyIssue {
   kind:
     | 'live-metal'      // metalwork or an earth terminal at a dangerous voltage, in any switch position
     | 'no-earth'        // an accessory, metal plate or Class I load whose earth doesn't reach the main earth
-    | 'live-end';       // a bare core end that is, or can become, live
+    | 'live-end'        // a bare core end that is, or can become, live
+    | 'swapped';        // a light fed backwards: it works, but the wrong parts of the bulb holder are live
   at: TerminalRef | CoreEndRef;
   volts?: number;
   /** One plain sentence: what is wrong and who it would hurt. */
@@ -378,7 +379,9 @@ export interface WiringLevel extends LevelBase {
 
 export type CoachUntil =
   | { landed: CoreEndRef } | { wired: [TerminalRef, TerminalRef] } | { action: Action['t'] }
-  | { switched: string } | { goal: string } | 'tap';
+  | { switched: string } | { goal: string }
+  /** That step of safe isolation is done, as things stand now. */
+  | { isolation: IsolationReport['steps'][number]['id'] } | 'tap';
 
 /** Click the hazards in an illustrated room. The artist draws a group for each hotspot id. */
 export interface SpotLevel extends LevelBase {

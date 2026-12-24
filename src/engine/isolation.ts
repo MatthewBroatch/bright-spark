@@ -7,6 +7,8 @@ type StepId = IsolationReport['steps'][number]['id'];
 const ORDER: StepId[] = ['off', 'lock', 'prove-before', 'dead-ln', 'dead-le', 'dead-ne', 'prove-after'];
 /** Anything under this counts as a dead reading. */
 const DEAD_VOLTS = 12;
+/** A reading this high shows the tester works, just as a proving unit does. */
+const LIVE_VOLTS = 200;
 
 function role(ref: string, inst: Installation): 'L' | 'N' | 'E' {
   if (ref.includes(':')) {
@@ -108,15 +110,20 @@ export function isolationStory(level: WiringLevel, log: Action[]): { report: Iso
         locked = true;
         if (a.way === way) wayOff = true;
         refresh();
-      } else if (a.t === 'prove') {
+      } else if (a.t === 'prove' || (a.t === 'measure' && a.instrument === 'voltage-indicator' && Math.abs(a.value ?? 0) >= LIVE_VOLTS)) {
+        // A known live source proves a tester as well as a proving unit does.
         if (done.has('dead-ln') && done.has('dead-le') && done.has('dead-ne')) done.add('prove-after');
         else done.add('prove-before');
       } else if (a.t === 'measure' && a.instrument === 'voltage-indicator') {
         if (!done.has('lock') || !done.has('prove-before') || a.value === null || Math.abs(a.value) >= DEAD_VOLTS) continue;
-        // Testing a different circuit proves nothing about this one.
+        // Testing a different circuit, or something not wired to anything, proves nothing about this one.
         // With the main switch off the board is dead as a whole, so any of its terminals will do.
-        const circuits = [a.a, a.b].map(ref => (mainOff && ownerOf(ref) === device ? undefined : circuitOf(ref)));
-        if (key && circuits.some(c => c && !c.has(key))) continue;
+        // Any earth that is part of the installation is a fair place for the earth probe.
+        const counts = (ref: string) => {
+          const on = circuitOf(ref); if (on?.has(key!)) return true;
+          return ownerOf(ref) === device ? mainOff || (!on && role(ref, inst) === 'E') : !on && start.devices[ownerOf(ref)]?.spec.type === 'met';
+        };
+        if (key && ![a.a, a.b].every(counts)) continue;
         const pair = [role(a.a, inst), role(a.b, inst)].sort().join('');
         if (pair === 'LN') done.add('dead-ln');
         if (pair === 'EL') done.add('dead-le');

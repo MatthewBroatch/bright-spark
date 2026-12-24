@@ -32,7 +32,7 @@ const live: WiringLevel = {
   devices: [d('cu', 'consumer-unit', 260, 540, { ways: [{ id: 'W1', label: 'Sockets', kind: 'rcbo', rating: 32, ratingOptions: [16, 20, 32] }, { id: 'W2', label: 'Lights', kind: 'rcbo', rating: 6 }] }), d('s', 'socket', 850, 480, { load: { name: 'Kettle', watts: 2800, art: 'kettle' } })],
   cables: [{ id: 'f', kind: 'twin-earth', csa: 2.5, csaOptions: [1.5, 2.5, 4], lengthM: 10, cores: [te('L'), te('N'), te('E')], surface: false, path: [[260, 120], [850, 120]], ends: [{ x: 260, y: 410, angle: 90, landed: { L: 'cu.W1.L', N: 'cu.W1.N', E: 'cu.W1.E' }, locked: true }, { x: 850, y: 300, angle: 90, tag: 'From the board', landed: { L: 's.L', N: 's.N', E: 's.E' } }] }],
   faults: [{ id: 'nail', kind: 'open-core', cable: 'f', core: 'E' }],
-  goals: [{ id: 'iso', text: 'Isolate it safely first', hint: 'Off, lock, prove, test, prove.', kind: 'isolated-first' }, { id: 'w', text: 'The kettle boils', hint: 'Needs line and neutral.', kind: 'works', device: 's' }],
+  goals: [{ id: 'iso', text: 'Isolate it safely first', hint: 'Off, lock, prove, test, prove.', kind: 'isolated-first' }, { id: 'w', text: 'The kettle boils', hint: 'Needs live and neutral.', kind: 'works', device: 's' }],
 };
 const plug: WiringLevel = {
   ...base, id: 'dev-plug', kind: 'wiring', title: 'Wire a plug', board: { w: 1200, h: 760, scene: 'bench' },

@@ -177,7 +177,7 @@ describe('ring', () => {
     expect(Math.abs(s.coreAmps['r1:L'])).toBeCloseTo(Math.abs(s.coreAmps['r4:L']), 0);
     expect(Math.abs(s.coreAmps['r1:L']) + Math.abs(s.coreAmps['r4:L'])).toBeGreaterThan(23);
   });
-  for (const [core, name] of [['L', 'line'], ['N', 'neutral'], ['E', 'earth']]) {
+  for (const [core, name] of [['L', 'live'], ['N', 'neutral'], ['E', 'earth']]) {
     test(`a broken ${name} still powers the sockets but fails the ring, and says which`, () => {
       const level = ringJob({ faults: [{ id: 'f', kind: 'open-core', cable: 'r3', core }] });
       expect(run(level).devices.s2.working).toBe(true);
@@ -199,7 +199,7 @@ describe('ring', () => {
   });
   test('leaving one end off the board is a radial, not a ring', () => {
     const [ring] = judge(ringJob({ cables: { r4: [lne('s3'), {}] } }));
-    expect(ring.hint).toContain('The line ring is broken');
+    expect(ring.hint).toContain('The live ring is broken');
   });
   test('swapping line and neutral at one end of the ring is a dead short', () => {
     const level = ringJob({ cables: { r4: [lne('s3'), { L: 'cu.W1.N', N: 'cu.W1.L', E: 'cu.W1.E' }] } });

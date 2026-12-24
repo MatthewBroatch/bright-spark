@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Instrument } from '../../shared/types';
 import { engine } from '../engine';
 import { boss, hasUpgrade } from '../state/game';
@@ -10,7 +10,9 @@ import { sound } from '../audio/sound';
 import { Portrait } from '../portraits/Portrait';
 import { person } from './Chat';
 import { Flow, Hand, Lever, Lock, Point, Redo, Reset, Tick, Undo } from '../common/icons';
+import { isPhone } from '../phone/phone';
 import { isolationNow } from './isolationNow';
+import { STEP, wantsIsolation } from './isolationTalk';
 
 export function MoBubble() {
   const { said, level, coach, phase, shocks, toast } = useBoard(), step = level.coach?.[coach], show = phase === 'sequence' ? said : said ?? (step ? { text: step.text, mood: 'happy' as const } : null);
@@ -44,12 +46,15 @@ export const TOOL_NAMES: Record<Instrument, string> = { 'voltage-indicator': 'Vo
 const Gauge = ({ k }: { k: Instrument }) => <svg viewBox="0 0 34 30" aria-hidden="true"><rect x="8" y="2" width="18" height="26" rx="4" fill={k === 'voltage-indicator' ? '#dc3127' : '#f5ea0a'} stroke="#0a1228" strokeWidth="1.500" /><rect x="11" y="5" width="12" height="8" rx="1.500" fill="#cfd8c6" stroke="#0a1228" /><text x="17" y="24" fontSize="10" fontWeight="800" textAnchor="middle" fill="#0a1228">{({ 'voltage-indicator': 'V', continuity: 'Ω', insulation: 'MΩ', clamp: 'A', 'socket-tester': '3P', 'proving-unit': '✓' } as const)[k]}</text></svg>;
 
 export function Tools({ sandbox }: { sandbox?: boolean }) {
-  const { level, tool, instrument, powered, phase, flow, inst } = useBoard();
+  const { level, tool, instrument, powered, phase, flow, inst, told, log } = useBoard();
   const reels = level.wirePalette ?? [], sleeves = level.sleevePalette ?? [], ins = (level.instruments ?? []).filter(i => i !== 'proving-unit'), live = !!level.startsLive, off = phase === 'sequence' || (powered && !live);
-  const T = ({ on, name, pick, children, dis, tip }: { on: boolean; name: string; pick: () => void; children: React.ReactNode; dis?: boolean; tip?: string }) => <button className="tool" title={tip} aria-pressed={on} disabled={dis} onClick={pick}>{children}{name}</button>;
+  const T = ({ on, name, pick, children, dis, tip, nudge }: { on: boolean; name: string; pick: () => void; children: React.ReactNode; dis?: boolean; tip?: string; nudge?: boolean }) => <button className={`tool${nudge ? ' beckon' : ''}`} title={tip} aria-pressed={on} disabled={dis} onClick={pick}>{children}{name}</button>;
   const lockable = level.instruments?.length && Object.values(inst.devices).some(d => d.spec.type === 'consumer-unit');
-  void sandbox;
-  return <div className="tools" role="toolbar" aria-label="Tools">
+  // More tools than room: fade the end that has more, so it's plain there's something to slide to.
+  const strip = useRef<HTMLDivElement>(null), [more, setMore] = useState('');
+  const look = () => { const e = strip.current; if (e) setMore(`${e.scrollLeft > 4 ? ' moreleft' : ''}${e.scrollLeft + e.clientWidth < e.scrollWidth - 4 ? ' moreright' : ''}${e.scrollTop + e.clientHeight < e.scrollHeight - 4 ? ' morebelow' : ''}`); };
+  useEffect(() => { look(); const ro = new ResizeObserver(look); ro.observe(strip.current!); return () => ro.disconnect(); }, [level, powered, phase]);
+  return <div ref={strip} onScroll={look} className={`tools${sandbox ? ' many' : ''}${more}`} role="toolbar" aria-label="Tools">
     <T on={tool.t === 'hand' && !instrument} name="Hand" dis={off} pick={() => { board.setTool({ t: 'hand' }); board.instrument(null); }}><Hand /></T>
     <T on={tool.t === 'snips' && !instrument} name="Snips" dis={off} tip="Click a wire to cut it, or swipe across a few. With the hand, right-click cuts too." pick={() => { board.instrument(null); board.setTool({ t: 'snips' }); }}><SnipsArt /></T>
     {reels.map((r, i) => <T key={i} dis={off} on={tool.t === 'reel' && tool.i === i && !instrument} name={`${r.max ? `${Math.max(0, r.max - board.used(i))} ` : ''}${WIRE[r.colour].name === 'green and yellow' ? 'G/Y' : WIRE[r.colour].name}`} pick={() => { board.instrument(null); board.setTool({ t: 'reel', i }); }}><Reel c={WIRE[r.colour].base} /></T>)}
@@ -57,7 +62,7 @@ export function Tools({ sandbox }: { sandbox?: boolean }) {
     {ins.length > 0 && <span className="sep" />}
     {ins.map(i => <T key={i} dis={phase === 'sequence'} on={instrument === i} name={TOOL_NAMES[i]} pick={() => { if (tool.t !== 'hand') board.setTool({ t: 'hand' }); board.instrument(instrument === i ? null : i); }}><Gauge k={i} /></T>)}
     {lockable ? <T on={tool.t === 'lock'} name="Padlock" dis={phase === 'sequence'} pick={() => { board.instrument(null); board.setTool(tool.t === 'lock' ? { t: 'hand' } : { t: 'lock' }); }}><Lock /></T> : null}
-    {level.faults?.length ? <T on={tool.t === 'accuse'} name="That’s it!" dis={phase === 'sequence'} pick={() => { board.instrument(null); board.setTool(tool.t === 'accuse' ? { t: 'hand' } : { t: 'accuse' }); }}><Point /></T> : null}
+    {level.faults?.length ? <T on={tool.t === 'accuse'} name="That’s it!" nudge={told.has('point') && !log.some(a => a.t === 'accuse')} dis={phase === 'sequence'} pick={() => { board.instrument(null); board.setTool(tool.t === 'accuse' ? { t: 'hand' } : { t: 'accuse' }); if (tool.t !== 'accuse') board.toast('Now tap the cable, or the thing, you think is bad.'); }}><Point /></T> : null}
     {powered && phase !== 'sequence' && <T on={flow} name="Show current" pick={() => board.toggleFlow()}><Flow /></T>}
   </div>;
 }
@@ -71,20 +76,42 @@ export function PowerButton() {
   const { powered, phase, animating, level, inst } = useBoard(), bench = !Object.values(inst.devices).some(({ spec: d }) => d.type === 'consumer-unit' || d.type === 'supply'), plug = bench && Object.values(inst.devices).some(({ spec: d }) => d.type === 'plug-13a'), on = powered && (!level.startsLive || phase === 'results' || phase === 'sequence');
   return <button className={`power${on ? ' off' : ''}`} disabled={phase === 'sequence' || animating} onClick={() => (on ? board.powerOff() : void board.powerOn())}><Lever on={on} />{on ? (level.startsLive ? 'Back to it' : plug ? 'Pull it out' : 'Switch off') : level.startsLive ? 'Switch on, test' : plug ? 'Plug it in' : bench ? 'Connect it' : 'Power on'}</button>;
 }
-const ISO: Record<string, string> = { off: 'Switch the circuit off', lock: 'Padlock and tag it', 'prove-before': 'Prove the tester works', 'dead-ln': 'Test line to neutral', 'dead-le': 'Test line to earth', 'dead-ne': 'Test neutral to earth', 'prove-after': 'Prove the tester again' };
+const ISO: Record<string, string> = { off: 'Switch the circuit off', lock: 'Padlock and tag it', 'prove-before': 'Prove the tester works', 'dead-ln': 'Test live to neutral', 'dead-le': 'Test live to earth', 'dead-ne': 'Test neutral to earth', 'prove-after': 'Prove the tester again' };
 export function Isolation() {
-  const { level, log } = useBoard(); if (!level.startsLive && !level.goals.some(g => g.kind === 'isolated-first')) return null;
+  const { level, log } = useBoard(); if (!wantsIsolation(level)) return null;
   const { report: r, again } = isolationNow(level, log);
   return <div className="iso"><b>{again && !r.complete ? 'It’s been switched on since. Isolate it again before you touch it.' : 'Safe isolation'}</b><ol>{r.steps.map(s => <li key={s.id} className={s.done ? 'done' : ''}><i>{s.done ? '✓' : ''}</i>{ISO[s.id]}</li>)}</ol></div>;
 }
+/** On a big screen the meter goes to whichever corner covers the fewest terminals, and stays there while it's out. */
+function useCorner(instrument: Instrument | null) {
+  const [corner, setCorner] = useState('');
+  useLayoutEffect(() => {
+    const r = rig.now, side = isPhone(); if (!instrument || !r || (side ? r.size().w < r.size().h : r.size().w < 700)) { setCorner(''); return; }
+    const { w, h } = r.size(), v = r.view(), at = r.model().terms.map(t => ({ x: (t.at.x - v.cx) * v.k + w / 2, y: (t.at.y - v.cy) * v.k + h / 2 })), W = side ? 250 : 292, iso = instrument === 'voltage-indicator', H = side ? (iso ? 262 : 212) : 300;
+    const spots: Array<[string, number, number]> = [['', w - W, 0], ['low', w - W - (side ? 0 : 54), h - H], ['left low', 0, h - H], ['left', 0, 0]];
+    setCorner(spots.map(([name, x, y], i) => ({ name, n: at.filter(p => p.x > x && p.x < x + W && p.y > y && p.y < y + H).length + i * 0.1 + (name === 'left' ? 0.9 : 0) })).reduce((a, b) => (b.n < a.n ? b : a)).name);
+  }, [instrument]);
+  return corner;
+}
+/** A battery box with two holes in the top, and the tester's own two probes standing in them. */
+const ProvingUnit = () => <svg className="punit" viewBox="0 0 220 104" aria-hidden="true" strokeLinejoin="round" strokeLinecap="round">
+  <path d="M62 4Q30 2 8 22M158 4Q190 2 212 22" fill="none" stroke="#0a1228" strokeWidth="5" />
+  {([[74, '#dc3127'], [146, '#2b3245']] as const).map(([x, c]) => <g key={x} stroke="#0a1228" strokeWidth="2.500"><path d={`M${x - 2} 34H${x + 2}V56H${x - 2}Z`} fill="#e4e8ee" /><rect x={x - 8} y={0} width={16} height={32} rx={5} fill={c} /><path d={`M${x - 13} 32H${x + 13}`} strokeWidth="5" /></g>)}
+  <rect x={34} y={48} width={152} height={53} rx={10} fill="#ff8a3c" stroke="#0a1228" strokeWidth="3.500" />{[74, 146].map(x => <ellipse key={x} cx={x} cy={51} rx={9} ry={4} fill="#0a1228" />)}
+  <text x={110} y={74} textAnchor="middle" fontSize="15" fontWeight="800" fill="#0a1228">PROVING UNIT</text>
+  <g transform="translate(78 82)"><rect width={26} height={12} rx={2.5} fill="#fff" stroke="#0a1228" strokeWidth="2" /><path d="M29 4v4" stroke="#0a1228" strokeWidth="3" /><path d="M5 6h5M7.500 3.500v5M17 6h5" stroke="#0a1228" strokeWidth="2" /></g><circle className="plamp" cx={132} cy={88} r={6} fill="#ff4a2e" stroke="#0a1228" strokeWidth="2" />
+</svg>;
 export function Tester() {
-  const { instrument, reading, proved, probes, powered } = useBoard(); if (!instrument) return null;
+  const { instrument, reading, proved, probes, powered, note, level, log } = useBoard(), corner = useCorner(instrument);
+  const iso = useMemo(() => instrument === 'voltage-indicator' && wantsIsolation(level) ? isolationNow(level, log).report : null, [instrument, level, log]); if (!instrument) return null;
+  const next = iso?.steps.find(x => !x.done)?.id, prove = next === 'prove-before' || next === 'prove-after';
   const single = instrument === 'clamp' || instrument === 'socket-tester', leds = proved ? [true, true, true, true, true] : reading?.lamps ?? (instrument === 'voltage-indicator' ? [false, false, false, false, false] : instrument === 'socket-tester' ? [false, false, false] : null);
-  const need = single ? (instrument === 'clamp' ? 'Tap a wire or cable, or drag the clamp on.' : 'Tap a socket to plug it in.') : !probes.a && !probes.b ? 'Tap a terminal, or drag a probe to it.' : 'Now the other probe.';
-  return <div className="tester" data-ui>
+  const need = single ? (instrument === 'clamp' ? 'Tap a wire or cable, or drag the clamp on.' : 'Tap a socket to plug it in.') : !probes.a && !probes.b ? iso?.complete ? 'Put the tester away, then start work.' : 'Tap a terminal, or drag a probe to it.' : 'Now the other probe.';
+  return <div className={`tester ${corner}${iso ? ' isolating' : ''}`} data-ui>
     {leds && <div className="leds" aria-hidden="true">{leds.map((on, i) => <span key={i}><i className={on ? 'on' : ''} />{leds.length === 5 ? [12, 24, 50, 120, 230][i] : ['L-N', 'L-E', 'N-E'][i]}</span>)}</div>}
-    <div className="lcd" aria-live="polite">{proved ? '230 V' : reading?.display ?? '- - -'}</div><p>{proved ? 'All lit. The tester works.' : reading?.meaning ?? need}</p>
-    <div className="row">{instrument === 'voltage-indicator' && <button className="btn small" onClick={() => board.prove()}>Prove it</button>}<button className="btn small dark" onClick={() => board.instrument(null)}>Put away</button></div>
+    <div className="lcd" aria-live="polite">{proved ? '230 V' : reading?.display ?? '- - -'}</div>{proved ? <><ProvingUnit /><p className="proving">230 V from the proving unit, a little battery box. Not from the house.</p></> : <p>{note ?? reading?.meaning ?? need}</p>}
+    <div className="row">{instrument === 'voltage-indicator' && <button className={`btn small${prove && !proved ? ' dark' : ''}`} onClick={() => board.prove()}>Prove it</button>}<button className={`btn small${prove && !proved ? '' : ' dark'}`} onClick={() => board.instrument(null)}>Put away</button></div>
+    {iso && !proved && (iso.complete ? <div className="provendead" role="status"><Tick />Proved dead and safe</div> : <ol className="isosteps" aria-label="Safe isolation">{iso.steps.map(x => <li key={x.id} className={x.done ? 'done' : ''} aria-current={x.id === next ? 'step' : undefined}><i>{x.done ? '✓' : ''}</i>{STEP[x.id]}{x.done && <span className="sr"> done</span>}</li>)}</ol>)}
     {!powered && instrument === 'voltage-indicator' && <span className="sr">The power is off.</span>}
   </div>;
 }
@@ -97,7 +124,7 @@ export function JobSheet({ open, close, finish, phone }: { phone?: boolean; open
   const free = hasUpgrade('flask'), left = level.hints.length - hints;
   return <aside className="sheet" data-open={open} aria-label="Job sheet">
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><h2>Job sheet</h2><button className="btn small sheetchip" onClick={close}>Close</button></div><p className="learn">{level.learn}</p>
-    <ul className="goals">{level.goals.map((g, i) => { const r = results && i < shown ? results.find(x => x.id === g.id) : null; return <li key={g.id} className={r ? (r.pass ? 'pass' : 'fail') : ''}><span className="box">{r && (r.pass ? <Tick /> : <i className="notyet" />)}</span><div>{g.text}{g.optional && <em> (neat extra)</em>}{r?.pass && <span className="sr"> Passed</span>}{r && !r.pass && <span className="yet"><b>Not yet</b>{g.id !== first && !why.includes(g.id) && <button onClick={() => { sound.tick(); setWhy([...why, g.id]); }}>Why?<span className="sr"> {g.text}</span></button>}</span>}{r && !r.pass && (g.id === first || why.includes(g.id)) && <p className="hint">{g.kind === 'isolated-first' && !log.some(a => a.t === 'touch') && engine.isolation(level, log).complete ? 'It’s safely dead, well done. Now switch off again and do the work.' : r.hint ?? g.hint}</p>}</div></li>; })}</ul>
+    <ul className="goals">{level.goals.map((g, i) => { const r = results && i < shown ? results.find(x => x.id === g.id) : null; return <li key={g.id} className={r ? (r.pass ? 'pass' : 'fail') : ''}><span className="box">{r && (r.pass ? <Tick /> : <i className="notyet" />)}</span><div>{g.text}{g.optional && <em> (neat extra)</em>}{r?.pass && <span className="sr"> Passed</span>}{r && !r.pass && <span className="yet"><b>Not yet</b>{g.id !== first && !why.includes(g.id) && <button onClick={() => { sound.tick(); setWhy([...why, g.id]); if (r.at) board.point(r.at); }}>Why?<span className="sr"> {g.text}</span></button>}</span>}{r && !r.pass && (g.id === first || why.includes(g.id)) && <p className="hint">{g.kind === 'isolated-first' && !log.some(a => a.t === 'touch') && engine.isolation(level, log).complete ? 'It’s safely dead, well done. Now switch off again and do the work.' : r.hint ?? g.hint}</p>}</div></li>; })}</ul>
     {done && <div className="actions">{ok && <button className="btn go" autoFocus onClick={finish}>Finish the job</button>}<button className="btn" onClick={() => { close(); board.powerOff(); }}>{ok ? 'Tidy it up some more' : level.startsLive ? 'Back to it' : 'Switch off and fix it'}</button></div>}
     <Isolation />
     {phase !== 'sequence' && !ok && <div className="hints"><h3>Stuck?</h3>{level.hints.slice(0, hints).map((h, i) => <p key={i} className="note">{h}</p>)}

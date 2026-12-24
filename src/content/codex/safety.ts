@@ -18,7 +18,7 @@ export const safety: CodexEntry[] = [
     oneLiner: 'Off, lock, prove, test, prove.',
     body: [
       'Dead isn’t something you assume. It’s something you prove, in the same order every time.',
-      '**Find** the right circuit and switch it **off**. **Lock** it, keep the key on you, and leave a sign. **Prove** your two-pole tester on a proving unit. **Test** line to neutral, line to earth and neutral to earth. **Prove** the tester again.',
+      '**Find** the right circuit and switch it **off**. **Lock** it, keep the key on you, and leave a sign. **Prove** your two-pole tester on a proving unit, or failing that on something you know is live. **Test** live to neutral, live to earth and neutral to earth. **Prove** the tester again.',
       'That last step feels silly. But a tester that died a minute ago says “dead” to everything.',
       'Watch for the traps: wrong labels, a second circuit in the same box, a neutral borrowed from next door. That’s why you test at the exact place you’re about to put your hands.',
     ],

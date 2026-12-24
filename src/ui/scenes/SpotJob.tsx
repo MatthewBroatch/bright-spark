@@ -34,7 +34,7 @@ export function SpotJob({ level }: { level: SpotLevel }) {
       {spots.map(({ id, spot: s }) => <g key={id} transform={`translate(${s.x} ${s.y})`} aria-hidden="true">{s.draw()}</g>)}
       {/* small things on top, so tapping a plug never hits the telly behind it */}
       {[...spots].sort((a, b) => b.spot.w * b.spot.h - a.spot.w * a.spot.h).map(({ id, spot: s }) => { const got = found.includes(id), ok = cleared.includes(id); return <g key={id} role="button" tabIndex={0} aria-label={`${s.name}${got ? ', hazard found' : ok ? ', checked, fine' : ''}`} className={`spot${got ? ' got' : ok ? ' ok' : ''}${hinted === id ? ' hinted' : ''}`} transform={`translate(${s.x} ${s.y})`} onClick={e => { e.stopPropagation(); tap(id); }} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(id); } }}>
-        <rect x={-s.w / 2} y={-s.h / 2} width={s.w} height={s.h} rx={16} className="spotbox" />
+        <rect x={-s.w / 2} y={-s.h / 2 - (s.up ?? 0)} width={s.w} height={s.h + (s.up ?? 0)} rx={16} className="spotbox" />
         {got && <><ellipse rx={s.w / 2 + 4} ry={s.h / 2 + 4} className="ringed" pathLength={100} /><g transform={`translate(${s.w / 2 - 12} ${-s.h / 2 + 12})`} className="star-in"><circle r={19} fill="#f5ea0a" stroke="#14203a" strokeWidth="3.5" /><path d="M0-9V2M0 8v1" stroke="#14203a" strokeWidth="5" strokeLinecap="round" /></g></>}
         {ok && <g transform={`translate(${s.w / 2 - 12} ${-s.h / 2 + 12})`}><circle r={17} fill="#fff" stroke="#14203a" strokeWidth="3.500" /><path d="M-7 0l5 5L8-6" stroke="#14203a" strokeWidth="4.500" fill="none" strokeLinecap="round" strokeLinejoin="round" /></g>}
       </g>; })}

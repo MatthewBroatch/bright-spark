@@ -5,7 +5,7 @@ export const testing: CodexEntry[] = [
     id: 'voltage-indicator', title: 'Voltage indicator and proving unit', group: 'Tools',
     oneLiner: 'The one tool that decides whether you go home.',
     body: [
-      'Two probes, a cable between them and a row of lights. No settings to get wrong. And you never take its word for it: you prove it before and after on a **proving unit**, a little box that makes a safe test voltage.',
+      'Two probes, a cable between them and a row of lights. No settings to get wrong. And you never take its word for it: you prove it before and after on a **proving unit**, a little battery box that makes its own test voltage. So it lights up even when the whole house is off. A socket you know is live will do if you haven’t got one.',
       'Good probes have finger guards, and only a few millimetres of bare tip.',
       'A **voltage stick** that beeps near a cable is handy for a first look. It is not proof of dead. Neither is a multimeter, which will happily read zero on the wrong setting.',
     ],
@@ -56,7 +56,7 @@ export const testing: CodexEntry[] = [
     id: 'loop-impedance', title: 'Earth fault loop (Zs)', group: 'Testing',
     oneLiner: 'If it all goes wrong, will enough current flow to trip it?',
     body: [
-      'A breaker only trips fast if the fault current is big. That depends on the resistance of the whole loop: out along the line, through the fault, back down the earth, and all the way to the transformer in the street.',
+      'A breaker only trips fast if the fault current is big. That depends on the resistance of the whole loop: out along the live, through the fault, back down the earth, and all the way to the transformer in the street.',
       'Electricians call the total **Zs**. Lower is better. It’s measured with the power on, at the far end of the circuit, and compared with the limit for that breaker.',
     ],
     related: ['earthing', 'mcb', 'multifunction-tester'],
