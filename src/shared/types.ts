@@ -1,0 +1,409 @@
+/**
+ * THE CONTRACT. Owned by the Head of Engineering.
+ *
+ * engine/  implements the physics + checking against these types (no DOM, no React)
+ * content/ is pure data in these shapes
+ * ui/      renders content and talks to the engine only through EngineApi
+ *
+ * Need a change? Additive, optional fields are fine: make them and say so in your report.
+ * Anything breaking goes through the Head of Engineering.
+ */
+
+// ───────────────────────── Wires ─────────────────────────
+
+/** UK harmonised colours, pre-2004 colours, and bench-lead colours. 'bare' = the bare cpc in twin & earth. */
+export type WireColour =
+  | 'brown' | 'blue' | 'green-yellow' | 'bare' | 'black' | 'grey'
+  | 'old-red' | 'old-black'
+  | 'bench-red' | 'bench-black';
+
+export type Csa = 0.75 | 1 | 1.5 | 2.5 | 4 | 6 | 10 | 16 | 25;
+
+/** "deviceId.terminalId", e.g. "rose1.LOOP" */
+export type TerminalRef = string;
+
+export interface CoreSpec {
+  /** Unique inside its cable: 'L', 'N', 'E', 'G', ... */
+  id: string;
+  colour: WireColour;
+}
+
+export interface CableEnd {
+  /** Where the sheath ends: the point the loose cores fan out from, in board coordinates (see Level.board). */
+  x: number;
+  y: number;
+  /** Direction the cores fan out, degrees, 0 = right, 90 = down. */
+  angle: number;
+  /** Where the OTHER end goes, on a paper tag: "From consumer unit", "To switch", "To next light". */
+  tag?: string;
+  /** coreId → terminal it starts connected to. Missing = loose. */
+  landed?: Record<string, TerminalRef>;
+  /** Already terminated by someone else; the player cannot move these cores. */
+  locked?: boolean;
+}
+
+export interface CableSpec {
+  id: string;
+  kind: 'twin-earth' | 'three-core-earth' | 'flex' | 'single' | 'tails';
+  csa: Csa;
+  /** If present the player picks the size from the van. `csa` is the starting choice. */
+  csaOptions?: Csa[];
+  lengthM: number;
+  cores: CoreSpec[];
+  ends: [CableEnd, CableEnd];
+  /** Waypoints for the sheath between the two ends, board coordinates. */
+  path?: Array<[number, number]>;
+  /** False = hidden behind plaster (UI draws it ghosted). Default true. */
+  surface?: boolean;
+}
+
+/** A free wire the player runs terminal to terminal (bench levels, links, bonding). */
+export interface WireSpec {
+  id: string;
+  from: TerminalRef;
+  to: TerminalRef;
+  colour: WireColour;
+  csa: Csa;
+  lengthM?: number;
+  locked?: boolean;
+}
+
+// ───────────────────────── Devices ─────────────────────────
+
+/** Terminal ids per device type live in shared/devices.ts. That file is the single source of truth. */
+export type DeviceType =
+  // Yard bench, extra-low voltage
+  | 'battery' | 'bulb-lv' | 'switch-lv' | 'resistor'
+  // Origin
+  | 'supply' | 'consumer-unit' | 'met' | 'pipe'
+  // Lighting
+  | 'ceiling-rose' | 'light' | 'switch-1way' | 'switch-2way' | 'switch-intermediate' | 'pull-cord'
+  // Power
+  | 'plug-13a' | 'socket' | 'fcu' | 'dp-switch' | 'cooker-switch' | 'connector'
+  // Fixed loads (oven, shower, hob, EV charger, fan, immersion...)
+  | 'appliance';
+
+export interface WaySpec {
+  id: string;                       // 'W1'
+  label: string;                    // 'Upstairs lights'
+  kind: 'mcb' | 'rcbo' | 'spare';
+  rating: number;                   // amps
+  ratingOptions?: number[];         // the player chooses
+  curve?: 'B' | 'C';
+}
+
+/** What is plugged in / hard wired. */
+export interface LoadSpec {
+  name: string;
+  watts: number;
+  /** Drawing hint: 'kettle' | 'toaster' | 'lamp' | 'telly' | 'heater' | 'oven' | 'hob' | 'shower' | 'fan' | 'ev' | 'immersion' | 'tree' ... */
+  art: string;
+  /** Class I needs an earth. Default true. */
+  classI?: boolean;
+  /** Line to metal case. Harmless-looking until the earth is missing. */
+  caseFault?: boolean;
+  /** Fuse in its plug. */
+  fuse?: number;
+}
+
+export interface DeviceSpec {
+  id: string;
+  type: DeviceType;
+  x: number;                        // centre, board coordinates
+  y: number;
+  label?: string;
+  props?: {
+    volts?: number;                 // battery
+    ohms?: number;                  // resistor
+    watts?: number;                 // lamps
+    gangs?: 1 | 2;                  // sockets
+    load?: LoadSpec;                // socket, plug-13a, appliance
+    fuse?: number;                  // fcu, plug-13a
+    fuseOptions?: number[];         // player chooses 3 / 5 / 13
+    ways?: WaySpec[];               // consumer-unit
+    boardRcd?: boolean;             // one RCD in front of all ways (older board)
+    ze?: number;                    // supply external earth loop ohms (TN-C-S 0.35)
+    metalPlate?: boolean;           // switch/socket faceplate that must be earthed
+    pipe?: 'water' | 'gas' | 'oil';
+    zone?: string;                  // bathroom zone it sits in
+  };
+  /** Initial operating state; missing keys take device defaults (everything off / open). */
+  state?: Partial<DeviceState>;
+}
+
+export interface DeviceState {
+  /** switches, sockets, FCUs, DP switches, supply main fuse, consumer unit main switch */
+  on: boolean;
+  /** consumer-unit: per way */
+  ways: Record<string, { on: boolean; tripped?: boolean; locked?: boolean }>;
+  /** fuse gone / bulb blown */
+  blown: boolean;
+  fuse: number;
+  /** chosen rating per way when the level allows a choice */
+  ratings: Record<string, number>;
+  boardRcdTripped: boolean;
+}
+
+// ───────────────────────── Faults ─────────────────────────
+
+export type Fault =
+  | { id: string; kind: 'open-core'; cable: string; core: string }                         // snapped / never connected inside
+  | { id: string; kind: 'core-to-core'; cable: string; cores: [string, string]; ohms: number } // nail through the cable, damp
+  | { id: string; kind: 'loose-terminal'; terminal: TerminalRef; ohms: number }             // high resistance joint
+  | { id: string; kind: 'device'; device: string; mode: 'open' | 'short' | 'line-to-earth' };
+
+// ───────────────────────── Live installation (game state) ─────────────────────────
+
+/** "cableId:0:coreId" — which end (0/1) of which core. */
+export type CoreEndRef = string;
+
+export interface Installation {
+  devices: Record<string, { spec: DeviceSpec; state: DeviceState }>;
+  cables: Record<string, { spec: CableSpec; csa: Csa }>;
+  /** Where every core end is landed. null = loose. */
+  landings: Record<CoreEndRef, TerminalRef | null>;
+  /** Core ends the player (or the last sparky) has oversleeved. */
+  sleeves: Record<CoreEndRef, WireColour>;
+  wires: Record<string, WireSpec>;
+  faults: Fault[];
+}
+
+// ───────────────────────── Solver output ─────────────────────────
+
+export interface DeviceResult {
+  /** Volts across the load, amps through it, watts used. */
+  volts: number;
+  amps: number;
+  watts: number;
+  /** 0 = dark, 1 = correct brightness, >1 = overdriven. */
+  level: number;
+  /** True when it is doing its job (0.85..1.15 of rated volts). */
+  working: boolean;
+  /** Exposed metal has become live. */
+  caseLive?: boolean;
+}
+
+export type SimEvent =
+  | { kind: 'mcb-trip'; device: string; way: string; reason: 'short-circuit' | 'overload'; amps: number }
+  | { kind: 'rcd-trip'; device: string; way?: string; leakageMa: number }
+  | { kind: 'fuse-blown'; device: string; amps: number }
+  | { kind: 'main-fuse-blown'; device: string; amps: number }
+  | { kind: 'bang'; at: TerminalRef; amps: number }             // sparks and smoke here
+  | { kind: 'cable-overheat'; cable: string; amps: number; capacity: number }
+  | { kind: 'case-live'; device: string }
+  | { kind: 'bulb-blown'; device: string };
+
+export interface Solution {
+  volts: Record<TerminalRef, number>;                            // relative to true earth
+  devices: Record<string, DeviceResult>;
+  coreAmps: Record<string, number>;                              // "cableId:coreId" and wire ids; signed from end 0 to end 1
+  /** In the order they happen, so the UI can play them as a little drama. */
+  events: SimEvent[];
+  /** Installation after protection has operated (tripped ways etc). */
+  settled: Installation;
+}
+
+// ───────────────────────── Instruments ─────────────────────────
+
+export type Instrument = 'voltage-indicator' | 'continuity' | 'insulation' | 'clamp' | 'socket-tester' | 'proving-unit';
+
+export interface Reading {
+  value: number | null;
+  /** What the display shows: "230 V", "0.31 Ω", ">999 MΩ", "OL" */
+  display: string;
+  /** Voltage indicator / socket tester LEDs. */
+  lamps?: boolean[];
+  /** Mo's one line translation: "Dead. As it should be." */
+  meaning: string;
+  /** The player did something dangerous, e.g. a continuity test on a live circuit. */
+  hazard?: string;
+}
+
+// ───────────────────────── Goals ─────────────────────────
+
+/** Switch positions for a scenario: deviceId → on. For 2-way, on = COM to L2. */
+export type Positions = Record<string, boolean>;
+
+export type Goal = { id: string; text: string; /** Shown when it fails: explain WHY, kindly. */ hint: string; optional?: boolean } & (
+  | { kind: 'truth-table'; rows: Array<{ set: Positions; working?: string[]; dead?: string[] }> }
+  | { kind: 'works'; device: string }                                    // with everything switched on
+  | { kind: 'polarity'; device: string }                                 // line on line, neutral on neutral
+  | { kind: 'switch-in-line'; switch: string }                           // not in the neutral
+  | { kind: 'earthed'; device: string; maxOhms?: number }                // cpc continuous to the MET
+  | { kind: 'sleeved'; coreEnd: CoreEndRef; colour: WireColour }
+  | { kind: 'ring'; cables: string[] }                                   // L, N and cpc all continuous rings
+  | { kind: 'cable-ok'; cable: string }                                  // Ib <= In <= Iz
+  | { kind: 'rating-ok'; device: string; way: string; circuit: string[] }
+  | { kind: 'fuse-ok'; device: string; expect: number }
+  | { kind: 'no-trip' }
+  | { kind: 'isolated-first' }                                           // safe isolation done before touching a live circuit
+  | { kind: 'fault-found'; fault: string }
+  | { kind: 'measure'; instrument: Instrument }                          // actually used it
+  | { kind: 'joined'; a: TerminalRef; b: TerminalRef }                   // electrically continuous (bonding etc)
+);
+
+export interface GoalResult { id: string; pass: boolean; hint?: string }
+
+/** What the player has done, oldest first. The UI records it; the engine judges it. */
+export type Action =
+  | { t: 'way'; device: string; way: string; on: boolean }
+  | { t: 'main'; device: string; on: boolean }
+  | { t: 'lock'; device: string; way: string }                           // padlock + "Danger: do not switch on" tag
+  | { t: 'prove' }                                                       // tester on the proving unit
+  | { t: 'measure'; instrument: Instrument; a: TerminalRef; b: TerminalRef; value: number | null }
+  | { t: 'touch'; ref: string }                                          // moved a core or landed a wire
+  | { t: 'shock'; at: TerminalRef }
+  | { t: 'accuse'; fault: string | null }                                // pointed at a suspected fault
+  | { t: 'power-on' };
+
+export interface IsolationReport {
+  complete: boolean;
+  /** identify → switch off → lock off & tag → prove tester → test dead (L-N, L-E, N-E) → prove tester again */
+  steps: Array<{ id: 'off' | 'lock' | 'prove-before' | 'dead-ln' | 'dead-le' | 'dead-ne' | 'prove-after'; done: boolean }>;
+}
+
+// ───────────────────────── Engine API ─────────────────────────
+
+export interface EngineApi {
+  /** Build the starting state for a wiring level (also applies Level.starting landings and faults). */
+  createInstallation(level: WiringLevel): Installation;
+  /** Solve, operate protection, re-solve until settled. Pure: never mutates its input. */
+  solve(inst: Installation): Solution;
+  measure(inst: Installation, instrument: Instrument, a: TerminalRef, b: TerminalRef): Reading;
+  /** Is there a dangerous voltage here right now? (Player is about to touch it.) */
+  isLive(inst: Installation, terminal: TerminalRef): boolean;
+  checkGoals(level: WiringLevel, inst: Installation, log: Action[]): GoalResult[];
+  isolation(level: WiringLevel, log: Action[]): IsolationReport;
+  /** Apply a level's reference answer. Used by tests and by "Show me, Mo". */
+  applySolution(level: WiringLevel, inst: Installation): { inst: Installation; log: Action[] };
+  /** Design aid. Reference method C, thermoplastic twin & earth. */
+  cableCapacity(csa: Csa): number;
+  voltDrop(csa: Csa, amps: number, metres: number): number;
+}
+
+// ───────────────────────── Content ─────────────────────────
+
+export type Mood = 'happy' | 'thinking' | 'worried' | 'proud' | 'shocked' | 'cheeky';
+
+export interface Line {
+  /** character id, see content/characters.ts */
+  who: string;
+  text: string;
+  mood?: Mood;
+}
+
+export interface Character {
+  id: string; name: string; role: string; blurb: string;
+  /** Drawing hints for the portrait artist: hair, clothes, props, palette. */
+  look: string;
+}
+
+interface LevelBase {
+  id: string;
+  chapter: string;
+  title: string;
+  /** Where on Filament Row: a house number, "The Yard", "The Lamp & Flag". */
+  address: string;
+  client?: string;
+  /** What you'll know by the end, one plain sentence. */
+  learn: string;
+  intro: Line[];
+  /** Shown after success: the idea in 2 to 4 short sentences. */
+  debrief: string;
+  /** What changes in real life: Part P, who may do it, what the regs say. */
+  realLife?: string;
+  outro?: Line[];
+  /** Codex entries unlocked by finishing. */
+  unlocks: string[];
+  /** Pounds earned at three stars. */
+  pay: number;
+}
+
+export interface WiringLevel extends LevelBase {
+  kind: 'wiring';
+  /** Board coordinate space. Landscape, normally 1200 x 760. */
+  board: { w: number; h: number; scene: 'bench' | 'plaster-wall' | 'ceiling' | 'cupboard' | 'kitchen' | 'bathroom' | 'outside' };
+  devices: DeviceSpec[];
+  cables: CableSpec[];
+  /** Wires already on the board. */
+  wires?: WireSpec[];
+  /** Free wires the player may run. Empty/absent = they only land cable cores. */
+  wirePalette?: Array<{ colour: WireColour; csa: Csa; max?: number }>;
+  sleevePalette?: WireColour[];
+  faults?: Fault[];
+  instruments?: Instrument[];
+  /** Mains is already on when the player arrives: touching a live terminal hurts. */
+  startsLive?: boolean;
+  goals: Goal[];
+  /** Escalating nudges, vaguest first. Taking one costs a little. */
+  hints: string[];
+  /** Coach marks for teaching levels, shown in order; each waits for its condition. */
+  coach?: Array<{ text: string; point?: string /* terminal, core end, device or cable id */; until: CoachUntil }>;
+  /** Reference answer, proven by the test suite. */
+  solution: {
+    landings?: Record<CoreEndRef, TerminalRef>;
+    sleeves?: Record<CoreEndRef, WireColour>;
+    wires?: Array<Omit<WireSpec, 'id'>>;
+    removeWires?: string[];
+    csa?: Record<string, Csa>;
+    ratings?: Record<string, number>;                 // "deviceId.wayId" → amps
+    fuses?: Record<string, number>;
+    log?: Action[];                                   // isolation, measurements, accusation
+  };
+}
+
+export type CoachUntil =
+  | { landed: CoreEndRef } | { wired: [TerminalRef, TerminalRef] } | { action: Action['t'] }
+  | { switched: string } | { goal: string } | 'tap';
+
+/** Click the hazards in an illustrated room. The artist draws a group for each hotspot id. */
+export interface SpotLevel extends LevelBase {
+  kind: 'spot';
+  scene: 'dodgy-kitchen' | 'dodgy-lounge';
+  hazards: Array<{ id: string; title: string; why: string; fix: string }>;
+  /** Things that look suspicious but are fine. Teaches discernment. */
+  redHerrings: Array<{ id: string; why: string }>;
+  timeLimitS: number;
+}
+
+/** Drag fittings to the right place. */
+export interface PlaceLevel extends LevelBase {
+  kind: 'place';
+  scene: 'bathroom-zones' | 'safe-zones';
+  items: Array<{ id: string; label: string; art: string; allowed: string[]; why: string }>;
+  slots: Array<{ id: string; label: string }>;
+}
+
+export type Level = WiringLevel | SpotLevel | PlaceLevel;
+
+export interface Chapter { id: string; title: string; strap: string; /** one sentence */ about: string; levels: string[] }
+
+/** Sparkopedia page. */
+export interface CodexEntry {
+  id: string;
+  title: string;
+  group: 'Basics' | 'At the board' | 'Lighting' | 'Sockets & power' | 'Safety' | 'Testing' | 'Tools' | 'Rules';
+  /** "The junction box that pretends to be a light fitting." */
+  oneLiner: string;
+  /** Plain paragraphs. **bold** allowed, nothing else. */
+  body: string[];
+  /** Labelled cutaway. `art` names a drawing; pins explain its parts, matched by id. */
+  diagram?: { art: string; pins: Array<{ id: string; label: string; text: string }> };
+  facts?: Array<{ k: string; v: string }>;
+  myth?: { claim: string; truth: string };
+  related?: string[];
+}
+
+export interface QuizQuestion {
+  id: string; topic: string;
+  q: string; options: string[]; answer: number;
+  why: string;
+}
+
+export interface GameContent {
+  characters: Character[];
+  chapters: Chapter[];
+  levels: Level[];
+  codex: CodexEntry[];
+  quiz: QuizQuestion[];
+}

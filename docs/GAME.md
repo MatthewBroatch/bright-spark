@@ -1,0 +1,70 @@
+# Bright Spark: the game
+
+**Pitch.** You're the new apprentice at Watts & Daughter, Electrical. Filament Row has 16 dark doors and a street party on Christmas Eve. Fix the street, one job at a time, and each house you finish lights up. Do them all and you get to throw the switch on the Christmas lights.
+
+**Promise to the player.** Someone who has never opened a socket finishes the game able to explain what a consumer unit does, why a ceiling rose has a loop terminal, how two switches control one light, what a ring is, and why earth saves lives. And they had a laugh.
+
+## Pillars
+
+1. **Real circuits, not a memory test.** Every level runs on a real solver. Any correct wiring passes, even if it isn't ours. Any wrong wiring does what it would really do.
+2. **Mistakes are the best bit.** Getting it wrong is spectacular (bang, smoke, the whole street hears it), quick to undo, and always explained. Never a red cross and "incorrect".
+3. **The flip of the switch.** Every job builds to one moment: hand on the breaker, power on. That gets the best sound, light and animation in the game.
+4. **True to a UK home.** Proper accessories, proper colours, proper words. Accurate to BS 7671:2018+A4:2026. When we simplify, we say so.
+5. **Mo talks like a person.** Dry, warm, brief. Teaches by story and comparison, never by lecture.
+
+## The loop
+
+Street map → pick a door → short chat with the client → **the board**: land the cores, sleeve them, choose the breaker, test → **Power on** → drama or triumph → stars, pay, debrief → house lights up, Sparkopedia page unlocked → next door.
+
+- **Stars:** 1 = it works and it's safe. 2 = and no bangs, shocks or hints. 3 = and the optional goals (neat extras).
+- **Bangs** are counted affectionately (lifetime Bang-o-meter on the street screen). They never lock progress.
+- **Shocks:** touching a live terminal on a live job. Screen jolt, Mo is properly serious for one line, a star is lost. This is the one thing the game doesn't joke about.
+- **Money** buys van upgrades (cosmetic plus handy: head torch, wire strippers, tartan flask, radio). Keep small.
+
+## Modes
+
+- **Filament Row**: campaign.
+- **Sparkopedia**: illustrated reference with labelled cutaways you can poke. All pages readable from the start (it's for learning); jobs stamp them "Seen on site".
+- **Tea break**: quick-fire quiz, 6 questions before the kettle boils.
+- **The Shed**: sandbox. Any parts, any wiring, real physics. See what happens.
+
+## Campaign (16 jobs)
+
+| # | id | Kind | Where | Job | Teaches |
+|---|---|---|---|---|---|
+| **1. The Yard** (bench, battery, no danger) |
+| 1 | first-light | wiring | The Yard | Battery, switch, bulb | A circuit is a loop; a switch is a gap |
+| 2 | two-bulbs | wiring | The Yard | Two bulbs, both at full brightness | Series shares volts, parallel doesn't: why homes are parallel |
+| **2. First Day** |
+| 3 | plug-top | wiring | No. 1 | Wire a 13A plug for Nan's lamp, right fuse | Line/neutral/earth, colours, what a fuse protects |
+| 4 | the-board | wiring | No. 2 | Make up a small consumer unit, switch on in order | What a switchboard/consumer unit is, main switch, MCB, RCBO |
+| 5 | dead-certain | wiring, startsLive | No. 3 | Swap a cracked socket on a live board | Safe isolation: off, lock, prove, test, prove |
+| 6 | spot-the-bodge | spot | No. 4 | Dodgy kitchen | Overloads, damaged flex, scorch marks |
+| **3. Let There Be Light** |
+| 7 | one-way | wiring | No. 5 | Loop-in ceiling rose and one switch | Loop, neutral, switched line, sleeving |
+| 8 | loop-along | wiring | No. 6 | Two roses, two switches | How the lighting circuit travels |
+| 9 | stairs | wiring | No. 7 | Two-way landing light | COM, L1, L2, strappers |
+| 10 | long-hall | wiring | No. 8 | Three switches | Intermediate switch |
+| **4. Ring the Changes** |
+| 11 | ring-main | wiring | No. 9 | Three sockets as a ring | Ring final, 32A, why two paths; UK history |
+| 12 | spur | wiring | No. 10 | Fused spur for a boiler | FCU, supply/load, 3A fuse |
+| 13 | shower-power | wiring | No. 11 | 9.5 kW shower: choose cable and breaker | I = P/V, Ib ≤ In ≤ Iz |
+| 14 | wet-zones | place | No. 12 | Bathroom fittings | Zones 0, 1, 2; IP ratings |
+| **5. The Big Switch-On** |
+| 15 | nail-in-the-wall | wiring, faults | No. 13 | "I only hung a picture" | Fault finding: IR and continuity, RCD |
+| 16 | switch-on | wiring | The Lamp & Flag | Blackout. Fix the pub's board, light the street | Everything |
+
+## Look
+
+**Plaster and night.** Two worlds:
+
+- **The street** is a winter evening: deep ink-blue sky, a terrace of dark brick houses, windows that glow warm as you finish them. A proper illustrated scene, not a level grid.
+- **The board** is daylight on fresh **plaster pink** wall, with chased-out channels where cables run. Chunky, tactile, slightly oversized accessories: ivory plastic with a soft sheen, brass terminals, slotted screws.
+
+Rules: brown, blue, and green/yellow belong to conductors. Never use them for UI decoration on the board. UI accent is **hi-vis yellow** with ink text. Avoid amber-on-black, cream-with-rust and purple gradients. No emoji as icons. Type with character for titles (sign-writer / van-livery feel), very readable body, nothing under 13px.
+
+## Tone examples
+
+- After a dead short: "Well, the breaker works. That's one thing tested."
+- After no earth: "Light's on. Lovely. Now touch the case. Actually, don't."
+- After success: "Neat. My mother would've checked it twice, and then said nothing. That's a compliment."
