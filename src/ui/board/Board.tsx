@@ -1,0 +1,344 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPE, type ReactNode } from 'react';
+import type { DeviceSpec, TerminalRef } from '../../shared/types';
+import { hasUpgrade, useGame, useReducedMotion } from '../state/game';
+import { sound } from '../audio/sound';
+import { ApplianceArt } from './appliances';
+import { coreWidth, Screw, sheathWidth, Text, WIRE } from './bits';
+import { board, terminalInfo, useBoard } from './boardStore';
+import { DeviceArt, DeviceLabel } from './devices';
+import { isWireEnd, parseWireEnd, roomAt } from './edit';
+import { Arcs, FxLayer } from './FxLayer';
+import { layoutOf, loadSpot, offsetPoints, polar, roundedPath, splitCurve, splitRef, terminalPos, wireCurve, type EndRef, type Pt } from './layout';
+import { buildModel, clampView, inBox, nearest, restingPlaces, type BoardModel, type ControlTarget, type EndTarget, type TermTarget, type View } from './model';
+import { Popover, type Choice } from './Popover';
+import { Scene } from './Scene';
+import { FlowPaths, Strand } from './Strand';
+import { strandConfig, strands } from './strands';
+
+type Hit = { k: 'end'; t: EndTarget } | { k: 'term'; t: TermTarget } | { k: 'control'; t: ControlTarget } | { k: 'wire'; id: string } | { k: 'device'; d: DeviceSpec } | { k: 'cable'; id: string } | { k: 'probe'; which: 'a' | 'b' } | null;
+interface ProbeSpot { ref: string; at: Pt }
+const INK = '#14203a';
+const DARK_BOX = new Set(['switch-1way', 'switch-2way', 'switch-intermediate', 'pull-cord', 'socket', 'fcu', 'dp-switch', 'cooker-switch', 'light', 'appliance', 'supply']);
+const NO_LABEL = new Set(['consumer-unit', 'battery', 'connector', 'met', 'pipe', 'resistor', 'bulb-lv', 'switch-lv']);
+
+export interface BoardProps { onDeviceMove?: (id: string, at: Pt) => void; onDeviceTap?: (id: string | null) => void; selectedDevice?: string | null; children?: ReactNode }
+
+export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: BoardProps) {
+  const s = useBoard();
+  const { level, inst } = s, calm = useReducedMotion(), settings = useGame(g => g.save.settings);
+  strandConfig.calm = calm;
+  const rest = useMemo(() => restingPlaces(level), [level]);
+  const model = useMemo(() => buildModel(level, inst, rest), [level, inst, rest]);
+  const box = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null);
+  const [size, setSize] = useState({ w: 800, h: 500 });
+  const [view, setViewRaw] = useState<View>({ cx: level.board.w / 2, cy: level.board.h / 2, k: 0.5 });
+  const viewRef = useRef(view); viewRef.current = view;
+  const setView = useCallback((v: View) => { const c = clampView(v, size.w, size.h, level.board.w, level.board.h); viewRef.current = c; setViewRaw(c); }, [size, level]);
+  const [cand, setCand] = useState<string | null>(null);
+  const [drag, setDrag] = useState<{ ref?: EndRef; from?: TerminalRef } | null>(null);
+  const [tip, setTip] = useState<{ at: Pt; title: string; text: string } | null>(null);
+  const [pop, setPop] = useState<{ at: Pt; title: string; choices: Choice[] } | null>(null);
+  const [park, setPark] = useState<{ a: Pt; b: Pt } | null>(null);
+  const modelRef = useRef(model); modelRef.current = model;
+
+  // ── size and first view
+  useLayoutEffect(() => {
+    const el = box.current!; const m = () => setSize({ w: Math.max(80, el.clientWidth), h: Math.max(80, el.clientHeight) });
+    m(); const ro = new ResizeObserver(m); ro.observe(el); return () => ro.disconnect();
+  }, []);
+  const framed = useRef('');
+  const coachAt = useMemo(() => pointOf(level.coach?.[s.coach]?.point, model, inst.devices), [level, s.coach, model, inst.devices]);
+  useLayoutEffect(() => {
+    const key = `${level.id}:${size.w > size.h}`, bw = level.board.w, bh = level.board.h, fit = Math.min(size.w / bw, size.h / bh);
+    if (framed.current === key) { setView(viewRef.current); return; }
+    framed.current = key;
+    const on = Object.values(inst.devices);
+    if (on.length) {
+      const b = on.map(({ spec: d }) => { const l = layoutOf(d), low = d.type === 'ceiling-rose' ? 280 : d.type === 'socket' ? l.y1 + 170 : l.y1; return [d.x + l.x0, d.y + l.y0 - 60, d.x + l.x1, d.y + low]; });
+      const x0 = Math.min(...b.map(q => q[0])), y0 = Math.min(...b.map(q => q[1])), x1 = Math.max(...b.map(q => q[2])), y1 = Math.max(...b.map(q => q[3]));
+      const all = Math.min(size.w / (x1 - x0 + (s.sandbox ? 120 : 50)), size.h / (y1 - y0 + 100));
+      // The Shed frames its bench. On a phone, a small job shows the lot rather than one corner.
+      if (s.sandbox || (fit < 0.45 && all >= 0.4)) { setView({ cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, k: Math.min(0.95, Math.max(0.27, all)) }); return; }
+    }
+    const loose = model.ends.filter(e => !e.landed), k = Math.max(fit, Math.min(0.62, size.h / bh));
+    const to = coachAt ?? (loose.length ? { x: loose.reduce((a, e) => a + e.at.x, 0) / loose.length, y: bh / 2 } : { x: bw / 2, y: bh / 2 });
+    setView({ cx: to.x, cy: to.y, k });
+  }, [size, level]); // eslint-disable-line
+  // Bring the coach's pointer on screen when it moves.
+  useEffect(() => { if (coachAt) reveal(coachAt); }, [s.coach]); // eslint-disable-line
+  const reveal = (p: Pt) => { const v = viewRef.current, hw = size.w / v.k / 2 - 70, hh = size.h / v.k / 2 - 60; const cx = Math.abs(p.x - v.cx) > hw ? p.x : v.cx, cy = Math.abs(p.y - v.cy) > hh ? p.y : v.cy; if (cx !== v.cx || cy !== v.cy) setView({ ...v, cx, cy }); };
+  useEffect(() => { const d = selectedDevice && inst.devices[selectedDevice]; if (d) reveal({ x: d.spec.x, y: d.spec.y }); }, [selectedDevice]); // eslint-disable-line
+  useEffect(() => {
+    if (!s.jolt) return; strands.kick(420); if (calm) return;
+    const f = [[0, 0, 0], [-14, 9, -0.7], [12, -8, 0.6], [-9, -7, -0.4], [7, 6, 0.3], [-4, 2, -0.1], [0, 0, 0]].map(([x, y, r]) => ({ transform: `translate(${x}px,${y}px) rotate(${r}deg)` }));
+    svg.current?.animate?.(f, { duration: 460, easing: 'ease-out' });
+  }, [s.jolt]); // eslint-disable-line
+
+  const toBoard = (cx: number, cy: number): Pt => { const r = box.current!.getBoundingClientRect(), v = viewRef.current; return { x: v.cx + (cx - r.left - size.w / 2) / v.k, y: v.cy + (cy - r.top - size.h / 2) / v.k }; };
+  const toScreen = (p: Pt): Pt => ({ x: (p.x - view.cx) * view.k + size.w / 2, y: (p.y - view.cy) * view.k + size.h / 2 });
+
+  // ── what is under the finger
+  const probeScale = Math.max(0.85, 0.6 / view.k), tool = s.tool;
+  const single = s.instrument === 'clamp' || s.instrument === 'socket-tester';
+  const probePos = (w: 'a' | 'b'): Pt => {
+    const ref = s.probes[w]; if (ref) { const p = probeSpots(model, s.instrument, inst.devices).find(x => x.ref === ref); if (p) return p.at; }
+    return park?.[w] ?? { x: view.cx + (w === 'a' ? -70 : 30), y: view.cy + size.h / view.k * 0.12 };
+  };
+  const hit = (p: Pt, touch: boolean): Hit => {
+    const k = viewRef.current.k, m = modelRef.current, reach = Math.min(70, (touch ? 30 : 17) / k + 5);
+    if (s.instrument && s.instrument !== 'proving-unit') for (const w of single ? ['a'] as const : ['a', 'b'] as const) { const q = probePos(w), c = { x: q.x + (w === 'a' ? -26 : 26) * probeScale, y: q.y + 74 * probeScale }; if (Math.abs(p.x - c.x) < 34 * probeScale && Math.abs(p.y - c.y) < 88 * probeScale) return { k: 'probe', which: w }; }
+    const ctl = m.controls.find(c => inBox(c, p)) ?? m.controls.find(c => inBox(c, p, 12 / k));
+    if (tool.t === 'lock') return ctl ? { k: 'control', t: ctl } : null;
+    if (tool.t === 'accuse') {
+      for (const d of Object.values(inst.devices)) { const l = layoutOf(d.spec); if (p.x > d.spec.x + l.x0 && p.x < d.spec.x + l.x1 && p.y > d.spec.y + l.y0 && p.y < d.spec.y + l.y1) return { k: 'device', d: d.spec }; }
+      let best: { id: string; d: number } | null = null; for (const c of m.cables) { const d = distTo(c.pts, p); if (d < 60 && (!best || d < best.d)) best = { id: c.id, d }; }
+      return best ? { k: 'cable', id: best.id } : null;
+    }
+    const e = nearest(m.ends, p, reach, t => t.locked ? 14 : 0), t = nearest(m.terms, p, reach);
+    if (tool.t === 'sleeve') { const x = nearest(m.ends, p, reach * 1.2, q => q.locked ? 30 : 0); if (x) return { k: 'end', t: x.t }; return ctl ? { k: 'control', t: ctl } : null; }
+    const preferTerm = !!s.picked || tool.t === 'reel';
+    const bestD = Math.min(e?.d ?? 1e9, t?.d ?? 1e9);
+    if (ctl && bestD > 15) return { k: 'control', t: ctl };
+    if (t && (preferTerm ? (!e || t.d < e.d + 14 || s.picked) : (!e || t.d < e.d))) return { k: 'term', t: t.t };
+    if (e) return { k: 'end', t: e.t };
+    if (t) return { k: 'term', t: t.t };
+    for (const x of m.strands) if (x.end0) { const c = wireCurve(x.p, x.pa, x.q, x.qa, undefined, x.droop); for (let i = 1; i < 16; i++) { const q = splitCurve(c, i / 16)[0].d; if (Math.hypot(q.x - p.x, q.y - p.y) < (touch ? 24 : 14) / k + 6) return { k: 'wire', id: x.id }; } }
+    if (onDeviceMove) for (const d of Object.values(inst.devices).reverse()) { const l = layoutOf(d.spec); if (p.x > d.spec.x + l.x0 && p.x < d.spec.x + l.x1 && p.y > d.spec.y + l.y0 && p.y < d.spec.y + l.y1) return { k: 'device', d: d.spec }; }
+    return null;
+  };
+
+  const showTip = (h: Hit) => {
+    if (h?.k === 'term') { const d = inst.devices[splitRef(h.t.ref)[0]].spec; setTip({ at: h.t.at, title: h.t.label, text: `${h.t.tip}${d.label ? ` (${d.label})` : ''}` }); }
+    else if (h?.k === 'end') setTip({ at: h.t.at, title: h.t.name, text: h.t.locked ? 'Already made off by someone else.' : h.t.landed ? `In ${terminalInfo(inst, h.t.landed)?.label ?? 'a terminal'}. Drag it out to move it.` : 'Loose. Drag it to a terminal.' });
+    else setTip(null);
+  };
+  const lastOccupant = (t: TerminalRef) => [...model.ends].reverse().find(e => e.landed === t && !e.locked);
+
+  const choose = (c: ControlTarget) => {
+    const at = c.at;
+    if (c.what === 'csa') { const cb = inst.cables[c.cable!]; setPop({ at, title: 'Pick a cable off the van', choices: cb.spec.csaOptions!.map(v => ({ label: `${v} mm²`, on: cb.csa === v, size: v, pick: () => board.csa(c.cable!, v) })) }); }
+    else if (c.what === 'fuse') { const d = inst.devices[c.device!]; setPop({ at, title: 'Which fuse?', choices: (d.spec.props?.fuseOptions ?? []).map(v => ({ label: `${v} A`, on: d.state.fuse === v, pick: () => board.fuse(c.device!, v) })) }); }
+    else { const d = inst.devices[c.device!], w = d.spec.props!.ways!.find(x => x.id === c.way)!; setPop({ at, title: `${w.label}: which breaker?`, choices: (w.ratingOptions ?? []).map(v => ({ label: `${v} A`, on: (d.state.ratings[w.id] ?? w.rating) === v, pick: () => board.rating(c.device!, w.id, v) })) }); }
+  };
+  /** Tap to place: first one probe, then the other, then start a fresh pair. */
+  const tapProbe = (p: Pt) => {
+    const n = nearest(probeSpots(modelRef.current, s.instrument, inst.devices), p, s.instrument === 'socket-tester' ? 150 : 40 / viewRef.current.k); if (!n) return;
+    const { a, b } = s.probes, ref = n.t.ref;
+    if (single || !a) board.probe('a', ref); else if (!b) { if (ref !== a) board.probe('b', ref); } else { board.probe('b', null); board.probe('a', ref); }
+  };
+  const tap = (h: Hit, at: Pt = P.current.at) => {
+    setPop(null); const picked = s.picked;
+    if (s.instrument && s.instrument !== 'proving-unit' && h?.k !== 'control') { if (h?.k !== 'probe') tapProbe(at); return; }
+    if (!h) { board.pick(null); board.selectWire(null); setTip(null); onDeviceTap?.(null); return; }
+    if (h.k === 'control') {
+      const c = h.t; setTip(null);
+      if (tool.t === 'lock') { if (c.what === 'way') board.lock(c.device!, c.way!); else board.toast('Lock the breaker that feeds the job.'); return; }
+      if (c.what === 'csa' || c.what === 'fuse' || (c.what === 'rating')) { if (s.powered && !level.startsLive) board.toast('Switch off before you change that.'); else choose(c); return; }
+      board.operate(c.device!, c.way, c.what === 'switch' ? 'switch' : c.what === 'main' ? 'main' : c.what === 'rcd' ? 'rcd' : 'way'); return;
+    }
+    if (h.k === 'wire') { board.selectWire(s.wireSel === h.id ? null : h.id); return; }
+    if (h.k === 'device') { if (tool.t === 'accuse') board.accuse(h.d.id); else onDeviceTap?.(h.d.id); return; }
+    if (h.k === 'cable') { board.accuse(h.id); return; }
+    if (h.k === 'probe') return;
+    if (tool.t === 'sleeve') { if (h.k === 'end') board.sleeve(h.t.ref, tool.colour); return; }
+    if (picked?.kind === 'end') { const to = h.k === 'term' ? h.t.ref : h.t.landed; if (h.k === 'end' && h.t.ref === picked.ref) board.pick(null); else if (to) { board.land(picked.ref, to); setTip(null); } else if (h.k === 'end' && board.mayGrab(h.t.ref)) board.pick({ kind: 'end', ref: h.t.ref }); return; }
+    if (picked?.kind === 'term') { const to = h.k === 'term' ? h.t.ref : h.t.landed; if (to === picked.ref) board.pick(null); else if (to) { board.wire(picked.ref, to); setTip(null); } return; }
+    if (h.k === 'term') {
+      if (tool.t === 'reel') { if (board.mayWire(h.t.ref)) board.pick({ kind: 'term', ref: h.t.ref }); showTip(h); return; }
+      const o = lastOccupant(h.t.ref); showTip(h); if (o && board.mayGrab(o.ref)) board.pick({ kind: 'end', ref: o.ref }); return;
+    }
+    if (board.mayGrab(h.t.ref)) { board.pick({ kind: 'end', ref: h.t.ref }); showTip(h); }
+  };
+
+  // ── pointers
+  const P = useRef<{ mode: 'none' | 'press' | 'pan' | 'drag' | 'draft' | 'probe' | 'device' | 'pinch' | 'dead'; hit: Hit; sx: number; sy: number; v0: View; at: Pt; touch: boolean; snap: string | null; long?: ReturnType<typeof setTimeout>; pts: Map<number, Pt>; d0: number; m0: Pt; off: Pt; last: Pt; edge: number }>({ mode: 'none', hit: null, sx: 0, sy: 0, v0: view, at: { x: 0, y: 0 }, touch: false, snap: null, pts: new Map(), d0: 0, m0: { x: 0, y: 0 }, off: { x: 0, y: 0 }, last: { x: 0, y: 0 }, edge: 0 });
+  const dragKey = (h: Hit): [string, 0 | 1] => { if (h?.k !== 'end') return ['draft', 1]; return isWireEnd(h.t.ref) ? parseWireEnd(h.t.ref) : [h.t.ref, 1]; };
+
+  const down = (e: RPE) => {
+    if (e.button > 0 || (e.target as Element).closest('[data-ui]')) return;
+    const q = P.current; try { box.current!.setPointerCapture(e.pointerId); } catch { /* that finger has already gone */ } q.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (q.pts.size === 2) { cancelDrag(); const [a, b] = [...q.pts.values()]; q.mode = 'pinch'; q.d0 = Math.hypot(a.x - b.x, a.y - b.y); q.m0 = toBoard((a.x + b.x) / 2, (a.y + b.y) / 2); q.v0 = viewRef.current; return; }
+    if (q.pts.size > 2) return;
+    const touch = e.pointerType !== 'mouse', at = toBoard(e.clientX, e.clientY), h = hit(at, touch);
+    Object.assign(q, { mode: 'press', hit: h, sx: e.clientX, sy: e.clientY, v0: viewRef.current, at, touch, snap: null, last: { x: e.clientX, y: e.clientY } });
+    if (h?.k === 'term' && tool.t !== 'reel') { const o = lastOccupant(h.t.ref); if (o) q.hit = { k: 'end', t: o }; }
+    if (h?.k === 'device') q.off = { x: h.d.x - at.x, y: h.d.y - at.y };
+    if (h?.k === 'probe') { const p = probePos(h.which); q.off = { x: p.x - at.x, y: p.y - at.y }; }
+    if (pop) setPop(null);
+    clearTimeout(q.long); if (touch) q.long = setTimeout(() => { if (q.mode === 'press') { showTip(h); if (h?.k === 'term' || h?.k === 'end') q.mode = 'dead'; } }, 480);
+  };
+  const cancelDrag = () => { const q = P.current; if (q.mode === 'drag' || q.mode === 'draft') { const [k, i] = dragKey(q.hit); strands.drag(k, i, null); setDrag(null); setCand(null); } cancelAnimationFrame(q.edge); q.edge = 0; q.snap = null; };
+
+  const begin = () => {
+    const q = P.current, h = q.hit; clearTimeout(q.long); setTip(null);
+    if (h?.k === 'end' && tool.t !== 'sleeve' && tool.t !== 'lock' && tool.t !== 'accuse') { if (!board.mayGrab(h.t.ref)) { q.mode = 'dead'; return; } board.pick(null); sound.pick(); q.mode = 'drag'; setDrag({ ref: h.t.ref }); return; }
+    if (h?.k === 'term' && tool.t === 'reel') { if (!board.mayWire(h.t.ref)) { q.mode = 'dead'; return; } board.pick(null); sound.pick(); q.mode = 'draft'; setDrag({ from: h.t.ref }); return; }
+    if (h?.k === 'probe') { q.mode = 'probe'; return; }
+    if (h?.k === 'device' && onDeviceMove && !s.powered) { q.mode = 'device'; return; }
+    q.mode = 'pan'; q.v0 = viewRef.current;
+  };
+  const carry = () => {
+    const q = P.current, raw = toBoard(q.last.x, q.last.y), k = viewRef.current.k, m = modelRef.current;
+    if (q.mode === 'device' && q.hit?.k === 'device') { onDeviceMove?.(q.hit.d.id, { x: Math.round((raw.x + q.off.x) / 10) * 10, y: Math.round((raw.y + q.off.y) / 10) * 10 }); return; }
+    if (q.mode === 'probe' && q.hit?.k === 'probe') {
+      const w = q.hit.which, p = { x: raw.x + q.off.x, y: raw.y + q.off.y }, n = nearest(probeSpots(m, s.instrument, inst.devices), p, Math.max(30, 26 / k));
+      setPark(o => ({ a: probePos('a'), b: probePos('b'), ...o, [w]: p })); board.probe(w, n?.t.ref ?? null); return;
+    }
+    const p = { x: raw.x, y: raw.y - (q.touch ? 44 / k : 0) }, own = q.hit?.k === 'end' ? q.hit.t : null, from = q.hit?.k === 'term' ? q.hit.t.ref : null;
+    const near = Math.max(30, (q.touch ? 34 : 28) * (hasUpgrade('strippers') ? 1.4 : 1) / k), cur = useBoard.getState().inst;
+    const n = nearest(m.terms, p, near, t => t.ref === from || !roomAt(cur, t.ref, own?.ref) ? 999 : 0);
+    const id = n?.t.ref ?? null, [key, i] = dragKey(q.hit);
+    if (id !== q.snap) { q.snap = id; setCand(id); if (id) sound.hover(); }
+    strands.drag(key, i, n ? { x: n.t.at.x * 0.86 + p.x * 0.14, y: n.t.at.y * 0.86 + p.y * 0.14 } : p);
+  };
+  const edgePan = () => {
+    const q = P.current; if (q.mode !== 'drag' && q.mode !== 'draft' && q.mode !== 'probe' && q.mode !== 'device') { q.edge = 0; return; }
+    const r = box.current!.getBoundingClientRect(), z = q.touch ? 46 : 20, f = (v: number, lo: number, hi: number) => v < lo + z ? -(lo + z - v) / z : v > hi - z ? (v - hi + z) / z : 0;
+    const dx = f(q.last.x, r.left, r.right), dy = f(q.last.y, r.top, r.bottom);
+    if (dx || dy) { const v = viewRef.current; setView({ ...v, cx: v.cx + Math.max(-1, Math.min(1, dx)) * 9 / v.k, cy: v.cy + Math.max(-1, Math.min(1, dy)) * 9 / v.k }); carry(); }
+    q.edge = requestAnimationFrame(edgePan);
+  };
+  const move = (e: RPE) => {
+    const q = P.current;
+    if (!q.pts.has(e.pointerId)) { if (e.pointerType === 'mouse' && !s.instrument) { const p = toBoard(e.clientX, e.clientY), k = viewRef.current.k, t = nearest(model.terms, p, 15 / k + 4); if (t) showTip({ k: 'term', t: t.t }); else if (tip) setTip(null); } return; }
+    q.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); q.last = { x: e.clientX, y: e.clientY };
+    if (q.mode === 'pinch') { if (q.pts.size < 2) return; const [a, b] = [...q.pts.values()], r = box.current!.getBoundingClientRect(), k = q.v0.k * Math.hypot(a.x - b.x, a.y - b.y) / Math.max(20, q.d0), mx = (a.x + b.x) / 2 - r.left - size.w / 2, my = (a.y + b.y) / 2 - r.top - size.h / 2; const kk = clampView({ ...q.v0, k }, size.w, size.h, level.board.w, level.board.h).k; setView({ k, cx: q.m0.x - mx / kk, cy: q.m0.y - my / kk }); return; }
+    if (q.mode === 'press' && Math.hypot(e.clientX - q.sx, e.clientY - q.sy) > (q.touch ? 9 : 5)) { begin(); if (!q.edge) q.edge = requestAnimationFrame(edgePan); }
+    if (q.mode === 'pan') setView({ ...q.v0, cx: q.v0.cx - (e.clientX - q.sx) / q.v0.k, cy: q.v0.cy - (e.clientY - q.sy) / q.v0.k });
+    else if (q.mode !== 'press' && q.mode !== 'dead' && q.mode !== 'none') carry();
+  };
+  const up = (e: RPE) => {
+    const q = P.current; if (!q.pts.delete(e.pointerId)) return; clearTimeout(q.long);
+    const mode = q.mode; if (mode === 'pinch') { if (!q.pts.size) q.mode = 'none'; return; }
+    const snap = q.snap, h = q.hit; cancelDrag(); q.mode = 'none';
+    if (e.type === 'pointercancel') return;
+    if (mode === 'press') { tap(h); return; }
+    if (mode === 'drag' && h?.k === 'end') { if (snap) board.land(h.t.ref, snap); else if (h.t.landed) board.land(h.t.ref, null); else sound.drop(); }
+    if (mode === 'draft' && h?.k === 'term') { if (snap) board.wire(h.t.ref, snap); else sound.drop(); }
+  };
+  useEffect(() => { const el = box.current!; const w = (e: WheelEvent) => { e.preventDefault(); const v = viewRef.current; if (e.ctrlKey || !e.shiftKey && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) { const p = toBoard(e.clientX, e.clientY), k = clampView({ ...v, k: v.k * Math.exp(-e.deltaY * 0.0014) }, size.w, size.h, level.board.w, level.board.h).k; setView({ k, cx: p.x - (p.x - v.cx) * v.k / k, cy: p.y - (p.y - v.cy) * v.k / k }); } else setView({ ...v, cx: v.cx + (e.deltaX || e.deltaY) / v.k }); }; el.addEventListener('wheel', w, { passive: false }); return () => el.removeEventListener('wheel', w); }, [setView, size, level]); // eslint-disable-line
+  const zoom = (f: number) => { const v = viewRef.current; setView({ ...v, k: v.k * f }); };
+
+  // ── keyboard: every terminal, end and control is a real button
+  const key = (e: KeyboardEvent, h: Hit, at: Pt) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); tap(h, at); return; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && h?.k === 'end' && h.t.landed) { e.preventDefault(); if (board.mayGrab(h.t.ref)) board.land(h.t.ref, null); return; }
+    const dir = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[e.key]; if (!dir) return;
+    e.preventDefault(); let best: Element | null = null, c = Infinity;
+    for (const el of box.current!.querySelectorAll<SVGGElement>('[data-at]')) { const [x, y] = el.dataset.at!.split(',').map(Number), dx = x - at.x, dy = y - at.y, f = dx * dir[0] + dy * dir[1], side = Math.abs(dx * dir[1]) + Math.abs(dy * dir[0]); if (f < 6) continue; const k = f + side * 2.2; if (k < c) { c = k; best = el; } }
+    (best as SVGGElement | null)?.focus();
+  };
+  const focusable = (id: string, at: Pt, label: string, h: Hit, r = 21) => <g key={id} role="button" tabIndex={0} aria-label={label} data-at={`${at.x},${at.y}`} data-id={id} className="kb" transform={`translate(${at.x} ${at.y})`} onKeyDown={e => key(e, h, at)} onClick={() => tap(h, at)} onFocus={e => { if (e.currentTarget.matches(':focus-visible')) { reveal(at); showTip(h); } }}><circle r={r} /></g>;
+
+  // ── drawing
+  const lit = s.sol ? Math.min(1, Math.max(0, ...Object.entries(s.sol.devices).filter(([id]) => ['ceiling-rose', 'light', 'bulb-lv'].includes(inst.devices[id]?.spec.type)).map(([, r]) => r.level))) : 0;
+  const busy = drag || s.picked, moving = drag?.ref ?? (s.picked?.kind === 'end' ? s.picked.ref : undefined), fromTerm = drag?.from ?? (s.picked?.kind === 'term' ? s.picked.ref : undefined);
+  const spots = useMemo(() => { const ds = level.devices, ends = level.cables.flatMap(c => c.ends.map(e => ({ x: e.x, y: e.y }))), m = new Map<string, Pt>(); for (const d of Object.values(inst.devices)) if (d.spec.props?.load && d.spec.type !== 'appliance') m.set(d.spec.id, loadSpot(level.board, ds.length ? ds : Object.values(inst.devices).map(x => x.spec), ends, ds.find(x => x.id === d.spec.id) ?? d.spec)); return m; }, [level, inst.devices]);
+  const flowing = s.flow && s.sol, amps = (k: string) => s.sol?.coreAmps[k] ?? 0;
+  const pal = level.wirePalette?.[s.tool.t === 'reel' ? s.tool.i : 0];
+  const draft = drag?.from ? terminalPos(inst, drag.from) : null;
+  const wsel = s.wireSel ? model.strands.find(x => x.id === s.wireSel) : null;
+  const tp = tip && toScreen(tip.at), candT = cand ? model.terms.find(t => t.ref === cand) : null;
+  const torch = hasUpgrade('torch');
+
+  return (
+    <div ref={box} className={`board${drag ? ' dragging' : ''}`} data-tool={tool.t} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => setTip(null)}>
+      <svg ref={svg} viewBox={`${view.cx - size.w / view.k / 2} ${view.cy - size.h / view.k / 2} ${size.w / view.k} ${size.h / view.k}`} role="group" aria-label={`Wiring board: ${level.title}`}>
+        <Scene scene={level.board.scene} w={level.board.w} h={level.board.h} />
+        <rect x={-2000} y={-2000} width={5200} height={4800} fill="#0b1330" className="dimmer" opacity={s.dim ? 0.56 - lit * 0.4 : 0} />
+        <Cables model={model} s={s} flow={!!flowing} amps={amps} />
+        {Object.values(inst.devices).map(({ spec, state }) => {
+          const res = s.sol?.devices[spec.id], spot = spots.get(spec.id), sel = selectedDevice === spec.id, l = layoutOf(spec);
+          return <g key={spec.id} transform={`translate(${spec.x} ${spec.y})`} data-device={spec.id}>
+            {sel && <rect x={l.x0 - 12} y={l.y0 - 12} width={l.x1 - l.x0 + 24} height={l.y1 - l.y0 + 24} rx={18} fill="none" stroke="#fff94a" strokeWidth="6" strokeDasharray="16 10" />}
+            {spot && <LoadArt spec={spec} at={{ x: spot.x - spec.x, y: spot.y - spec.y }} level={res?.level ?? 0} caseLive={res?.caseLive} />}
+            <DeviceArt spec={spec} state={state} res={res} hot={s.powered} /><DeviceLabel spec={spec} />
+            {res?.caseLive && s.powered && !spot && <Arcs r={Math.min(130, (l.x1 - l.x0) / 2 + 10)} />}
+          </g>;
+        })}
+        <g>{model.terms.map(t => <g key={t.ref} transform={`translate(${t.at.x} ${t.at.y})`}><circle r={17} fill="url(#brass)" stroke="#5b3f12" strokeWidth="2" /><circle r={11} fill="#33230a" /></g>)}</g>
+        <g>{model.cables.map(({ id }) => { const c = inst.cables[id]; return c.spec.ends.map((e, i) => <SheathEnd key={id + i} x={e.x} y={e.y} angle={e.angle} csa={c.csa} kind={c.spec.kind} />); })}</g>
+        {model.strands.map(x => <Strand key={x.id} id={x.id} colour={x.colour} csa={x.csa} p={x.p} pa={x.pa} q={x.q} qa={x.qa} droop={x.droop} sleeve1={x.sleeve1} bare1={x.loose1} picked={moving !== undefined && (moving === x.end1 || moving === x.end0) || s.wireSel === x.id || (torch && x.loose1)} amps={flowing ? amps(x.flowKey) * x.flowSign : undefined} letters={settings.wireLetters} patterns={settings.wirePatterns} />)}
+        {draft && pal && <Strand id="draft" colour={pal.colour} csa={pal.csa} p={draft} pa={draft.a} q={draft} qa={null} droop={1} bare1 />}
+        <g>{model.terms.map(t => { const d = inst.devices[splitRef(t.ref)[0]].spec, n = model.ends.filter(e => e.landed === t.ref).length, lp = polar({ x: 0, y: 0 }, t.a + 180, 32); return <g key={t.ref} transform={`translate(${t.at.x} ${t.at.y})`} pointerEvents="none"><Screw x={0} y={0} r={10.5} rot={n * 110 + (t.at.x * 7) % 60} fill="url(#brass)" />{!NO_LABEL.has(d.type) && <text x={lp.x} y={lp.y + 7} fontSize={19} fontWeight={800} textAnchor="middle" className="tlabel" fill={DARK_BOX.has(d.type) ? '#fff' : INK} stroke={DARK_BOX.has(d.type) ? '#1d222c' : '#f6f2e9'} strokeWidth="5" paintOrder="stroke">{t.label.replace(/ (supply|load)$/, '')}</text>}</g>; })}</g>
+        <g>{model.cables.map(({ id }) => inst.cables[id].spec.ends.map((e, i) => e.tag ? <Tag key={id + i} end={e} board={level.board} text={e.tag} /> : null))}</g>
+        <g>{model.controls.filter(c => c.what === 'csa' || c.what === 'rating' || c.what === 'fuse').map(c => <ChoicePill key={c.id + (c.device ?? '')} c={c} csa={c.cable ? inst.cables[c.cable].csa : undefined} />)}</g>
+        {busy && <g pointerEvents="none">{model.terms.map(t => { const ok = t.ref !== fromTerm && roomAt(inst, t.ref, moving); return ok ? <circle key={t.ref} cx={t.at.x} cy={t.at.y} r={cand === t.ref ? 31 : 23} className={`halo${cand === t.ref ? ' on' : ''}`} /> : null; })}</g>}
+        {s.picked?.kind === 'term' && (() => { const t = model.terms.find(x => x.ref === fromTerm); return t ? <circle cx={t.at.x} cy={t.at.y} r={28} className="halo on" /> : null; })()}
+        <FxLayer fx={s.fx} />
+        {coachAt && s.phase !== 'sequence' && !drag && <g transform={`translate(${coachAt.x} ${coachAt.y})`} className="coachring" pointerEvents="none"><circle r={36} /><circle r={36} /></g>}
+        {s.instrument && s.instrument !== 'proving-unit' && (single ? ['a'] as const : ['b', 'a'] as const).map(w => <Probe key={w} which={w} at={probePos(w)} k={probeScale} kind={s.instrument!} on={!!s.probes[w]} base={{ x: view.cx, y: view.cy + size.h / view.k / 2 + 30 }} />)}
+        <g className="kbs">
+          {model.ends.filter(e => !e.locked).map(e => focusable(`e:${e.ref}`, e.at, `${e.name}, ${e.landed ? `in ${terminalInfo(inst, e.landed)?.label}` : 'loose'}`, { k: 'end', t: e }))}
+          {model.terms.map(t => focusable(`t:${t.ref}`, t.at, `Terminal ${t.label}, ${inst.devices[splitRef(t.ref)[0]].spec.label ?? inst.devices[splitRef(t.ref)[0]].spec.type.replace(/-/g, ' ')}. ${t.tip}`, { k: 'term', t }))}
+          {model.controls.map(c => focusable(`c:${c.device ?? c.cable}.${c.id}`, c.at, c.name, { k: 'control', t: c }, 40))}
+        </g>
+      </svg>
+      {s.flash > 0 && !calm && <div key={s.flash} className="flash" aria-hidden="true" />}
+      {tip && tp && !drag && <div className="tip" role="tooltip" data-ui style={place(tp, size)}><b>{tip.title}</b><span>{tip.text}</span></div>}
+      {drag && candT && (() => { const p = toScreen(candT.at); return <div className="tip snap" style={place(p, size)}><b>{candT.label}</b><span>{candT.tip}</span></div>; })()}
+      {pop && <Popover at={toScreen(pop.at)} size={size} title={pop.title} choices={pop.choices} close={() => setPop(null)} />}
+      {wsel && !drag && (() => { const c = wireCurve(wsel.p, wsel.pa, wsel.q, wsel.qa, undefined, wsel.droop), p = toScreen(splitCurve(c, 0.5)[0].d); return <button className="btn small snip" data-ui style={{ left: Math.max(60, Math.min(size.w - 60, p.x)), top: Math.max(40, p.y - 14) }} onClick={() => board.snip(wsel.id)}>Snip it out</button>; })()}
+      <div className="zoom" data-ui><button aria-label="Zoom in" onClick={() => zoom(1.35)}>+</button><button aria-label="Zoom out" onClick={() => zoom(1 / 1.35)}>−</button></div>
+      {children}
+    </div>
+  );
+}
+
+const place = (p: Pt, s: { w: number; h: number }) => { const up = p.y > 120, x = Math.max(8, Math.min(s.w - 248, p.x - 120)); return { left: x, top: up ? undefined : p.y + 34, bottom: up ? s.h - p.y + 34 : undefined }; };
+function distTo(pts: Pt[], p: Pt) { let b = Infinity; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], c = pts[i], L = (c.x - a.x) ** 2 + (c.y - a.y) ** 2 || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * (c.x - a.x) + (p.y - a.y) * (c.y - a.y)) / L)); b = Math.min(b, Math.hypot(p.x - a.x - (c.x - a.x) * t, p.y - a.y - (c.y - a.y) * t)); } return b; }
+/** A coach mark can point at a terminal, a core end, a device or a cable. */
+export function pointOf(ref: string | undefined, m: BoardModel, devices: Record<string, { spec: DeviceSpec }>): Pt | null {
+  if (!ref) return null;
+  const e = m.ends.find(x => x.ref === ref) ?? m.terms.find(x => x.ref === ref); if (e) return e.at;
+  const c = m.controls.find(x => x.device && `${x.device}.${x.way ?? x.id}` === ref); if (c) return c.at;
+  const d = devices[ref]; if (d) { const k = m.controls.find(x => x.device === ref && x.what === 'switch'); return k?.at ?? { x: d.spec.x, y: d.spec.y }; }
+  return m.cables.find(x => x.id === ref)?.mid ?? null;
+}
+/** Places a probe can touch. */
+function probeSpots(m: BoardModel, inst: string | null, devices: Record<string, { spec: DeviceSpec }>): ProbeSpot[] {
+  if (inst === 'socket-tester') return Object.values(devices).filter(d => d.spec.type === 'socket').map(d => ({ ref: `${d.spec.id}.L`, at: { x: d.spec.x, y: d.spec.y + 30 } }));
+  if (inst === 'clamp') return [...m.ends.map(e => ({ ref: e.ref.includes('#') ? parseWireEnd(e.ref)[0] : e.ref, at: e.at })), ...m.cables.map(c => ({ ref: c.id, at: c.mid }))];
+  return [...m.terms.map(t => ({ ref: t.ref, at: t.at })), ...m.ends.filter(e => !e.landed).map(e => ({ ref: e.ref, at: e.at }))];
+}
+
+const SHEATH: Record<string, [string, string]> = { 'twin-earth': ['#c3c7cd', '#7d838d'], 'three-core-earth': ['#c3c7cd', '#7d838d'], 'flex': ['#f4f5f7', '#9aa1ac'], 'tails': ['#8f959f', '#50565f'], 'single': ['#c3c7cd', '#7d838d'] };
+function Cables({ model, s, flow, amps }: { model: BoardModel; s: ReturnType<typeof useBoard.getState>; flow: boolean; amps: (k: string) => number }) {
+  return <g fill="none" strokeLinecap="round">{model.cables.map(({ id, pts }) => {
+    const { spec, csa } = s.inst.cables[id], single = spec.kind === 'single', w = single ? coreWidth(csa) + 3 : sheathWidth(csa), hidden = spec.surface === false, d = roundedPath(pts);
+    const [base, dark] = single ? [WIRE[spec.cores[0].colour].base, WIRE[spec.cores[0].colour].dark] : SHEATH[spec.kind], warm = s.warm.has(id), n = spec.cores.length;
+    return <g key={id} strokeLinecap="butt">
+      {hidden ? <><path d={d} stroke="#fff" strokeWidth={w + 30} opacity=".22" transform="translate(2 3)" /><path d={d} stroke="#a96f5b" strokeWidth={w + 25} /><path d={d} stroke="#8d5746" strokeWidth={w + 25} opacity=".5" transform="translate(-2 -3)" /><path d={d} stroke="#bd8570" strokeWidth={w + 14} /></>
+        : <path d={d} stroke="#5b2f22" strokeWidth={w} opacity=".3" transform="translate(5 9)" />}
+      <g opacity={flow ? 0.35 : hidden ? 0.86 : 1}><path d={d} stroke={dark} strokeWidth={w + 3} /><path d={d} stroke={base} strokeWidth={w} /><path d={d} stroke="#fff" strokeWidth={w * 0.22} opacity=".4" transform={`translate(${-w * 0.14} ${-w * 0.18})`} /></g>
+      {warm && <path d={d} stroke="#ff5a1f" strokeWidth={w * 0.8} className="warm" />}
+      {flow && spec.cores.map((c, i) => { const o = roundedPath(offsetPoints(pts, (i - (n - 1) / 2) * 11)), k = WIRE[c.colour]; return <g key={c.id} strokeLinecap="round"><path d={o} stroke={k.dark} strokeWidth={9} /><path d={o} stroke={k.base} strokeWidth={6.5} />{k.stripe && <path d={o} stroke={k.stripe} strokeWidth={2.4} />}<FlowPaths d={o} amps={amps(`${id}:${c.id}`)} /></g>; })}
+    </g>;
+  })}</g>;
+}
+const SheathEnd = ({ x, y, angle, csa, kind }: { x: number; y: number; angle: number; csa: number; kind: string }) => { if (kind === 'single') return null; const w = sheathWidth(csa), [b, d] = SHEATH[kind]; return <g transform={`translate(${x} ${y}) rotate(${angle})`}><path d={`M-26 ${-w / 2}H4V${w / 2}H-26Z`} fill={b} stroke={d} strokeWidth="1.5" /><ellipse cx={4} rx={5} ry={w / 2 + 0.5} fill={d} /><ellipse cx={4.5} rx={3} ry={w / 2 - 4} fill="#4a4f59" /></g>; };
+function Tag({ end, text, board: b }: { end: { x: number; y: number; angle: number }; text: string; board: { w: number; h: number } }) {
+  const w = text.length * 9.6 + 34, back = polar(end, end.angle + 180, 30), horiz = Math.abs(Math.cos(end.angle * Math.PI / 180)) > 0.7;
+  const at = horiz ? { x: back.x + Math.cos((end.angle + 180) * Math.PI / 180) * w * 0.34, y: back.y + 50 } : { x: back.x + (back.x + w + 40 < b.w ? 1 : -1) * (w / 2 + 28), y: back.y - 8 };
+  at.x = Math.max(w / 2 + 6, Math.min(b.w - w / 2 - 6, at.x));
+  const hole = { x: at.x + (back.x > at.x ? 1 : -1) * (w / 2 - 10), y: at.y };
+  return <g pointerEvents="none"><path d={`M${back.x} ${back.y}Q${(back.x + hole.x) / 2} ${(back.y + hole.y) / 2 + 12} ${hole.x} ${hole.y}`} stroke="#f4f5f7" strokeWidth="2.5" fill="none" /><g transform={`rotate(${horiz ? -2 : 2} ${at.x} ${at.y})`}><rect x={at.x - w / 2 + 3} y={at.y - 12} width={w} height={32} rx={4} fill="#3b1c13" opacity=".25" /><rect x={at.x - w / 2} y={at.y - 16} width={w} height={32} rx={4} fill="#fdfdfb" stroke="#c4c0b8" /><circle cx={hole.x} cy={hole.y} r={4} fill="#b98370" /><Text x={at.x + (hole.x > at.x ? -6 : 6)} y={at.y + 7} size={19} fill={INK} weight={400} font="Kalam, cursive">{text}</Text></g></g>;
+}
+const ChoicePill = ({ c, csa }: { c: ControlTarget; csa?: number }) => c.what === 'csa'
+  ? <g transform={`translate(${c.at.x} ${c.at.y})`}><rect x={-56} y={-19} width={112} height={38} rx={19} fill="#fff94a" stroke={INK} strokeWidth="3" /><Text x={-8} y={7} size={19} fill={INK}>{csa} mm²</Text><path d="M34-4l7 8 7-8" stroke={INK} strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" /></g>
+  : <g transform={`translate(${c.at.x} ${c.at.y})`}><rect x={-c.w / 2} y={-c.h / 2} width={c.w} height={c.h} rx={7} fill="none" stroke="#fff94a" strokeWidth="4" /><rect x={-c.w / 2} y={-c.h / 2} width={c.w} height={c.h} rx={7} fill="none" stroke={INK} strokeWidth="1.5" /><g transform={`translate(${c.w / 2 - 2} ${c.h / 2 - 2})`}><circle r={11} fill="#fff94a" stroke={INK} strokeWidth="2.5" /><path d="M-4.5-2l4.5 5 4.5-5" stroke={INK} strokeWidth="3" fill="none" strokeLinecap="round" /></g></g>;
+
+function LoadArt({ spec, at, level, caseLive }: { spec: DeviceSpec; at: Pt; level: number; caseLive?: boolean }) {
+  const l = spec.props!.load!, from = spec.type === 'plug-13a' ? { x: 0, y: 112 } : { x: spec.props?.gangs === 2 ? -78 : 0, y: 88 }, k = wireCurve(from, 90, { x: at.x, y: at.y + (at.y > from.y ? -40 : 40) }, at.y > from.y ? -90 : 90, undefined, 0.8);
+  const d = `M${k.a.x} ${k.a.y}C${k.b.x} ${k.b.y} ${k.c.x} ${k.c.y} ${k.d.x} ${k.d.y}`;
+  return <g><path d={d} fill="none" stroke="#0b0c0f" strokeWidth="13" /><path d={d} fill="none" stroke="#3a3e47" strokeWidth="8" /><g transform={`translate(${at.x} ${at.y})`}><ellipse cy={66} rx={62} ry={10} fill="#5b2f22" opacity=".25" /><ApplianceArt art={l.art} name={l.name} on={level > 0.3} level={level} />{caseLive && <Arcs r={84} />}</g></g>;
+}
+function Probe({ which, at, k, kind, on, base }: { which: 'a' | 'b'; at: Pt; k: number; kind: string; on: boolean; base: Pt }) {
+  const sx = which === 'a' ? -1 : 1, tail = { x: at.x + sx * 44 * k, y: at.y + 158 * k }, col = which === 'a' ? 'url(#red)' : 'url(#black)';
+  return <g pointerEvents="none"><path d={`M${tail.x} ${tail.y}Q${tail.x + sx * 40} ${(tail.y + base.y) / 2 + 60} ${base.x + sx * 30} ${base.y}`} fill="none" stroke="#14203a" strokeWidth={9 * k} opacity=".9" />
+    <g transform={`translate(${at.x} ${at.y}) scale(${k})`}>
+      {kind === 'clamp' ? <g><path d="M-8-30a30 30 0 1 0 16 0" fill="none" stroke={INK} strokeWidth="17" /><path d="M-8-30a30 30 0 1 0 16 0" fill="none" stroke="#dc3127" strokeWidth="11" /><g transform="rotate(16)"><rect x={-22} y={30} width={44} height={122} rx={12} fill="url(#black)" stroke={INK} strokeWidth="3" /><rect x={-15} y={56} width={30} height={22} rx={3} fill="#c4d8b8" /></g></g>
+        : kind === 'socket-tester' ? <g><rect x={-46} y={-20} width={92} height={110} rx={16} fill="#fff94a" stroke={INK} strokeWidth="4" /><rect x={-34} y={-4} width={68} height={30} rx={5} fill={INK} /><Text x={0} y={62} size={15} fill={INK}>SOCKET</Text></g>
+          : <g transform={`rotate(${sx * -17})`}><path d="M0 0L-3 34H3Z" fill="#e4e8ee" stroke={INK} strokeWidth="2" /><path d="M-8 32H8L13 52V146q0 8-8 8H-5q-8 0-8-8V52Z" fill={col} stroke={INK} strokeWidth="3" /><path d="M-17 52H17" stroke={INK} strokeWidth="8" strokeLinecap="round" /><path d="M-9 74H9M-9 86H9M-9 98H9M-9 110H9" stroke="#fff" strokeWidth="3" opacity=".35" />{on && <circle r={9} fill="none" stroke="#fff94a" strokeWidth="4" />}</g>}
+    </g></g>;
+}

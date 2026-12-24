@@ -1,0 +1,94 @@
+/** Pure edits to an installation, and the small questions the board asks about it. */
+import { terminalsOf, SWITCH_TYPES } from '../../shared/devices';
+import type { Action, CoachUntil, DeviceState, GoalResult, Installation, SimEvent, TerminalRef, WireSpec, WiringLevel } from '../../shared/types';
+import { occupants, parseEnd, splitRef, type EndRef } from './layout';
+
+export const isWireEnd = (e: EndRef) => e.includes('#');
+export const parseWireEnd = (e: EndRef): [string, 0 | 1] => { const i = e.lastIndexOf('#'); return [e.slice(0, i), Number(e.slice(i + 1)) as 0 | 1]; };
+
+export function setDevice(inst: Installation, id: string, p: Partial<DeviceState>): Installation {
+  const d = inst.devices[id]; if (!d) return inst;
+  return { ...inst, devices: { ...inst.devices, [id]: { ...d, state: { ...d.state, ...p } } } };
+}
+export function setWay(inst: Installation, id: string, way: string, p: Partial<DeviceState['ways'][string]>): Installation {
+  const d = inst.devices[id]; if (!d) return inst;
+  const was = d.state.ways[way] ?? { on: false };
+  return setDevice(inst, id, { ways: { ...d.state.ways, [way]: { ...was, ...p } } });
+}
+export function endAt(inst: Installation, e: EndRef): TerminalRef | null {
+  if (!isWireEnd(e)) return inst.landings[e] ?? null;
+  const [w, i] = parseWireEnd(e), wire = inst.wires[w]; return wire ? (i ? wire.to : wire.from) : null;
+}
+export const otherEnd = (e: EndRef): EndRef => { if (isWireEnd(e)) { const [w, i] = parseWireEnd(e); return `${w}#${i ? 0 : 1}`; } const p = parseEnd(e); return `${p.cable}:${p.end ? 0 : 1}:${p.core}`; };
+export function endLocked(inst: Installation, e: EndRef): boolean {
+  if (isWireEnd(e)) return !!inst.wires[parseWireEnd(e)[0]]?.locked;
+  const p = parseEnd(e); return !!inst.cables[p.cable]?.spec.ends[p.end].locked;
+}
+export const capacityOf = (inst: Installation, t: TerminalRef) => { const [d, id] = splitRef(t), dev = inst.devices[d]; return dev ? terminalsOf(dev.spec).find(x => x.id === id)?.capacity ?? 0 : 0; };
+export const roomAt = (inst: Installation, t: TerminalRef, mover?: EndRef) => (occupants(inst).get(t) ?? []).filter(e => e !== mover).length < capacityOf(inst, t);
+
+export function landEnd(inst: Installation, e: EndRef, t: TerminalRef | null): Installation {
+  if (!isWireEnd(e)) return { ...inst, landings: { ...inst.landings, [e]: t } };
+  const [id, i] = parseWireEnd(e), w = inst.wires[id]; if (!w) return inst;
+  if (!t) { const wires = { ...inst.wires }; delete wires[id]; return { ...inst, wires }; }
+  if (t === (i ? w.from : w.to)) return inst;
+  return { ...inst, wires: { ...inst.wires, [id]: { ...w, [i ? 'to' : 'from']: t } } };
+}
+export function addWire(inst: Installation, w: Omit<WireSpec, 'id'>): Installation {
+  let n = 1; while (inst.wires[`w${n}`]) n++;
+  return { ...inst, wires: { ...inst.wires, [`w${n}`]: { ...w, id: `w${n}` } } };
+}
+
+/** Undo puts the wiring back, never the breakers: those are real events on the job. */
+export function restoreWiring(now: Installation, then: Installation): Installation {
+  const devices = { ...now.devices };
+  for (const [id, d] of Object.entries(devices)) { const t = then.devices[id]; if (t) devices[id] = { ...d, state: { ...d.state, fuse: t.state.fuse, ratings: t.state.ratings } }; }
+  return { ...now, devices, landings: then.landings, sleeves: then.sleeves, wires: then.wires, cables: then.cables };
+}
+
+export interface Step { device: string; way?: string; kind: 'supply' | 'main' | 'way' | 'switch' }
+/** Where the electricity comes in. A plug counts: it is pushed into a sound socket somewhere else. */
+export const isOrigin = (type: string) => type === 'supply' || type === 'consumer-unit' || type === 'plug-13a';
+/** Order a careful spark brings a board up in: supply, main switch, then one way at a time. */
+export function energiseSteps(inst: Installation): Step[] {
+  const s: Step[] = [], ds = Object.entries(inst.devices);
+  for (const [id, d] of ds) if ((d.spec.type === 'supply' || d.spec.type === 'plug-13a') && !d.state.on) s.push({ device: id, kind: 'supply' });
+  for (const [id, d] of ds) if (d.spec.type === 'consumer-unit') {
+    if (!d.state.on) s.push({ device: id, kind: 'main' });
+    for (const w of d.spec.props?.ways ?? []) if (w.kind !== 'spare' && !d.state.ways[w.id]?.on) s.push({ device: id, way: w.id, kind: 'way' });
+  }
+  return s;
+}
+export const switchSteps = (inst: Installation): Step[] =>
+  Object.entries(inst.devices).filter(([, d]) => SWITCH_TYPES.includes(d.spec.type) && !d.state.on).map(([device]) => ({ device, kind: 'switch' as const }));
+export function applyStep(inst: Installation, s: Step): Installation {
+  if (s.kind === 'way') return setWay(inst, s.device, s.way!, { on: true, tripped: false, locked: false });
+  return setDevice(inst, s.device, { on: true, ...(s.kind !== 'switch' ? { boardRcdTripped: false } : {}) });
+}
+/** Everything fed, nothing locked, before any protection has had its say: what the goals are judged on. */
+export function energised(inst: Installation): Installation { return energiseSteps(inst).reduce(applyStep, inst); }
+
+export const isBang = (e: SimEvent) => e.kind === 'bang' || e.kind === 'main-fuse-blown' || e.kind === 'fuse-blown' || e.kind === 'bulb-blown' || (e.kind === 'mcb-trip' && e.reason === 'short-circuit');
+
+export function coachMet(u: CoachUntil, inst: Installation, log: Action[], switched: ReadonlySet<string>, goals: () => GoalResult[]): boolean {
+  if (u === 'tap') return false;
+  if ('landed' in u) return !!inst.landings[u.landed];
+  if ('wired' in u) { const [a, b] = u.wired; return Object.values(inst.wires).some(w => (w.from === a && w.to === b) || (w.from === b && w.to === a)); }
+  if ('action' in u) return log.some(a => a.t === u.action);
+  if ('switched' in u) return switched.has(u.switched);
+  return goals().some(g => g.id === u.goal && g.pass);
+}
+
+/** The steps from here to the reference answer, so Mo can do it one wire at a time. */
+export function answerSteps(from: Installation, to: Installation): Array<(i: Installation) => Installation> {
+  const out: Array<(i: Installation) => Installation> = [];
+  for (const [id, c] of Object.entries(to.cables)) if (from.cables[id]?.csa !== c.csa) out.push(i => ({ ...i, cables: { ...i.cables, [id]: c } }));
+  for (const id of Object.keys(from.wires)) if (!to.wires[id]) out.push(i => { const wires = { ...i.wires }; delete wires[id]; return { ...i, wires }; });
+  for (const [e, t] of Object.entries(from.landings)) if (t && to.landings[e] !== t) out.push(i => ({ ...i, landings: { ...i.landings, [e]: null } }));
+  for (const [e, t] of Object.entries(to.landings)) if (t && from.landings[e] !== t) out.push(i => ({ ...i, landings: { ...i.landings, [e]: t }, sleeves: to.sleeves[e] ? { ...i.sleeves, [e]: to.sleeves[e] } : i.sleeves }));
+  for (const [id, w] of Object.entries(to.wires)) if (!from.wires[id]) out.push(i => ({ ...i, wires: { ...i.wires, [id]: w } }));
+  out.push(() => to);
+  return out;
+}
+
+export const goalDevices = (level: WiringLevel) => new Set(level.goals.flatMap(g => g.kind === 'truth-table' ? g.rows.flatMap(r => [...(r.working ?? []), ...(r.dead ?? [])]) : g.kind === 'works' || g.kind === 'polarity' ? [g.device] : []));

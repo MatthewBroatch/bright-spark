@@ -1,0 +1,315 @@
+import { create } from 'zustand';
+import { engine } from '../engine';
+import { SWITCH_TYPES, terminalsOf } from '../../shared/devices';
+import type { Action, Csa, GoalResult, Installation, Instrument, Reading, SimEvent, Solution, TerminalRef, WireColour, WiringLevel } from '../../shared/types';
+import { sound } from '../audio/sound';
+import { reducedMotion, useGame } from '../state/game';
+import { addWire, answerSteps, applyStep, coachMet, endAt, endLocked, energised, energiseSteps, goalDevices, isBang, isOrigin, isWireEnd, landEnd, otherEnd, parseWireEnd, restoreWiring, roomAt, setDevice, setWay, switchSteps } from './edit';
+import { moOnEvents, moOnResults, moOnShock, type Said } from './moSays';
+import { parseEnd, sheathPoints, splitRef, terminalPos, type EndRef, type Pt } from './layout';
+
+export type Tool = { t: 'hand' } | { t: 'reel'; i: number } | { t: 'sleeve'; colour: WireColour } | { t: 'lock' } | { t: 'accuse' };
+export type Picked = { kind: 'end'; ref: EndRef } | { kind: 'term'; ref: TerminalRef } | null;
+export interface Fx { id: number; kind: 'bang' | 'trip' | 'pop' | 'smoke' | 'arc' | 'spark' | 'shock'; at: Pt; cable?: string; device?: string }
+export type Phase = 'wiring' | 'sequence' | 'results' | 'live';
+
+export interface BoardState {
+  level: WiringLevel; sandbox: boolean;
+  inst: Installation; before: Installation | null; sol: Solution | null;
+  powered: boolean; phase: Phase; dim: boolean;
+  log: Action[]; undo: Installation[]; redo: Installation[];
+  tool: Tool; picked: Picked; wireSel: string | null;
+  results: GoalResult[] | null; shown: number;
+  said: Said | null; toast: { text: string; n: number } | null;
+  bangs: number; shocks: number; hints: number; showedMe: boolean;
+  fx: Fx[]; jolt: number; flash: number; flow: boolean;
+  instrument: Instrument | null; probes: { a: TerminalRef | null; b: TerminalRef | null }; reading: Reading | null; proved: boolean;
+  coach: number; switched: Set<string>; animating: boolean; warm: Set<string>;
+}
+const nullLevel = { id: '', kind: 'wiring', chapter: '', title: '', address: '', learn: '', intro: [], debrief: '', unlocks: [], pay: 0, board: { w: 1200, h: 760, scene: 'bench' }, devices: [], cables: [], goals: [], hints: [], solution: {} } as unknown as WiringLevel;
+const empty: Installation = { devices: {}, cables: {}, landings: {}, sleeves: {}, wires: {}, faults: [] };
+
+const init = (level: WiringLevel, sandbox: boolean, inst?: Installation): BoardState => ({
+  level, sandbox, inst: inst ?? (level.id ? engine.createInstallation(level) : empty), before: null, sol: null, powered: false, phase: 'wiring', dim: false,
+  log: [], undo: [], redo: [], tool: level.wirePalette?.length && !level.cables.length ? { t: 'reel', i: 0 } : { t: 'hand' }, picked: null, wireSel: null,
+  results: null, shown: 0, said: null, toast: null, bangs: 0, shocks: 0, hints: 0, showedMe: false, fx: [], jolt: 0, flash: 0, flow: false,
+  instrument: null, probes: { a: null, b: null }, reading: null, proved: false, coach: 0, switched: new Set(), animating: false, warm: new Set(),
+});
+
+export const useBoard = create<BoardState>(() => init(nullLevel, false));
+const get = useBoard.getState, set = useBoard.setState;
+let run = 0, fxId = 1, toastN = 1;
+const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+
+function addFx(f: Omit<Fx, 'id'>, ms = 1600) { const id = fxId++; set(s => ({ fx: [...s.fx, { ...f, id }] })); setTimeout(() => set(s => ({ fx: s.fx.filter(x => x.id !== id) })), ms); }
+const devAt = (i: Installation, id: string): Pt => { const d = i.devices[id]?.spec; return d ? { x: d.x, y: d.y } : { x: 0, y: 0 }; };
+const termAt = (i: Installation, r: TerminalRef): Pt => {
+  if (r.includes(':')) { const on = i.landings[r], { cable, end } = parseEnd(r), e = i.cables[cable]?.spec.ends[end]; return on ? termAt(i, on) : e ? { x: e.x, y: e.y } : { x: 0, y: 0 }; }
+  return terminalPos(i, r) ?? devAt(i, splitRef(r)[0]);
+};
+/** Half way along a cable's drawn route. */
+function midCable(i: Installation, id: string): Pt | null {
+  const w = i.wires[id]; if (w) { const a = terminalPos(i, w.from), b = terminalPos(i, w.to); return a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + 30 } : null; }
+  const c = i.cables[id]?.spec; if (!c) return null;
+  const pts = sheathPoints(c.ends, c.path), seg = pts.slice(1).map((p, k) => Math.hypot(p.x - pts[k].x, p.y - pts[k].y)); let half = seg.reduce((a, b) => a + b, 0) / 2;
+  for (let k = 0; k < seg.length; k++) { if (half <= seg[k]) { const t = half / (seg[k] || 1); return { x: pts[k].x + (pts[k + 1].x - pts[k].x) * t, y: pts[k].y + (pts[k + 1].y - pts[k].y) * t }; } half -= seg[k]; }
+  return pts[0];
+}
+function toast(text: string) { set({ toast: { text, n: toastN++ } }); }
+const say = (s: Said | null) => { if (s) set({ said: s }); };
+const logIt = (...a: Action[]) => set(s => ({ log: [...s.log, ...a] }));
+
+/** Acts out what just happened, in order. */
+async function playEvents(events: SimEvent[], settled: Installation, me: number) {
+  if (!events.length) { set({ inst: settled }); return; }
+  const calm = reducedMotion(); let bang = false;
+  for (const e of events) {
+    if (run !== me) return;
+    const i = get().inst;
+    switch (e.kind) {
+      case 'bang': sound.bang(); addFx({ kind: 'bang', at: (e.cable && midCable(i, e.cable)) || termAt(i, e.at) }, 2600); set(s => ({ jolt: s.jolt + 1, flash: calm ? s.flash : s.flash + 1 })); await wait(520); break;
+      case 'mcb-trip': sound.trip(); set({ inst: setWay(i, e.device, e.way, { on: false, tripped: true }) }); addFx({ kind: 'trip', at: termAt(i, `${e.device}.${e.way}.L`) }); await wait(480); break;
+      case 'rcd-trip': sound.trip(); set({ inst: e.way ? setWay(i, e.device, e.way, { on: false, tripped: true }) : setDevice(i, e.device, { boardRcdTripped: true }) }); addFx({ kind: 'trip', at: e.way ? termAt(i, `${e.device}.${e.way}.L`) : devAt(i, e.device) }); await wait(480); break;
+      case 'fuse-blown': sound.fuse(); set({ inst: setDevice(i, e.device, { blown: true }) }); addFx({ kind: 'pop', at: devAt(i, e.device) }); await wait(620); break;
+      case 'main-fuse-blown': sound.bang(); set({ inst: setDevice(i, e.device, { blown: true }) }); addFx({ kind: 'bang', at: devAt(i, e.device) }, 2600); set(s => ({ jolt: s.jolt + 1 })); await wait(800); break;
+      case 'cable-overheat': sound.sizzle(); set(s => ({ warm: new Set([...s.warm, e.cable]) })); { const m = midCable(i, e.cable); if (m) addFx({ kind: 'smoke', at: m, cable: e.cable }, 4000); } await wait(1100); break;
+      case 'case-live': sound.crackle(); addFx({ kind: 'arc', at: devAt(i, e.device), device: e.device }, 2200); await wait(900); break;
+      case 'bulb-blown': sound.fuse(); set({ inst: setDevice(i, e.device, { blown: true }) }); addFx({ kind: 'pop', at: devAt(i, e.device) }); await wait(620); break;
+    }
+    if (isBang(e)) bang = true;
+  }
+  if (run !== me) return;
+  if (bang) { set(s => ({ bangs: s.bangs + 1 })); useGame.getState().countBang(); }
+  set({ inst: settled });
+  say(moOnEvents(events, settled));
+}
+
+const litCount = (s: Solution | null) => s ? Object.values(s.devices).filter(d => d.level > 0.3).length : 0;
+/** Solve the live installation, act out any drama, show the result. */
+async function resolve(me = run): Promise<void> {
+  const was = get().sol, s = engine.solve(get().inst);
+  if (litCount(s) > litCount(was)) sound.lightOn();
+  // A dead short never gets as far as lighting anything, so show the drama before the settled picture.
+  if (s.events.length) { await playEvents(s.events, s.settled, me); if (run !== me) return; }
+  set({ sol: s, inst: s.settled });
+}
+
+function edit(next: Installation, touched?: string) {
+  const s = get();
+  if (next === s.inst) return;
+  set({ inst: next, undo: [...s.undo.slice(-60), s.inst], redo: [], results: s.phase === 'results' ? null : s.results });
+  if (touched) logIt({ t: 'touch', ref: touched });
+  if (s.powered) void resolve();
+  advanceCoach();
+}
+const goalsNow = () => engine.checkGoals(get().level, energised(get().inst), get().log);
+function advanceCoach() {
+  const s = get(), list = s.level.coach ?? []; let i = s.coach;
+  while (i < list.length && coachMet(list[i].until, s.inst, s.log, s.switched, goalsNow)) i++;
+  if (i !== s.coach) { set({ coach: i }); }
+}
+
+/** Is it safe, and allowed, to handle this? Says why not. */
+function mayHandle(refs: Array<TerminalRef | null>): boolean {
+  const s = get();
+  if (s.phase === 'sequence' || s.animating) return false;
+  if (s.powered && !s.level.startsLive) { toast('Power’s on. Switch off before you touch anything.'); sound.tickBad(); return false; }
+  if (s.powered) {
+    const hot = refs.find(r => r && engine.isLive(s.inst, r));
+    if (hot) { shock(hot); return false; }
+  }
+  return true;
+}
+function shock(at: TerminalRef) {
+  sound.shock(); logIt({ t: 'shock', at });
+  addFx({ kind: 'shock', at: termAt(get().inst, at) }, 900);
+  set(s => ({ shocks: s.shocks + 1, jolt: s.jolt + 1, said: moOnShock(), picked: null }));
+  useGame.getState().countShock();
+}
+
+export const board = {
+  load(level: WiringLevel, sandbox = false, inst?: Installation) {
+    run++; sound.loop('hum', false);
+    set(init(level, sandbox, inst), true);
+    if (level.startsLive) { set({ powered: true, phase: 'live' }); set({ sol: engine.solve(get().inst) }); }
+  },
+  unload() { run++; sound.loop('hum', false); },
+  toast, say: (s: Said) => set({ said: s }), hush: () => set({ said: null }),
+  setTool(t: Tool) { sound.tick(); set({ tool: t, picked: null, wireSel: null }); },
+  pick(p: Picked) { if (p) sound.pick(); set({ picked: p, wireSel: null }); },
+  selectWire(id: string | null) { set({ wireSel: id, picked: null }); if (id) sound.tick(); },
+
+  mayGrab(e: EndRef): boolean {
+    const s = get();
+    if (endLocked(s.inst, e)) { toast('That end is already made off. Leave it be.'); sound.tickBad(); return false; }
+    return mayHandle([isWireEnd(e) ? null : e, endAt(s.inst, e), endAt(s.inst, otherEnd(e))]);
+  },
+  mayWire: (t: TerminalRef) => mayHandle([t]),
+  /** Land, move or release an end. Returns false if it was refused. */
+  land(e: EndRef, t: TerminalRef | null): boolean {
+    const s = get();
+    if (endAt(s.inst, e) === t) return true;
+    if (t && !roomAt(s.inst, t, e)) { toast('No room. That terminal is full.'); sound.tickBad(); return false; }
+    if (t && !mayHandle([t])) return false;
+    const next = landEnd(s.inst, e, t);
+    if (next === s.inst) { sound.drop(); return false; }
+    if (t) { sound.nip(); addFx({ kind: 'spark', at: termAt(s.inst, t) }, 420); } else if (isWireEnd(e)) sound.snip(); else sound.drop();
+    set({ picked: null }); edit(next, e); return true;
+  },
+  wire(a: TerminalRef, b: TerminalRef): boolean {
+    const s = get(), t = s.tool, pal = s.level.wirePalette ?? [];
+    if (a === b) return false;
+    const p = pal[t.t === 'reel' ? t.i : 0]; if (!p) return false;
+    if (p.max !== undefined && board.used(t.t === 'reel' ? t.i : 0) >= p.max) { toast('That reel is empty.'); sound.tickBad(); return false; }
+    if (!roomAt(s.inst, a) || !roomAt(s.inst, b)) { toast('No room. That terminal is full.'); sound.tickBad(); return false; }
+    if (!mayHandle([a, b])) return false;
+    if (Object.values(s.inst.wires).some(w => (w.from === a && w.to === b) || (w.from === b && w.to === a))) { toast('Those two are already joined.'); return false; }
+    sound.nip(); addFx({ kind: 'spark', at: termAt(s.inst, b) }, 420);
+    set({ picked: null }); edit(addWire(s.inst, { from: a, to: b, colour: p.colour, csa: p.csa }), b); return true;
+  },
+  used(i: number) { const s = get(), p = s.level.wirePalette?.[i]; return p ? Object.values(s.inst.wires).filter(w => !w.locked && w.colour === p.colour && w.csa === p.csa).length : 0; },
+  snip(id: string) { const w = get().inst.wires[id]; if (!w || w.locked) return; if (!mayHandle([w.from, w.to])) return; sound.snip(); set({ wireSel: null }); edit(landEnd(get().inst, `${id}#0`, null), `${id}#0`); },
+  sleeve(e: EndRef, colour: WireColour) {
+    const s = get(); if (isWireEnd(e)) { toast('That wire is already the right colour all the way along.'); return; }
+    if (endLocked(s.inst, e)) { toast('That end is already made off. Leave it be.'); return; }
+    if (!mayHandle([endAt(s.inst, e), endAt(s.inst, otherEnd(e))])) return;
+    const sleeves = { ...s.inst.sleeves }; if (sleeves[e] === colour) delete sleeves[e]; else sleeves[e] = colour;
+    sound.sleeve(); edit({ ...s.inst, sleeves }, e);
+  },
+  csa(cable: string, csa: Csa) { const s = get(), c = s.inst.cables[cable]; if (!c || !mayHandle([])) return; sound.snip(); edit({ ...s.inst, cables: { ...s.inst.cables, [cable]: { ...c, csa } } }); },
+  rating(dev: string, way: string, a: number) { const s = get(); if (!mayHandle([])) return; sound.relay(); edit(setDevice(s.inst, dev, { ratings: { ...s.inst.devices[dev].state.ratings, [way]: a } })); },
+  fuse(dev: string, a: number) { const s = get(); if (!mayHandle([])) return; sound.relay(); edit(setDevice(s.inst, dev, { fuse: a, blown: false })); },
+
+  /** Work a switch, main switch, RCD or breaker. */
+  operate(dev: string, way?: string, what: 'switch' | 'main' | 'way' | 'rcd' = 'switch') {
+    const s = get(), d = s.inst.devices[dev]; if (!d || s.phase === 'sequence' || s.animating) return;
+    if (what === 'way') {
+      const w = d.state.ways[way!]; if (w?.locked) { toast('Your padlock is on it. That’s the point of it.'); sound.tickBad(); return; }
+      const on = !w?.on; sound.clunk(); set({ inst: setWay(s.inst, dev, way!, { on, tripped: false }) }); logIt({ t: 'way', device: dev, way: way!, on });
+    } else if (what === 'main') { sound.clunk(); set({ inst: setDevice(s.inst, dev, { on: !d.state.on }) }); logIt({ t: 'main', device: dev, on: !d.state.on }); }
+    else if (what === 'rcd') { sound.clunk(); set({ inst: setDevice(s.inst, dev, { boardRcdTripped: !d.state.boardRcdTripped }) }); }
+    else if (SWITCH_TYPES.includes(d.spec.type)) { sound.rocker(); set({ inst: setDevice(s.inst, dev, { on: !d.state.on }) }); }
+    else return;
+    set(x => ({ switched: new Set([...x.switched, way ? `${dev}.${way}` : dev, dev]) }));
+    if (s.powered) void resolve();
+    if (s.instrument) board.read();
+    advanceCoach();
+  },
+  lock(dev: string, way: string) {
+    const s = get(), w = s.inst.devices[dev]?.state.ways[way]; if (!w) return;
+    if (w.on) { toast('Switch it off first, then lock it.'); sound.tickBad(); return; }
+    sound.relay(); set({ inst: setWay(s.inst, dev, way, { locked: !w.locked }) });
+    if (!w.locked) { logIt({ t: 'lock', device: dev, way }); toast('Locked off and tagged. Key stays in your pocket.'); }
+    advanceCoach();
+  },
+
+  undo() { const s = get(); if (!s.undo.length || !mayHandle([])) return; const p = s.undo[s.undo.length - 1]; sound.drop(); set({ undo: s.undo.slice(0, -1), redo: [...s.redo, s.inst], inst: restoreWiring(s.inst, p), picked: null, wireSel: null }); if (s.powered) void resolve(); },
+  redo() { const s = get(); if (!s.redo.length || !mayHandle([])) return; const p = s.redo[s.redo.length - 1]; sound.nip(); set({ redo: s.redo.slice(0, -1), undo: [...s.undo, s.inst], inst: restoreWiring(s.inst, p), picked: null, wireSel: null }); if (s.powered) void resolve(); },
+  /** Pull it all out and start again. Bangs and hints already taken still count. */
+  reset() {
+    const s = get(); if (s.phase === 'sequence') return; run++; sound.loop('hum', false); sound.snip();
+    const keep = { bangs: s.bangs, shocks: s.shocks, hints: s.hints, showedMe: false };
+    set({ ...init(s.level, s.sandbox), ...keep, coach: 0 }, true);
+    if (s.level.startsLive) { set({ powered: true, phase: 'live' }); set({ sol: engine.solve(get().inst) }); }
+  },
+  hint() { const s = get(); if (s.hints < s.level.hints.length) { set({ hints: s.hints + 1 }); sound.tick(); } },
+
+  async powerOn() {
+    const s = get(); if (s.phase === 'sequence' || s.animating) return;
+    const me = ++run, calm = reducedMotion();
+    logIt({ t: 'power-on' });
+    set({ phase: 'sequence', before: get().inst, results: null, shown: 0, picked: null, wireSel: null, said: null, dim: true, powered: true, instrument: null, warm: new Set() });
+    advanceCoach();
+    sound.bigSwitch(); await wait(calm ? 200 : 620); if (run !== me) return;
+    sound.loop('hum', true);
+    await resolve(me); if (run !== me) return;
+    let gone = false;
+    const feed = async (steps: ReturnType<typeof energiseSteps>, ms: number) => {
+      for (const st of steps) {
+        if (run !== me || gone) return;
+        if (st.kind === 'switch') sound.rocker(); else sound.clunk();
+        set({ inst: applyStep(get().inst, st) }); await wait(90); await resolve(me); if (run !== me) return;
+        if (Object.values(get().inst.devices).some(d => d.spec.type === 'supply' && d.state.blown)) gone = true;
+        await wait(ms);
+      }
+    };
+    await feed(energiseSteps(get().inst), 330);
+    const sw = switchSteps(get().inst); await feed(sw, 430);
+    if (run !== me) return;
+    // With two or three switches on one light, all "on" can mean off. Leave the light on if it can be.
+    const want = goalDevices(s.level);
+    if (!gone && sw.length && want.size && ![...want].some(d => get().sol?.devices[d]?.working)) {
+      const last = sw[sw.length - 1].device, flip = setDevice(get().inst, last, { on: false });
+      const alt = engine.solve(flip); if (!alt.events.length && [...want].some(d => alt.devices[d]?.working)) { sound.rocker(); set({ inst: flip }); await resolve(me); await wait(300); }
+    }
+    if (run !== me) return;
+    if (s.sandbox) { set({ phase: 'live' }); return; }
+    const results = engine.checkGoals(s.level, energised(get().before!), get().log);
+    set({ results, phase: 'results' });
+    for (let i = 1; i <= results.length; i++) { await wait(calm ? 90 : 360); if (run !== me) return; set({ shown: i }); if (results[i - 1].pass) sound.tickGood(); else sound.tickBad(); }
+    const opt = new Set(s.level.goals.filter(g => g.optional).map(g => g.id)), ok = results.every(r => r.pass || opt.has(r.id));
+    const c = get(), drama = !ok && c.said && c.bangs > s.bangs;
+    if (!drama && !(c.said && !ok)) say(moOnResults(results, opt, c.bangs + c.shocks + c.hints === 0 && !c.showedMe));
+    await wait(200); if (run !== me) return;
+    if (ok) sound.success();
+  },
+  /** Back to the wiring, with fresh fuses and the breakers where they were. */
+  powerOff() {
+    const s = get(); run++; sound.loop('hum', false); sound.clunk();
+    if (s.level.startsLive) { let i = s.inst; for (const [id, d] of Object.entries(i.devices)) if (d.state.blown) i = setDevice(i, id, { blown: false }); set({ inst: i, sol: engine.solve(i), phase: 'live', dim: false, results: null, fx: [] }); return; }
+    set({ powered: false, phase: 'wiring', dim: false, inst: s.sandbox ? rest(s.inst) : s.before ?? s.inst, sol: null, results: null, flow: false, fx: [], warm: new Set() });
+  },
+  toggleFlow() { sound.tick(); set(s => ({ flow: !s.flow })); },
+  coachNext() { sound.tick(); set(s => ({ coach: s.coach + 1 })); advanceCoach(); },
+  coachSkip() { set(s => ({ coach: (s.level.coach ?? []).length })); },
+
+  async showMe() {
+    const s = get(); if (s.phase === 'sequence' || s.animating) return;
+    if (s.powered && !s.level.startsLive) board.powerOff();
+    const me = ++run, from = get().inst, ans = engine.applySolution(s.level, from);
+    set({ animating: true, showedMe: true, picked: null, instrument: null, said: { text: 'Budge up. Watch where each one goes, then have a go yourself.', mood: 'happy' } });
+    for (const f of answerSteps(from, ans.inst)) { if (run !== me) return; set({ inst: f(get().inst) }); sound.nip(); await wait(reducedMotion() ? 60 : 260); }
+    if (run !== me) return;
+    set({ animating: false, log: ans.log.filter(a => a.t !== 'power-on'), undo: [...get().undo, from], coach: (s.level.coach ?? []).length });
+    if (get().powered) void resolve();
+  },
+
+  instrument(i: Instrument | null) { sound.tick(); set({ instrument: i, probes: { a: null, b: null }, reading: null, picked: null }); },
+  probe(which: 'a' | 'b', t: TerminalRef | null) {
+    const s = get(); if (s.probes[which] === t) return;
+    if (t) sound.relay(); set({ probes: { ...s.probes, [which]: t }, reading: null }); board.read(true);
+  },
+  read(record = false) {
+    const s = get(), { a, b } = s.probes;
+    const one = s.instrument === 'clamp' || s.instrument === 'socket-tester';
+    if (!s.instrument || s.instrument === 'proving-unit' || !a || (!one && (!b || a === b))) return;
+    const r = engine.measure(s.powered ? s.inst : deadCopy(s.inst), s.instrument, a, one ? a : b!);
+    set({ reading: r }); if (record || r.value !== s.reading?.value) logIt({ t: 'measure', instrument: s.instrument, a, b: one ? a : b!, value: r.value });
+    if (r.hazard) { sound.bang(); addFx({ kind: 'pop', at: termAt(s.inst, a) }); set(x => ({ jolt: x.jolt + 1, bangs: x.bangs + 1, said: { text: r.hazard!, mood: 'shocked' } })); useGame.getState().countBang(); }
+    else if (r.lamps?.some(Boolean)) sound.beep(); else sound.relay();
+    advanceCoach();
+  },
+  prove() { sound.beep(); logIt({ t: 'prove' }); set({ proved: true }); toast('Tester proved: every light works.'); setTimeout(() => set({ proved: false }), 1500); advanceCoach(); },
+  accuse(ref: string) {
+    const s = get(), f = s.inst.faults.find(x => (x.kind === 'open-core' || x.kind === 'core-to-core') ? x.cable === ref : x.kind === 'device' ? x.device === ref : x.terminal === ref || splitRef(x.terminal)[0] === ref);
+    logIt({ t: 'accuse', fault: f?.id ?? null }); set({ tool: { t: 'hand' } });
+    if (f) { sound.success(); say({ text: 'That’s your problem. Well found, and you can prove it.', mood: 'proud' }); } else { sound.tickBad(); say({ text: 'Not that. Test it, don’t guess it. What do your readings say?', mood: 'thinking' }); }
+    advanceCoach();
+  },
+  /** Swap the whole bench (the Shed adds and bins parts). Undo cannot cross that. */
+  replace(inst: Installation, level?: WiringLevel) { set(s => ({ inst, level: level ?? s.level, undo: [], redo: [], picked: null, wireSel: null })); if (get().powered) void resolve(); },
+  resolve: () => resolve(),
+};
+const unblow = (i: Installation) => Object.keys(i.devices).reduce((a, id) => setDevice(a, id, { blown: false, boardRcdTripped: false }), i);
+/** Shed: fresh fuses, and the origin off so the next switch-on is a proper one. */
+const rest = (i: Installation) => Object.entries(unblow(i).devices).reduce((a, [id, d]) => {
+  if (!isOrigin(d.spec.type)) return a;
+  return setDevice(a, id, { on: false, ways: Object.fromEntries(Object.entries(d.state.ways).map(([w, v]) => [w, { ...v, on: false, tripped: false }])) });
+}, unblow(i));
+/** Nothing fed: for testing a job that has not been switched on yet. */
+function deadCopy(i: Installation): Installation {
+  let o = i; for (const [id, d] of Object.entries(i.devices)) if (isOrigin(d.spec.type)) { o = setDevice(o, id, { on: false }); }
+  return o;
+}
+export const terminalInfo = (inst: Installation, t: TerminalRef) => { const [d, id] = splitRef(t), dev = inst.devices[d]; return dev ? terminalsOf(dev.spec).find(x => x.id === id) : undefined; };
+export { parseWireEnd };

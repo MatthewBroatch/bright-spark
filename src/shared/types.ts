@@ -188,7 +188,7 @@ export type SimEvent =
   | { kind: 'rcd-trip'; device: string; way?: string; leakageMa: number }
   | { kind: 'fuse-blown'; device: string; amps: number }
   | { kind: 'main-fuse-blown'; device: string; amps: number }
-  | { kind: 'bang'; at: TerminalRef; amps: number }             // sparks and smoke here
+  | { kind: 'bang'; at: TerminalRef; amps: number; cable?: string } // sparks and smoke here; `cable` = it happened inside that cable, `at` is its nearest terminal
   | { kind: 'cable-overheat'; cable: string; amps: number; capacity: number }
   | { kind: 'case-live'; device: string }
   | { kind: 'bulb-blown'; device: string };

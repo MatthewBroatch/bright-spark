@@ -1,0 +1,37 @@
+import { useEffect, useState } from 'react';
+import type { WiringLevel } from '../../shared/types';
+import { Board } from '../board/Board';
+import { board, useBoard } from '../board/boardStore';
+import { hasUpgrade, useGame } from '../state/game';
+import { sound } from '../audio/sound';
+import { starsFor } from '../state/progress';
+import { Bar } from '../common/ui';
+import { Sheet } from '../common/icons';
+import { Chat } from './Chat';
+import { Debrief } from './Debrief';
+import { EditButtons, JobSheet, MoBubble, PowerButton, Tester, Tools } from './Hud';
+
+export function WiringJob({ level }: { level: WiringLevel }) {
+  const [phase, setPhase] = useState<'chat' | 'work' | 'done'>(level.intro.length ? 'chat' : 'work'), [open, setOpen] = useState(false);
+  const s = useBoard(), go = useGame(g => g.go);
+  useEffect(() => { board.load(level); if (hasUpgrade('radio')) sound.loop('radio', true); return () => { board.unload(); sound.loop('radio', false); }; }, [level]);
+  const all = s.results && s.shown >= s.results.length;
+  useEffect(() => { if (s.phase === 'results' && all) { const t = setTimeout(() => setOpen(true), 1500); return () => clearTimeout(t); } if (s.phase !== 'results') setOpen(false); }, [s.phase, all]);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (phase !== 'work') return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) board.redo(); else board.undo(); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); board.redo(); } else if ((e.key === 'Delete' || e.key === 'Backspace') && useBoard.getState().wireSel) board.snip(useBoard.getState().wireSel!); else if (e.key === 'Escape') { const b = useBoard.getState(); if (b.picked || b.wireSel) board.pick(null); else setOpen(false); } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [phase]);
+  const opt = level.goals.filter(g => g.optional), passed = new Set((s.results ?? []).filter(r => r.pass).map(r => r.id));
+  const freeHints = hasUpgrade('flask') ? 1 : 0, clean = s.bangs === 0 && s.shocks === 0 && s.hints <= freeHints && !s.showedMe;
+  const neat = opt.every(g => passed.has(g.id));
+  const stars = (starsFor({ requiredPass: true, clean, optionalPass: neat }) || 1) as 1 | 2 | 3;
+  const missed = [s.bangs && (s.bangs > 1 ? `${s.bangs} bangs` : 'one bang'), s.shocks && 'a shock', s.hints > freeHints && 'hints taken', s.showedMe && 'Mo did it'].filter(Boolean).join(', ');
+  const ticks = s.results ? s.results.slice(0, s.shown).filter(r => r.pass).length : 0;
+  if (s.level !== level) return null;
+  return <div className="job">
+    <Bar title={level.title} sub={level.address} onBack={() => go({ at: 'street' })}><button className="btn small sheetchip" aria-expanded={open} onClick={() => { sound.tick(); setOpen(!open); }}><Sheet /> {ticks}/{level.goals.length}</button></Bar>
+    <Board><MoBubble /><Tester /></Board>
+    <JobSheet open={open} close={() => setOpen(false)} finish={() => { sound.loop('hum', false); setPhase('done'); }} />
+    <div className="tray"><Tools /><EditButtons /><PowerButton /></div>
+    {phase === 'chat' && <Chat lines={level.intro} title={level.title} sub={level.address} end="Get to work" done={() => setPhase('work')} />}
+    {phase === 'done' && <Debrief level={level} stars={stars} met={[true, clean, neat]} hints={s.hints - freeHints > 0 ? s.hints - freeHints : 0} again={() => { board.load(level); setPhase('work'); }}
+      reasons={['It works and it’s safe', clean ? 'No bangs, shocks or hints' : `No bangs, shocks or hints (${missed})`, opt.length ? 'All the neat extras' : 'Clean and tidy']} />}
+  </div>;
+}
