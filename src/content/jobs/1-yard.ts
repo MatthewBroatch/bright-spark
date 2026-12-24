@@ -45,9 +45,9 @@ export const firstLight: WiringLevel = {
     'Battery + to the switch, the other side of the switch to the bulb, the other side of the bulb to battery −.',
   ],
   coach: [
-    { text: 'Drag a wire from the battery’s + to the left side of the switch. Or tap one, then the other.', point: 'bat.+', until: { wired: ['bat.+', 'sw.A'] } },
-    { text: 'Now carry on: right side of the switch to the bulb.', point: 'sw.B', until: { wired: ['sw.B', 'bulb.A'] } },
-    { text: 'It’s got out. Now it has to get home. Other side of the bulb, back to battery −.', point: 'bulb.B', until: { wired: ['bulb.B', 'bat.-'] } },
+    { text: 'Drag a wire from the battery’s + to the left side of the switch. Or tap one, then the other.', point: 'bat.+', until: { wired: ['bat.+', 'sw'] } },
+    { text: 'Now carry on: right side of the switch to the bulb.', point: 'sw.B', until: { wired: ['sw', 'bulb'] } },
+    { text: 'It’s got out. Now it has to get home. Other side of the bulb, back to battery −.', point: 'bulb.B', until: { wired: ['bulb', 'bat.-'] } },
     { text: 'That’s a loop. Connect it and see.', until: { action: 'power-on' } },
   ],
   solution: { wires: [

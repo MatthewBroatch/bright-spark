@@ -12,7 +12,7 @@ import { board, useBoard } from './boardStore';
 import { markOf, markSize } from './marks';
 import { termWords } from './termWords';
 import { DeviceArt, DeviceLabel } from './devices';
-import { isWireEnd, parseWireEnd, roomAt } from './edit';
+import { coachPoint, isWireEnd, parseWireEnd, roomAt } from './edit';
 import { Arcs, FxLayer } from './FxLayer';
 import { layoutOf, loadSpot, offsetPoints, polar, roundedPath, splitCurve, splitRef, terminalPos, wireCurve, type EndRef, type Pt } from './layout';
 import { engine } from '../engine';
@@ -96,7 +96,7 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
     const x0 = Math.min(...b.map(q => q[0])), y0 = Math.min(...b.map(q => q[1])), x1 = Math.max(...b.map(q => q[2])), y1 = Math.max(...b.map(q => q[3]));
     return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, k: Math.min(0.95, Math.max(0.27, Math.min(size.w / (x1 - x0 + 120), size.h / (y1 - y0 + 100)))) };
   };
-  const coachAt = useMemo(() => pointOf(level.coach?.[s.coach]?.point, model, inst.devices), [level, s.coach, model, inst.devices]);
+  const coachRef = coachPoint(level.coach?.[s.coach], inst), coachAt = useMemo(() => pointOf(coachRef, model, inst.devices), [coachRef, model, inst.devices]);
   useLayoutEffect(() => {
     // Not measured yet: a view worked out now would be for the wrong size, and would stick.
     const el = box.current!; if (Math.abs(size.w - el.clientWidth) > 1 && el.clientWidth >= 80) return;
@@ -122,7 +122,7 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
     } else if (s.phase === 'wiring' && was.current) { const back = was.current; was.current = null; glideTo(() => (s.mark ? showing(back, s.mark) : back)); }
   }, [s.phase]); // eslint-disable-line
   // Bring the coach's pointer on screen when it moves.
-  useEffect(() => { if (coachAt && !s.scene) reveal(coachAt); }, [s.coach]); // eslint-disable-line
+  useEffect(() => { if (coachAt && !s.scene) reveal(coachAt); }, [s.coach, coachRef]); // eslint-disable-line
   useEffect(() => { setTip(null); }, [s.phase, s.scene, s.tool, level]);
   // Ring round what a goal is unhappy about: make sure it's in the picture, now and after going back to the wiring.
   useEffect(() => { if (s.mark && !s.scene && !phone) reveal(s.mark); }, [s.mark]); // eslint-disable-line

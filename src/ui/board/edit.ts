@@ -73,12 +73,21 @@ export const isBang = (e: SimEvent) => e.kind === 'bang' || e.kind === 'main-fus
 export function coachMet(u: CoachUntil, inst: Installation, log: Action[], switched: ReadonlySet<string>, goals: () => GoalResult[], isolation: () => IsolationReport): boolean {
   if (u === 'tap') return false;
   if ('landed' in u) return !!inst.landings[u.landed];
-  if ('wired' in u) { const [a, b] = u.wired; return Object.values(inst.wires).some(w => (w.from === a && w.to === b) || (w.from === b && w.to === a)); }
+  if ('land' in u) return !nextToLand(u, inst);
+  if ('atLeast' in u) return (inst.cables[u.atLeast[0]]?.csa ?? 0) >= u.atLeast[1];
+  if ('wired' in u) { const [a, b] = u.wired, is = (t: string, want: string) => t === want || t.startsWith(`${want}.`); return Object.values(inst.wires).some(w => (is(w.from, a) && is(w.to, b)) || (is(w.from, b) && is(w.to, a))); }
   if ('action' in u) return log.some(a => a.t === u.action);
   if ('switched' in u) return switched.has(u.switched);
   if ('isolation' in u) return !!isolation().steps.find(s => s.id === u.isolation)?.done;
   return goals().some(g => g.id === u.goal && g.pass);
 }
+
+/** The first wire of the step that isn't on its device yet. Which screw is left to the goals to judge. */
+const nextToLand = (u: { land: Array<[string, string]> }, inst: Installation) => u.land.find(([end, t]) => splitRef(inst.landings[end] ?? '')[0] !== splitRef(t)[0]);
+/** Where Mo is pointing right now. */
+export const coachPoint = (c: { point?: string; until: CoachUntil } | undefined, inst: Installation) => (c && typeof c.until === 'object' && 'land' in c.until ? nextToLand(c.until, inst)?.[1] : undefined) ?? c?.point;
+/** Steps about joining things up: these can be done another way round and still be right. */
+export const isJoining = (u: CoachUntil) => typeof u === 'object' && ('landed' in u || 'land' in u || 'wired' in u);
 
 /** The steps from here to the reference answer, so Mo can do it one wire at a time. */
 export function answerSteps(from: Installation, to: Installation): Array<(i: Installation) => Installation> {

@@ -64,6 +64,7 @@ export const plugTop: WiringLevel = {
     { text: 'Blue is neutral, the way home. Bottom left, marked N.', point: 'plug.N', until: { landed: 'flex:0:N' } },
     { text: 'Green and yellow is earth. Top pin. It’s the longest pin, so it goes in first and comes out last.', point: 'plug.E', until: { landed: 'flex:0:E' } },
     { text: 'Now the fuse. How many watts does the lamp’s label say? Divide by 230 for the amps. Then tap the fuse and pick the smallest that copes.', point: 'lamp', until: { goal: 'fuse' } },
+    { text: 'That’s a plug. Put it in and see.', until: { action: 'power-on' } },
   ],
   solution: { landings: ends('flex', 0, on('plug')), fuses: { plug: 3 } },
 };
@@ -145,8 +146,10 @@ export const theBoard: WiringLevel = {
     { text: 'Meter tails first: the two fat wires from the meter. Brown goes here, on L. That’s the power coming in.', point: 'cu.IN.L', until: { landed: 'tails:1:L' } },
     { text: 'And blue beside it, on N. That’s the way back. Everything in the house runs through these two.', point: 'cu.IN.N', until: { landed: 'tails:1:N' } },
     { text: 'Now the thick stripy one, tagged Main earth. It goes on the earth bar, the brass strip with the upside-down tree.', point: 'cu.IN.E', until: { landed: 'main:1:E' } },
-    { text: 'Hall light next. Brown on the Lights breaker, blue on the N screw just above it, bare wire on the earth bar.', point: 'cu.W1.L', until: { landed: 'lights:0:N' } },
-    { text: 'Sockets the same way. Then their breaker: enough amps for the kettle’s 2,800 watts, but no more than its cable’s tag says. The 2.5 mm² is how thick the copper is. Tap the number.', point: 'cu.W2.L', until: { goal: 'power' } },
+    { text: 'Hall light next. Brown on the Lights breaker, blue on the N screw just above it, bare wire on the earth bar.', until: { land: [['lights:0:L', 'cu.W1.L'], ['lights:0:N', 'cu.W1.N'], ['lights:0:E', 'cu.W1.E']] } },
+    { text: 'Sockets the same way, on the breaker marked Sockets. Brown, then blue just above it, then the bare wire.', until: { land: [['power:0:L', 'cu.W2.L'], ['power:0:N', 'cu.W2.N'], ['power:0:E', 'cu.W2.E']] } },
+    { text: 'Now that breaker’s number. Enough amps for the kettle’s 2,800 watts, but no more than its cable’s tag says. The 2.5 mm² is how thick the copper is. Tap the number.', point: 'cu.W2.L', until: { goal: 'power' } },
+    { text: 'That’s a whole house on one board. Power on.', until: { action: 'power-on' } },
   ],
   solution: {
     landings: { 'tails:1:L': 'cu.IN.L', 'tails:1:N': 'cu.IN.N', 'main:1:E': 'cu.IN.E', ...ends('lights', 0, way('W1')), ...ends('power', 0, way('W2')) },
@@ -220,8 +223,8 @@ export const deadCertain: WiringLevel = {
     { text: 'Test the old socket with the two pointed probes: one on L, one on N. Lit? It’s live, and that label’s a liar. Switch breakers off one at a time until it goes dark.', point: 'old.L', until: { isolation: 'off' } },
     { text: 'Padlock the breaker that made the socket go dark. Not sure which? Main switch on, then try them one at a time. That tester may have just saved your life.', until: { isolation: 'lock' } },
     ...deadCoach('old'),
-    { text: 'That’s proved dead. Now, and only now, hands in. Move all three wires to the new socket: brown to L, blue to N, bare to earth.', point: 'new', until: { goal: 'polarity' } },
-    { text: 'And the bare wire on the new socket’s earth, the upside-down tree. Then switch on and test it.', point: 'new.E', until: { goal: 'inspection' } },
+    { text: 'That’s proved dead. Now, and only now, hands in. Move all three wires to the new socket: brown to L, blue to N, bare to earth.', until: { land: [['feed:1:L', 'new.L'], ['feed:1:N', 'new.N'], ['feed:1:E', 'new.E']] } },
+    { text: 'All three across. Now switch on and test it.', until: { action: 'power-on' } },
   ],
   solution: { landings: ends('feed', 1, on('new')), log: isolate('W1', 'old') },
 };

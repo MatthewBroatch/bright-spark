@@ -4,7 +4,7 @@ import { SWITCH_TYPES } from '../../shared/devices';
 import type { Action, Csa, Line, GoalResult, Installation, Instrument, Reading, SimEvent, Solution, TerminalRef, WireColour, WiringLevel } from '../../shared/types';
 import { sound } from '../audio/sound';
 import { reducedMotion, useGame } from '../state/game';
-import { addWire, answerSteps, applyStep, coachMet, endAt, endLocked, energised, energiseSteps, goalDevices, isBang, isOrigin, isWireEnd, landEnd, otherEnd, parseWireEnd, restoreWiring, roomAt, setDevice, setWay, switchSteps } from './edit';
+import { addWire, answerSteps, applyStep, coachMet, endAt, isJoining, endLocked, energised, energiseSteps, goalDevices, isBang, isOrigin, isWireEnd, landEnd, otherEnd, parseWireEnd, restoreWiring, roomAt, setDevice, setWay, switchSteps } from './edit';
 import { MO_DEAD, MO_POINT, moOnEvents, moOnResults, moOnShock, moOnSlip, type Said } from './moSays';
 import { isolationNow } from '../job/isolationNow';
 import { wantsIsolation, whyNot } from '../job/isolationTalk';
@@ -155,6 +155,11 @@ const goalsNow = () => engine.checkGoals(get().level, energised(get().inst), get
 function advanceCoach() {
   const s = get(), list = s.level.coach ?? []; let i = s.coach;
   while (i < list.length && coachMet(list[i].until, s.inst, s.log, s.switched, goalsNow, () => isolationNow(s.level, s.log).report)) i++;
+  // Wired another way that works just as well? Then Mo has nothing left to say about it.
+  if (i < list.length && isJoining(list[i].until)) {
+    const opt = new Set(s.level.goals.filter(g => g.optional).map(g => g.id));
+    if (goalsNow().every(r => r.pass || opt.has(r.id))) { const last = list.length - 1; i = i <= last && JSON.stringify(list[last].until) === '{"action":"power-on"}' ? last : list.length; }
+  }
   // Hands in too early, or switched back on, undoes the testing: go back to the first step that needs doing again.
   if (i < list.length) { const back = list.findIndex((c, k) => k < i && typeof c.until === 'object' && 'isolation' in c.until && !coachMet(c.until, s.inst, s.log, s.switched, goalsNow, () => isolationNow(s.level, s.log).report)); if (back >= 0) i = back; }
   if (i !== s.coach) { set({ coach: i }); }

@@ -69,7 +69,9 @@ export const oneWay: WiringLevel = {
     { text: 'The feed’s blue is a true neutral, so it goes to N.', point: 'rose.N', until: { landed: 'feed:1:N' } },
     { text: 'Now the switch cable. Its brown goes to Loop as well, to carry power down to the switch.', point: 'rose.LOOP', until: { landed: 'drop:0:L' } },
     { text: 'And its blue comes back from the switch. Not neutral! That’s the switched live, so it goes on L.', point: 'rose.SL', until: { landed: 'drop:0:N' } },
-    { text: 'Bare wires go on the upside-down tree, same as ever. Then do the switch: brown in on COM, blue out on L1.', point: 'sw.COM', until: { landed: 'drop:1:L' } },
+    { text: 'Both bare wires go on the upside-down tree, same as ever.', until: { land: [['feed:1:E', 'rose.E'], ['drop:0:E', 'rose.E']] } },
+    { text: 'Now the switch. Brown in on COM, blue out on L1, and the bare one on its tree.', until: { land: [['drop:1:L', 'sw.COM'], ['drop:1:N', 'sw.L1'], ['drop:1:E', 'sw.E']] } },
+    { text: 'That’s every wire home. There’s a star in sleeving those blues brown. Then power on.', until: { action: 'power-on' } },
   ],
   solution: {
     landings: { ...ends('feed', 1, on('rose', 'LOOP')), ...ends('drop', 0, on('rose', 'LOOP', 'SL')), ...ends('drop', 1, on('sw', 'COM', 'L1')) },
@@ -222,8 +224,12 @@ export const stairs: WiringLevel = {
   ],
   coach: [
     { text: 'Power comes down from the rose on brown. Put it on COM, where the roads begin.', point: 'sw1.COM', until: { landed: 'drop:1:L' } },
-    { text: 'Now the two roads. Brown and black in the three-core go to L1 and L2 here. Then do the same at the top.', point: 'sw1.L1', until: { landed: 'strap:1:K' } },
-    { text: 'The top switch’s COM is where the power for the light comes out. Grey brings it back down, and the connector passes it on to the rose’s blue.', point: 'join.C', until: { landed: 'drop:1:N' } },
+    { text: 'Now the two roads, still at the bottom switch. In the cable tagged To the top switch, brown goes on L1 and black on L2.', until: { land: [['strap:0:B', 'sw1.L1'], ['strap:0:K', 'sw1.L2']] } },
+    { text: 'Up to the top switch, and the other end of that cable. Same again: brown on L1, black on L2.', until: { land: [['strap:1:B', 'sw2.L1'], ['strap:1:K', 'sw2.L2']] } },
+    { text: 'Grey goes on COM up here. Whichever road the power took, this is where it comes out for the light.', until: { land: [['strap:1:G', 'sw2.COM']] } },
+    { text: 'Grey brings it back down. Join its bottom end to the rose’s blue in the connector, the little block with orange levers.', until: { land: [['strap:0:G', 'join.C'], ['drop:1:N', 'join.C']] } },
+    { text: 'Last, the bare wires, on the upside-down trees. Two at the bottom switch, one at the top.', until: { land: [['drop:1:E', 'sw1.E'], ['strap:0:E', 'sw1.E'], ['strap:1:E', 'sw2.E']] } },
+    { text: 'That’s every wire home. There’s a star in sleeving that blue brown. Then power on.', until: { action: 'power-on' } },
   ],
   solution: {
     landings: {

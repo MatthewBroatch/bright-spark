@@ -378,7 +378,14 @@ export interface WiringLevel extends LevelBase {
 }
 
 export type CoachUntil =
-  | { landed: CoreEndRef } | { wired: [TerminalRef, TerminalRef] } | { action: Action['t'] }
+  | { landed: CoreEndRef }
+  /** One or more wires to move, each with where it goes. The pointer moves along to the next one still to do. */
+  | { land: Array<[CoreEndRef, TerminalRef]> }
+  /** Joined by a wire, either way round. A device id on its own means any of its terminals. */
+  | { wired: [string, string] }
+  /** That cable has been swapped for at least this size. */
+  | { atLeast: [string, Csa] }
+  | { action: Action['t'] }
   | { switched: string } | { goal: string }
   /** That step of safe isolation is done, as things stand now. */
   | { isolation: IsolationReport['steps'][number]['id'] } | 'tap';

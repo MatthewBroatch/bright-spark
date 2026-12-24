@@ -267,8 +267,8 @@ describe('references', () => {
       case 'joined': term(g.a); term(g.b); break;
       case 'isolated-by': dev(g.device); dev(g.switch); break;
     }
-    const until = (u: CoachUntil) => { if (u === 'tap') return; if ('landed' in u) end(u.landed); if ('wired' in u) u.wired.forEach(term); if ('switched' in u) way(u.switched); if ('goal' in u) expect(l.goals.map(g => g.id)).toContain(u.goal); if ('isolation' in u) expect(l.startsLive, 'only a live job has anything to isolate').toBe(true); };
-    for (const c of l.coach ?? []) { until(c.until); if (c.point) expect([...terms, ...devs, ...ends, ...l.cables.map(x => x.id)], c.point).toContain(c.point); }
+    const until = (u: CoachUntil) => { if (u === 'tap') return; if ('landed' in u) end(u.landed); if ('land' in u) for (const [e, t] of u.land) { end(e); term(t); expect(l.solution.landings?.[e], e).toBe(t); } if ('atLeast' in u) expect(l.solution.csa?.[u.atLeast[0]]).toBe(u.atLeast[1]); if ('wired' in u) for (const t of u.wired) expect([...terms, ...devs]).toContain(t); if ('switched' in u) way(u.switched); if ('goal' in u) expect(l.goals.map(g => g.id)).toContain(u.goal); if ('isolation' in u) expect(l.startsLive, 'only a live job has anything to isolate').toBe(true); };
+    for (const c of l.coach ?? []) { until(c.until); if (c.until !== 'tap' && 'landed' in c.until) expect(c.point, 'points at the screw it is waiting for').toBe(l.solution.landings?.[c.until.landed]); if (c.point) expect([...terms, ...devs, ...ends, ...l.cables.map(x => x.id)], c.point).toContain(c.point); }
     expect(l.hints).toHaveLength(3);
   });
   it('hotspots, slots and drawings exist', () => {
@@ -367,12 +367,13 @@ function follow(l: WiringLevel, first: Action[]) {
     log.push(a.t === 'measure' ? { ...a, value: engine.measure(inst, a.instrument, a.a, a.b).value } : a);
   };
   const goal = (id: string) => engine.checkGoals(l, inst, log).some(g => g.id === id && g.pass);
-  const met = (u: CoachUntil) => u !== 'tap' && ('isolation' in u ? engine.isolation(l, log).steps.find(s => s.id === u.isolation)!.done : 'action' in u ? log.some(a => a.t === u.action) : 'landed' in u ? !!inst.landings[u.landed] : 'goal' in u && goal(u.goal));
+  const met = (u: CoachUntil) => u !== 'tap' && ('isolation' in u ? engine.isolation(l, log).steps.find(s => s.id === u.isolation)!.done : 'action' in u ? log.some(a => a.t === u.action) : 'landed' in u ? !!inst.landings[u.landed] : 'land' in u ? u.land.every(([e, t]) => inst.landings[e] === t) : 'goal' in u && goal(u.goal));
   const right = l.solution.log?.find(a => a.t === 'way')?.way ?? 'W1', pairs = { 'dead-ln': ['L', 'N'], 'dead-le': ['L', 'E'], 'dead-ne': ['N', 'E'] } as Record<string, string[]>;
   const land = (end: string) => { act({ t: 'touch', ref: end }); inst.landings[end] = answer.inst.landings[end]; };
   for (const c of l.coach!) {
     const u = c.until; if (met(u) || u === 'tap') continue; shown.push(c.text);
-    if ('action' in u) act(first.find(a => a.t === u.action)!);
+    if ('action' in u) act(u.action === 'power-on' ? { t: 'power-on' } : first.find(a => a.t === u.action)!);
+    else if ('land' in u) u.land.forEach(([e]) => land(e));
     else if ('landed' in u) land(u.landed);
     else if ('goal' in u) { const m = l.solution.log?.find(a => a.t === 'measure' && a.instrument === l.goals.flatMap(g => g.id === u.goal && g.kind === 'measure' ? [g.instrument] : [])[0]); if (m) act(m); else Object.keys(l.solution.landings ?? {}).forEach(land); }
     else if ('isolation' in u) {
@@ -399,7 +400,7 @@ describe('doing what the coach says', () => {
     expect(asks).not.toContainEqual({ action: 'touch' }); expect(asks).not.toContainEqual({ action: 'measure' });
   });
   it('Dead Certain lets you find the label is a liar, and skips that if you guessed right', () => {
-    const l = level('dead-certain'), a = follow(l, wrong).shown.length, b = follow(l, spotOn).shown.length; expect(a).toBe(l.coach!.length - 1); expect(b).toBe(a - 2);
+    const l = level('dead-certain'), a = follow(l, wrong).shown.length, b = follow(l, spotOn).shown.length; expect(a).toBe(l.coach!.length); expect(b).toBe(a - 2);
   });
 });
 

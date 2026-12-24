@@ -204,7 +204,8 @@ export const showerPower: WiringLevel = {
   ],
   coach: [
     { text: 'Sum first. 9.5 kilowatts is 9,500 watts. How many amps is that at 230 volts? Then tap the breaker’s number and pick one that carries it.', point: 'cu', until: 'tap' },
-    { text: 'Now the cable. It has to carry at least what the breaker does. My notebook says what each size is good for. Tap a cable to swap it, and do both lengths.', point: 'c1', until: { goal: 'size' } },
+    { text: 'Now the cable. It has to carry at least what the breaker does. My notebook says what each size is good for. Tap this one to swap it.', point: 'c1', until: { atLeast: ['c1', 6] } },
+    { text: 'And the second length, from the isolator to the shower. Same current, same size.', point: 'c2', until: { goal: 'size' } },
   ],
   solution: {
     landings: { ...ends('c1', 0, way('W1')), ...ends('c1', 1, on('iso', 'IN.L', 'IN.N')), ...ends('c2', 0, on('iso', 'OUT.L', 'OUT.N')) },
