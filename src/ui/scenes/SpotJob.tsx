@@ -6,7 +6,7 @@ import { useGame, boss } from '../state/game';
 import { Portrait } from '../portraits/Portrait';
 import { Bar } from '../common/ui';
 import { Tick } from '../common/icons';
-import { Chat } from '../job/Chat';
+import { Intro } from '../job/Intro';
 import { Debrief } from '../job/Debrief';
 import { Front, Room, ROOM, spotsFor } from './spots';
 
@@ -44,7 +44,7 @@ export function SpotJob({ level }: { level: SpotLevel }) {
     {(hz || rh) && <div className="veil lowveil" onClick={() => setCard(null)}><div className="card pad found" role="dialog" aria-label={hz ? hz.title : 'That one’s fine'} onClick={e => e.stopPropagation()}>
       <div className="face"><Portrait who={boss} mood={hz ? 'proud' : 'cheeky'} /></div><div><h2>{hz ? hz.title : 'That one’s fine'}</h2><p>{hz ? hz.why : rh!.why}</p>{hz && <p className="fixit"><b>Put it right:</b> {hz.fix}</p>}</div>
       <button className="btn go" autoFocus onClick={() => { sound.tick(); setCard(null); }}>{hz && all ? 'All done' : 'Keep looking'}</button></div></div>}
-    {phase === 'chat' && <Chat lines={level.intro} title={level.title} sub={level.address} end="Have a look round" done={() => setPhase('look')} />}
+    {phase === 'chat' && <Intro level={level} end="Have a look round" done={() => setPhase('look')} />}
     {phase === 'done' && <Debrief level={level} stars={stars as 1 | 2 | 3} hints={hints} again={again} reasons={['Found every hazard', quick ? 'Inside the time, no pointers' : 'Inside the time, without a pointer', 'Left the safe things alone']} />}
   </div>;
 }

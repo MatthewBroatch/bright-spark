@@ -15,11 +15,11 @@ const arc = (a0: number, a1: number, r: number, cx = 0, cy = 0) => { const p = p
 export function Knob({ name, sub, unit, range, value, set, locked, big }: { name: string; sub?: string; unit: string; range: LabRange; value: number; set: (v: number) => void; locked?: boolean; big?: boolean }) {
   const el = useRef<HTMLDivElement>(null), held = useRef<{ a: number; raw: number } | null>(null), now = useRef(value); now.current = value;
   const step = range.step ?? (range.max - range.min) / 100, nudge = Math.max(step, (range.max - range.min) / 20), f = (value - range.min) / (range.max - range.min || 1), a = -140 + 280 * f;
-  const put = (raw: number) => { const v = snap(raw, range); if (v !== now.current) { now.current = v; sound.hover(); set(v); } };
+  const put = (raw: number) => { if (locked) return; const v = snap(raw, range); if (v !== now.current) { now.current = v; sound.hover(); set(v); } };
   const angle = (e: RPE) => { const r = el.current!.getBoundingClientRect(); return Math.atan2(e.clientX - r.left - r.width / 2, -(e.clientY - r.top - r.height / 2)) * 180 / Math.PI; };
   const down = (e: RPE) => { if (locked || e.button > 0) return; try { el.current!.setPointerCapture(e.pointerId); } catch { /* gone already */ } sound.pick(); held.current = { a: angle(e), raw: value }; };
   const move = (e: RPE) => { const h = held.current; if (!h) return; const n = angle(e); let d = n - h.a; if (d > 180) d -= 360; if (d < -180) d += 360; h.a = n; h.raw = clamp(h.raw + d / 280 * (range.max - range.min), range.min, range.max); put(h.raw); };
-  const key = (e: KeyboardEvent) => { const by = { ArrowUp: step, ArrowRight: step, ArrowDown: -step, ArrowLeft: -step, PageUp: nudge * 2, PageDown: -nudge * 2 }[e.key]; if (e.key === 'Home') put(range.min); else if (e.key === 'End') put(range.max); else if (by) put(value + by); else return; e.preventDefault(); };
+  const key = (e: KeyboardEvent) => { if (locked) return; const by = { ArrowUp: step, ArrowRight: step, ArrowDown: -step, ArrowLeft: -step, PageUp: nudge * 2, PageDown: -nudge * 2 }[e.key]; if (e.key === 'Home') put(range.min); else if (e.key === 'End') put(range.max); else if (by) put(value + by); else return; e.preventDefault(); };
   useEffect(() => { const n = el.current!; const w = (e: WheelEvent) => { if (locked) return; e.preventDefault(); put(now.current - Math.sign(e.deltaY) * step * 2); }; n.addEventListener('wheel', w, { passive: false }); return () => n.removeEventListener('wheel', w); }); // eslint-disable-line
   return <div className={`knob${big ? ' big' : ''}${locked ? ' taped' : ''}`}>
     <div className="knobname"><b>{name}</b>{sub && <span>{sub}</span>}</div>

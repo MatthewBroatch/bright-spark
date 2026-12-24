@@ -6,11 +6,13 @@ import { sound } from '../audio/sound';
 import { reducedMotion, useGame } from '../state/game';
 import { addWire, answerSteps, applyStep, coachMet, endAt, endLocked, energised, energiseSteps, goalDevices, isBang, isOrigin, isWireEnd, landEnd, otherEnd, parseWireEnd, restoreWiring, roomAt, setDevice, setWay, switchSteps } from './edit';
 import { moOnEvents, moOnResults, moOnShock, type Said } from './moSays';
-import { parseEnd, sheathPoints, splitRef, terminalPos, type EndRef, type Pt } from './layout';
+import type { Trace } from './trace';
+import { nearestT } from './pick';
+import { curvePath, parseEnd, sheathPoints, splitCurve, splitRef, terminalPos, wireCurve, type EndRef, type Pt } from './layout';
 
-export type Tool = { t: 'hand' } | { t: 'reel'; i: number } | { t: 'sleeve'; colour: WireColour } | { t: 'lock' } | { t: 'accuse' };
+export type Tool = { t: 'hand' } | { t: 'snips' } | { t: 'reel'; i: number } | { t: 'sleeve'; colour: WireColour } | { t: 'lock' } | { t: 'accuse' };
 export type Picked = { kind: 'end'; ref: EndRef } | { kind: 'term'; ref: TerminalRef } | null;
-export interface Fx { id: number; kind: 'bang' | 'trip' | 'pop' | 'smoke' | 'arc' | 'spark' | 'shock' | 'cheer'; at: Pt; cable?: string; device?: string }
+export interface Fx { id: number; kind: 'bang' | 'trip' | 'pop' | 'smoke' | 'arc' | 'spark' | 'shock' | 'cheer' | 'snip'; at: Pt; cable?: string; device?: string; /** the two halves of a cut wire, each drawn from its own terminal */ halves?: Array<{ from: Pt; d: string; colour: WireColour; csa: number }> }
 export type Phase = 'wiring' | 'sequence' | 'results' | 'live';
 
 export interface BoardState {
@@ -27,7 +29,11 @@ export interface BoardState {
   fx: Fx[]; jolt: number; flash: number; flow: boolean;
   instrument: Instrument | null; probes: { a: TerminalRef | null; b: TerminalRef | null }; reading: Reading | null; proved: boolean;
   coach: number; switched: Set<string>; animating: boolean; warm: Set<string>;
+  /** Phones only: a scene the camera is running, and what it needs on the board. */
+  scene: 'tour' | 'run' | 'hold' | null; trace: Trace | null; caption: string | null; mark: Pt | null; held: Held | null;
 }
+/** Why the power run ended early, in Mo's words. */
+export interface Held { title: string; text: string; goal?: string; hint?: string; done: number; total: number; mood: Said['mood'] }
 const nullLevel = { id: '', kind: 'wiring', chapter: '', title: '', address: '', learn: '', intro: [], debrief: '', unlocks: [], pay: 0, board: { w: 1200, h: 760, scene: 'bench' }, devices: [], cables: [], goals: [], hints: [], solution: {} } as unknown as WiringLevel;
 const empty: Installation = { devices: {}, cables: {}, landings: {}, sleeves: {}, wires: {}, faults: [] };
 
@@ -36,6 +42,7 @@ const init = (level: WiringLevel, sandbox: boolean, inst?: Installation): BoardS
   log: [], undo: [], redo: [], tool: level.wirePalette?.length && !level.cables.length ? { t: 'reel', i: 0 } : { t: 'hand' }, picked: null, wireSel: null,
   results: null, shown: 0, guest: null, peek: 0, said: null, toast: null, bangs: 0, shocks: 0, hints: 0, showedMe: false, fx: [], jolt: 0, flash: 0, flow: false,
   instrument: null, probes: { a: null, b: null }, reading: null, proved: false, coach: 0, switched: new Set(), animating: false, warm: new Set(),
+  scene: null, trace: null, caption: null, mark: null, held: null,
 });
 
 export const useBoard = create<BoardState>(() => init(nullLevel, false));
@@ -73,13 +80,9 @@ async function react(kind: Moment | null, me: number) {
   if (run === me) set({ guest: null });
 }
 
-/** Acts out what just happened, in order. */
-async function playEvents(events: SimEvent[], settled: Installation, me: number) {
-  if (!events.length) { set({ inst: settled }); return; }
-  const calm = reducedMotion(); let bang = false;
-  for (const e of events) {
-    if (run !== me) return;
-    const i = get().inst;
+/** Acts out one thing that just happened. */
+async function playEvent(e: SimEvent) {
+    const i = get().inst, calm = reducedMotion();
     switch (e.kind) {
       case 'bang': sound.bang(); addFx({ kind: 'bang', at: (e.cable && midCable(i, e.cable)) || termAt(i, e.at) }, 2600); set(s => ({ jolt: s.jolt + 1, flash: calm ? s.flash : s.flash + 1 })); await wait(520); break;
       case 'mcb-trip': sound.trip(); set({ inst: setWay(i, e.device, e.way, { on: false, tripped: true }) }); addFx({ kind: 'trip', at: termAt(i, `${e.device}.${e.way}.L`) }); await wait(480); break;
@@ -90,10 +93,14 @@ async function playEvents(events: SimEvent[], settled: Installation, me: number)
       case 'case-live': sound.crackle(); addFx({ kind: 'arc', at: devAt(i, e.device), device: e.device }, 2200); await wait(900); break;
       case 'bulb-blown': sound.fuse(); set({ inst: setDevice(i, e.device, { blown: true }) }); addFx({ kind: 'pop', at: devAt(i, e.device) }); await wait(620); break;
     }
-    if (isBang(e)) bang = true;
-  }
+}
+const countBang = (events: SimEvent[]) => { const bang = events.some(isBang); if (bang) { set(s => ({ bangs: s.bangs + 1 })); useGame.getState().countBang(); } return bang; };
+/** Acts out what just happened, in order. */
+async function playEvents(events: SimEvent[], settled: Installation, me: number) {
+  if (!events.length) { set({ inst: settled }); return; }
+  for (const e of events) { if (run !== me) return; await playEvent(e); }
   if (run !== me) return;
-  if (bang) { set(s => ({ bangs: s.bangs + 1 })); useGame.getState().countBang(); }
+  const bang = countBang(events);
   set({ inst: settled });
   if (bang) { const n = get().peek + 1; set({ peek: n }); setTimeout(() => { if (get().peek === n) set({ peek: 0 }); }, 3800); }
   await react(momentOf(events), me); if (run !== me) return;
@@ -110,10 +117,10 @@ async function resolve(me = run): Promise<void> {
   set({ sol: s, inst: s.settled });
 }
 
-function edit(next: Installation, touched?: string) {
+function edit(next: Installation, touched?: string, join = false) {
   const s = get();
   if (next === s.inst) return;
-  set({ inst: next, undo: [...s.undo.slice(-60), s.inst], redo: [], results: s.phase === 'results' ? null : s.results });
+  set({ inst: next, undo: join ? s.undo : [...s.undo.slice(-60), s.inst], redo: [], results: s.phase === 'results' ? null : s.results });
   if (touched) logIt({ t: 'touch', ref: touched });
   if (s.powered) void resolve();
   advanceCoach();
@@ -136,12 +143,37 @@ function mayHandle(refs: Array<TerminalRef | null>): boolean {
   }
   return true;
 }
+/** A cut wire springs back to its two terminals. */
+function recoil(i: Installation, id: string, at?: Pt) {
+  const w = i.wires[id], a = w && terminalPos(i, w.from), b = w && terminalPos(i, w.to); if (!a || !b) return;
+  const c = wireCurve(a, a.a, b, b.a), t = Math.max(0.1, Math.min(0.9, at ? nearestT(c, at) : 0.5)), [l, r] = splitCurve(c, t), back = { a: r.d, b: r.c, c: r.b, d: r.a }, own = (k: typeof l, o: Pt) => curvePath({ a: { x: 0, y: 0 }, b: { x: k.b.x - o.x, y: k.b.y - o.y }, c: { x: k.c.x - o.x, y: k.c.y - o.y }, d: { x: k.d.x - o.x, y: k.d.y - o.y } });
+  addFx({ kind: 'snip', at: l.d, halves: [{ from: l.a, d: own(l, l.a), colour: w.colour, csa: w.csa }, { from: back.a, d: own(back, back.a), colour: w.colour, csa: w.csa }] }, 520);
+}
 function shock(at: TerminalRef) {
   sound.shock(); logIt({ t: 'shock', at });
   addFx({ kind: 'shock', at: termAt(get().inst, at) }, 900);
   set(s => ({ shocks: s.shocks + 1, jolt: s.jolt + 1, said: moOnShock(), guest: null, picked: null }));
   useGame.getState().countShock();
 }
+
+/** Where an event happens, for a camera to be looking at. */
+function eventAt(i: Installation, e: SimEvent): Pt {
+  switch (e.kind) {
+    case 'bang': return (e.cable && midCable(i, e.cable)) || termAt(i, e.at);
+    case 'mcb-trip': return termAt(i, `${e.device}.${e.way}.L`);
+    case 'rcd-trip': return e.way ? termAt(i, `${e.device}.${e.way}.L`) : devAt(i, e.device);
+    case 'cable-overheat': return midCable(i, e.cable) ?? { x: 0, y: 0 };
+    default: return devAt(i, e.device);
+  }
+}
+/** What the phone's power run borrows: the same events, sparks and counting, with a camera on them. */
+export const stage = {
+  begin: () => ++run, live: (me: number) => run === me, playEvent, countBang, eventAt, addFx, devAt, log: logIt, coach: () => advanceCoach(),
+  guest: (kind: Moment | null): Line | null => { const l = kind ? get().level.reactions?.[kind] : undefined; return l?.length ? l[turn++ % l.length] : null; },
+};
+let director: (() => Promise<void>) | null = null;
+/** On a phone the switch-on is a scene of its own, and this is who runs it. */
+export const setDirector = (f: typeof director) => { director = f; };
 
 export const board = {
   load(level: WiringLevel, sandbox = false, inst?: Installation) {
@@ -184,7 +216,18 @@ export const board = {
     set({ picked: null }); edit(addWire(s.inst, { from: a, to: b, colour: p.colour, csa: p.csa }), b); return true;
   },
   used(i: number) { const s = get(), p = s.level.wirePalette?.[i]; return p ? Object.values(s.inst.wires).filter(w => !w.locked && w.colour === p.colour && w.csa === p.csa).length : 0; },
-  snip(id: string) { const w = get().inst.wires[id]; if (!w || w.locked) return; if (!mayHandle([w.from, w.to])) return; sound.snip(); set({ wireSel: null }); edit(landEnd(get().inst, `${id}#0`, null), `${id}#0`); },
+  /**
+   * Cut a wire out, or let a cable's core go from its terminal: the cable itself is never harmed.
+   * `join` folds this cut into the last undo, so one swipe is one undo.
+   */
+  cut(id: string, at?: Pt, join = false): 'cut' | 'refused' | 'nothing' {
+    const s = get(), wire = s.inst.wires[id], ref: EndRef = wire ? `${id}#0` : id, on = endAt(s.inst, ref); if (!on) return 'nothing';
+    if (endLocked(s.inst, ref)) { sound.tickBad(); say({ text: 'Not that one. It’s made off and doing its job, so leave it be.', mood: 'worried' }); return 'refused'; }
+    if (!mayHandle([wire ? null : ref, on, endAt(s.inst, otherEnd(ref))])) return 'refused';
+    sound.snip(); if (wire) recoil(s.inst, id, at); else addFx({ kind: 'snip', at: at ?? termAt(s.inst, on) }, 520);
+    set({ wireSel: null, picked: null }); edit(landEnd(get().inst, ref, null), ref, join); return 'cut';
+  },
+  snip(id: string) { board.cut(id); },
   sleeve(e: EndRef, colour: WireColour) {
     const s = get(); if (isWireEnd(e)) { toast('That wire is already the right colour all the way along.'); return; }
     if (endLocked(s.inst, e)) { toast('That end is already made off. Leave it be.'); return; }
@@ -232,6 +275,7 @@ export const board = {
 
   async powerOn() {
     const s = get(); if (s.phase === 'sequence' || s.animating) return;
+    if (director && !s.sandbox) return director();
     const me = ++run, calm = reducedMotion();
     logIt({ t: 'power-on' });
     set({ phase: 'sequence', before: get().inst, results: null, shown: 0, picked: null, wireSel: null, said: null, guest: null, peek: 0, dim: true, powered: true, instrument: null, warm: new Set() });

@@ -6,7 +6,7 @@ import { boss, useGame } from '../state/game';
 import { Portrait } from '../portraits/Portrait';
 import { Bar } from '../common/ui';
 import { wrapText } from '../board/bits';
-import { Chat } from '../job/Chat';
+import { Intro } from '../job/Intro';
 import { Debrief } from '../job/Debrief';
 import { BACK, ItemArt, STAGE, ZONES } from './zones';
 
@@ -55,7 +55,7 @@ export function PlaceJob({ level }: { level: PlaceLevel }) {
     <div className="verdict" role="status"><div className="face"><Portrait who={boss} mood={say.mood} /></div><p key={say.n} className={say.mood === 'thinking' ? 'nope' : ''}>{say.text}</p>{done && <button className="btn go" autoFocus onClick={() => setPhase('done')}>Job done</button>}</div>
     {!done && <div className="parts" role="group" aria-label="Things to place">{left.map(i => <button key={i.id} className={`part${ghost?.id === i.id ? ' dragging' : ''}`} aria-pressed={sel === i.id} onPointerDown={e => down(e, i.id)} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={() => { if (swallow.current) return; sound.pick(); setSel(sel === i.id ? null : i.id); }}><Art item={i} />{i.label}</button>)}</div>}
     {G && <div className="dragghost" style={{ left: ghost!.x, top: ghost!.y }}><Art item={G} /></div>}
-    {phase === 'chat' && <Chat lines={level.intro} title={level.title} sub={level.address} end="Let’s have a look" done={() => setPhase('work')} />}
+    {phase === 'chat' && <Intro level={level} end="Let’s have a look" done={() => setPhase('work')} />}
     {phase === 'done' && <Debrief level={level} stars={stars as 1 | 2 | 3} hints={0} again={() => { setPlaced({}); setSlips({}); setSel(null); setPhase('work'); }} reasons={['Everything where it belongs', 'Two slips at most', 'Right first time, every time']} />}
   </div>;
 }

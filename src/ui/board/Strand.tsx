@@ -43,6 +43,7 @@ export const Strand = memo(function Strand(s: StrandProps) {
     <g ref={g} fill="none" strokeLinecap="round" opacity={s.faded ? 0.45 : 1} data-strand={s.id} pointerEvents="none">
       <path stroke="#3b1c13" strokeWidth={w + 2} opacity=".22" transform="translate(4 8)" />
       {loose && !s.picked && <path stroke="#fff" strokeWidth={w + 9} opacity=".8" />}
+      {s.hot && !s.picked && <path stroke="#fff94a" strokeWidth={w + 13} opacity=".9" />}
       {s.picked && <path stroke="#fff94a" strokeWidth={w + 13} className="pickglow" />}
       <path stroke={c.dark} strokeWidth={w + 3} />
       <path stroke={c.base} strokeWidth={w} />

@@ -120,9 +120,9 @@ export function pieces(level: WiringLevel, inst: Installation, m: BoardModel): B
 /** Below this a finger can't pick one core from the next (90 apart, 44 px each). */
 export const FINGER_K = 0.49;
 /** The opening view: as big as the parts allow. If a phone would make them too small to grab, start close up on the work instead. */
-export function frameFor(b: Box, size: { w: number; h: number }, focus: Pt | null | Box[], whole = false, head = 0): View {
-  if (head) { const v = frameFor(b, { w: size.w, h: size.h - head }, focus, whole); return { ...v, cy: v.cy - head / 2 / v.k }; }
-  const pad = Math.min(36, size.w * 0.04), all = Math.min((size.w - pad * 2) / (b.x1 - b.x0), (size.h - pad * 2) / (b.y1 - b.y0), 1.35), k = whole ? all : Math.max(all, FINGER_K);
+export function frameFor(b: Box, size: { w: number; h: number }, focus: Pt | null | Box[], whole = false, head = 0, floor = FINGER_K): View {
+  if (head) { const v = frameFor(b, { w: size.w, h: size.h - head }, focus, whole, 0, floor); return { ...v, cy: v.cy - head / 2 / v.k }; }
+  const pad = Math.min(36, size.w * 0.04), all = Math.min((size.w - pad * 2) / (b.x1 - b.x0), (size.h - pad * 2) / (b.y1 - b.y0), 1.35), k = whole ? all : Math.max(all, floor);
   const mid = (lo: number, hi: number, half: number, f: number | undefined) => hi - lo + (pad * 2) / k <= half * 2 + 1 || f === undefined ? (lo + hi) / 2 : Math.max(lo + half - pad / k, Math.min(hi - half + pad / k, f));
   const hw = size.w / k / 2, hh = size.h / k / 2;
   if (!Array.isArray(focus)) return { k, cx: mid(b.x0, b.x1, hw, focus?.x), cy: mid(b.y0, b.y1, hh, focus?.y) };

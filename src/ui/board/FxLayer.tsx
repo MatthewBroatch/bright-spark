@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { coreWidth, WIRE } from './bits';
 import type { Fx } from './boardStore';
 
 const rays = (n: number, a: number, b: number, off = 0) => Array.from({ length: n }, (_, i) => { const t = (i / n) * Math.PI * 2 + off, u = t + Math.PI / n; return `${Math.cos(t) * a} ${Math.sin(t) * a} ${Math.cos(u) * b} ${Math.sin(u) * b}`; }).join(' ');
@@ -16,6 +17,9 @@ export const FxLayer = memo(function FxLayer({ fx }: { fx: Fx[] }) {
     if (f.kind === 'shock') return <g key={f.id} transform={t}><circle r={150} fill="url(#flash)" className="fx-flash" /><path d="M-8-70 20-22 0-18 26 40-24-6-4-10-30-52z" fill="#fff" stroke="#14203a" strokeWidth="5" strokeLinejoin="round" className="fx-burst" /></g>;
     if (f.kind === 'arc') return <g key={f.id} transform={t}><Arcs r={120} /></g>;
     if (f.kind === 'cheer') return <g key={f.id} transform={t}>{Array.from({ length: 16 }, (_, i) => <g key={i} transform={`rotate(${i * 22.5 + (i % 3) * 5})`}><g className="fx-cheer" style={{ animationDelay: `${(i % 4) * 0.05}s` }}>{i % 3 ? <rect x={-7} y={-4} width={14} height={8} rx={2} fill={['#fff94a', '#ff8f87', '#fff', '#a9e6ff'][i % 4]} stroke="#14203a" strokeWidth="2" /> : <path d="M0-11 3-4 11-3 5 2 7 10 0 6-7 10-5 2-11-3-3-4Z" fill="#fff94a" stroke="#14203a" strokeWidth="2" strokeLinejoin="round" />}</g></g>)}</g>;
+    if (f.kind === 'snip') return <g key={f.id}>
+      {f.halves?.map((h, i) => { const w = coreWidth(h.csa), k = WIRE[h.colour]; return <g key={i} transform={`translate(${h.from.x} ${h.from.y})`}><g className={`fx-half${i ? ' other' : ''}`} fill="none" strokeLinecap="round"><path d={h.d} pathLength={1} stroke={k.dark} strokeWidth={w + 3} /><path d={h.d} pathLength={1} stroke={k.base} strokeWidth={w} />{k.stripe && <path d={h.d} pathLength={1} stroke={k.stripe} strokeWidth={w * 0.36} />}</g></g>; })}
+      <g transform={t}>{[-70, -20, 25, 160, 205].map(a => <g key={a} transform={`rotate(${a})`}><path d="M12 0h11" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" className="fx-nick" /></g>)}</g></g>;
     if (f.kind === 'trip') return <g key={f.id} transform={t}><circle r={46} fill="none" stroke="#fff94a" strokeWidth="9" className="fx-ring" /></g>;
     return <g key={f.id} transform={t}><circle r={18} fill="none" stroke="#fff" strokeWidth="5" className="fx-ring small" /></g>;
   })}</g>;

@@ -3,6 +3,8 @@ import type { Instrument } from '../../shared/types';
 import { engine } from '../engine';
 import { boss, hasUpgrade } from '../state/game';
 import { board, useBoard } from '../board/boardStore';
+import { Whole } from '../board/Board';
+import { rig } from '../board/camera';
 import { WIRE } from '../board/bits';
 import { sound } from '../audio/sound';
 import { Portrait } from '../portraits/Portrait';
@@ -36,17 +38,19 @@ export function Neighbour() {
 }
 const Reel = ({ c }: { c: string }) => <svg viewBox="0 0 34 30" aria-hidden="true"><rect x="8" y="6" width="18" height="18" fill={c} stroke="#0a1228" strokeWidth="1.500" /><path d="M8 11h18M8 15.500h18M8 20h18" stroke="#fff" strokeWidth="1.500" opacity=".45" /><rect x="4" y="2" width="6" height="26" rx="3" fill="#e8ecf3" stroke="#0a1228" strokeWidth="1.500" /><rect x="24" y="2" width="6" height="26" rx="3" fill="#e8ecf3" stroke="#0a1228" strokeWidth="1.500" /></svg>;
 const Tube = ({ c, s }: { c: string; s?: string }) => <svg viewBox="0 0 34 30" aria-hidden="true"><path d="M2 15h30" stroke="#e8ecf3" strokeWidth="5" strokeLinecap="round" /><rect x="7" y="7" width="20" height="16" rx="4" fill={c} stroke="#0a1228" strokeWidth="1.500" />{s && <rect x="7" y="12.500" width="20" height="5" fill={s} />}</svg>;
+const SnipsArt = () => <svg viewBox="-1 -3 36 36" aria-hidden="true" strokeLinejoin="round" strokeLinecap="round"><g transform="translate(17 14) rotate(38)"><path d="M-2 1Q-9 7-6 19M2 1Q9 7 6 19" fill="none" stroke="#0a1228" strokeWidth="6.5"/><path d="M-2 1Q-9 7-6 19M2 1Q9 7 6 19" fill="none" stroke="#dc3127" strokeWidth="3.8"/><path d="M-1 4 6-1Q8-7 3-15L1.500-6ZM1 4-6-1Q-8-7-3-15L-1.500-6Z" fill="#e4e9f2" stroke="#0a1228" strokeWidth="1.500"/><circle r="2.200" fill="#0a1228"/></g></svg>;
 export const TOOL_NAMES: Record<Instrument, string> = { 'voltage-indicator': 'Voltage', 'continuity': 'Continuity', 'insulation': 'Insulation', 'clamp': 'Clamp', 'socket-tester': 'Socket tester', 'proving-unit': 'Proving unit' };
 const Gauge = ({ k }: { k: Instrument }) => <svg viewBox="0 0 34 30" aria-hidden="true"><rect x="8" y="2" width="18" height="26" rx="4" fill={k === 'voltage-indicator' ? '#dc3127' : '#f5ea0a'} stroke="#0a1228" strokeWidth="1.500" /><rect x="11" y="5" width="12" height="8" rx="1.500" fill="#cfd8c6" stroke="#0a1228" /><text x="17" y="24" fontSize="10" fontWeight="800" textAnchor="middle" fill="#0a1228">{({ 'voltage-indicator': 'V', continuity: 'Ω', insulation: 'MΩ', clamp: 'A', 'socket-tester': '3P', 'proving-unit': '✓' } as const)[k]}</text></svg>;
 
 export function Tools({ sandbox }: { sandbox?: boolean }) {
   const { level, tool, instrument, powered, phase, flow, inst } = useBoard();
   const reels = level.wirePalette ?? [], sleeves = level.sleevePalette ?? [], ins = (level.instruments ?? []).filter(i => i !== 'proving-unit'), live = !!level.startsLive, off = phase === 'sequence' || (powered && !live);
-  const T = ({ on, name, pick, children, dis }: { on: boolean; name: string; pick: () => void; children: React.ReactNode; dis?: boolean }) => <button className="tool" aria-pressed={on} disabled={dis} onClick={pick}>{children}{name}</button>;
+  const T = ({ on, name, pick, children, dis, tip }: { on: boolean; name: string; pick: () => void; children: React.ReactNode; dis?: boolean; tip?: string }) => <button className="tool" title={tip} aria-pressed={on} disabled={dis} onClick={pick}>{children}{name}</button>;
   const lockable = level.instruments?.length && Object.values(inst.devices).some(d => d.spec.type === 'consumer-unit');
   void sandbox;
   return <div className="tools" role="toolbar" aria-label="Tools">
-    {(reels.length > 0 || sleeves.length > 0 || ins.length > 0) && <T on={tool.t === 'hand' && !instrument} name="Hand" dis={off} pick={() => { board.setTool({ t: 'hand' }); board.instrument(null); }}><Hand /></T>}
+    <T on={tool.t === 'hand' && !instrument} name="Hand" dis={off} pick={() => { board.setTool({ t: 'hand' }); board.instrument(null); }}><Hand /></T>
+    <T on={tool.t === 'snips' && !instrument} name="Snips" dis={off} tip="Click a wire to cut it, or swipe across a few. With the hand, right-click cuts too." pick={() => { board.instrument(null); board.setTool({ t: 'snips' }); }}><SnipsArt /></T>
     {reels.map((r, i) => <T key={i} dis={off} on={tool.t === 'reel' && tool.i === i && !instrument} name={`${r.max ? `${Math.max(0, r.max - board.used(i))} ` : ''}${WIRE[r.colour].name === 'green and yellow' ? 'G/Y' : WIRE[r.colour].name}`} pick={() => { board.instrument(null); board.setTool({ t: 'reel', i }); }}><Reel c={WIRE[r.colour].base} /></T>)}
     {sleeves.map(c => <T key={c} dis={off} on={tool.t === 'sleeve' && tool.colour === c && !instrument} name={`${c === 'green-yellow' ? 'G/Y' : WIRE[c].name} sleeve`} pick={() => { board.instrument(null); board.setTool({ t: 'sleeve', colour: c }); }}><Tube c={WIRE[c].base} s={WIRE[c].stripe} /></T>)}
     {ins.length > 0 && <span className="sep" />}
@@ -56,11 +60,11 @@ export function Tools({ sandbox }: { sandbox?: boolean }) {
     {powered && phase !== 'sequence' && <T on={flow} name="Show current" pick={() => board.toggleFlow()}><Flow /></T>}
   </div>;
 }
-export function EditButtons() {
+export function EditButtons({ phone }: { phone?: boolean }) {
   const { undo, redo, phase, powered, level, animating } = useBoard(), off = phase === 'sequence' || animating || (powered && !level.startsLive), [sure, setSure] = useState(false);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 2600); return () => clearTimeout(t); }, [sure]);
   return <div className="traybtns"><button className="icon" aria-label="Undo" disabled={off || !undo.length} style={{ opacity: off || !undo.length ? 0.4 : 1 }} onClick={() => board.undo()}><Undo /></button><button className="icon" aria-label="Redo" disabled={off || !redo.length} style={{ opacity: off || !redo.length ? 0.4 : 1 }} onClick={() => board.redo()}><Redo /></button>
-    {sure ? <button className="btn small go" autoFocus onClick={() => { setSure(false); board.reset(); }}>Strip it all out?</button> : <button className="icon" aria-label="Start this job again" onClick={() => setSure(true)}><Reset /></button>}</div>;
+    {phone ? <button className="icon" aria-label="See the whole job" onClick={() => { sound.tick(); rig.now?.overview(); }}><Whole /></button> : sure ? <button className="btn small go" autoFocus onClick={() => { setSure(false); board.reset(); }}>Strip it all out?</button> : <button className="icon" aria-label="Start this job again" onClick={() => setSure(true)}><Reset /></button>}</div>;
 }
 export function PowerButton() {
   const { powered, phase, animating, level, inst } = useBoard(), bench = !Object.values(inst.devices).some(({ spec: d }) => d.type === 'consumer-unit' || d.type === 'supply'), plug = bench && Object.values(inst.devices).some(({ spec: d }) => d.type === 'plug-13a'), on = powered && (!level.startsLive || phase === 'results' || phase === 'sequence');
@@ -83,8 +87,8 @@ export function Tester() {
     {!powered && instrument === 'voltage-indicator' && <span className="sr">The power is off.</span>}
   </div>;
 }
-export function JobSheet({ open, close, finish }: { open: boolean; close: () => void; finish: () => void }) {
-  const { level, log, results, shown, phase, hints, showedMe, animating } = useBoard(), [sure, setSure] = useState(false), [why, setWhy] = useState<string[]>([]);
+export function JobSheet({ open, close, finish, phone }: { phone?: boolean; open: boolean; close: () => void; finish: () => void }) {
+  const { level, log, results, shown, phase, hints, showedMe, animating } = useBoard(), [sure, setSure] = useState(false), [strip, setStrip] = useState(false), [why, setWhy] = useState<string[]>([]);
   useEffect(() => setWhy([]), [results]);
   const opt = new Set(level.goals.filter(g => g.optional).map(g => g.id)), done = phase === 'results' && results && shown >= results.length, ok = done && results.every(r => r.pass || opt.has(r.id));
   // One thing at a time: only the first job not done yet explains itself, the rest wait to be asked.
@@ -98,5 +102,6 @@ export function JobSheet({ open, close, finish }: { open: boolean; close: () => 
     {phase !== 'sequence' && !ok && <div className="hints"><h3>Stuck?</h3>{level.hints.slice(0, hints).map((h, i) => <p key={i} className="note">{h}</p>)}
       {left > 0 && <button className="btn" onClick={() => board.hint()}>{hints ? 'Another hint' : 'Ask for a hint'}</button>}{hints === 0 && <p className="learn" style={{ margin: 0 }}>{free ? 'First one’s free: the flask keeps Mo sweet.' : 'A hint costs a star and a couple of quid.'}</p>}
       {(left <= 0 || sure) && !showedMe && <button className="btn" disabled={animating} onClick={() => { close(); void board.showMe(); }}>Show me, Mo</button>}{left > 0 && !sure && !showedMe && <button className="btn ghost small" onClick={() => setSure(true)}>Just show me</button>}</div>}
+    {phone && <button className="btn small ghost" style={{ marginTop: 18, minHeight: 44 }} onClick={() => { if (!strip) { setStrip(true); return; } setStrip(false); close(); board.reset(); }}>{strip ? 'Sure? Strip it all out' : 'Start this job again'}</button>}
   </aside>;
 }

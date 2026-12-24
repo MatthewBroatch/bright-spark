@@ -5,7 +5,7 @@ import { sound } from '../audio/sound';
 import { boss, hasUpgrade, useGame } from '../state/game';
 import { Portrait } from '../portraits/Portrait';
 import { Bar, Rich } from '../common/ui';
-import { Chat } from '../job/Chat';
+import { Intro } from '../job/Intro';
 import { Debrief } from '../job/Debrief';
 import { labStars } from './logic';
 import { Compare, Dials, FuseOrFlex, PickFuse, WorkOut } from './steps';
@@ -29,7 +29,7 @@ export function LabJob({ level }: { level: LabLevel }) {
     <main className="bench" key={key}>
       {step.kind === 'dials' ? <Dials step={step} {...p} /> : step.kind === 'compare' ? <Compare step={step} {...p} /> : step.kind === 'work-out' ? <WorkOut step={step} {...p} /> : step.kind === 'fuse-or-flex' ? <FuseOrFlex step={step} {...p} /> : <PickFuse step={step} {...p} />}
     </main>
-    {phase === 'chat' && <Chat lines={level.intro} title={level.title} sub={level.address} end="To the bench" done={() => setPhase('work')} />}
+    {phase === 'chat' && <Intro level={level} end="To the bench" done={() => setPhase('work')} />}
     {phase === 'done' && <Debrief level={level} stars={labStars(hints, free, misses)} met={[true, hints <= free, misses === 0]} hints={Math.max(0, hints - free)} again={again} reasons={['Everything tried on the bench', 'No hints', misses ? `Sums and fuses right first time (${misses} went wrong)` : 'Sums and fuses right first time']} />}
   </div>;
 }
