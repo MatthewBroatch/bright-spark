@@ -6,6 +6,7 @@ UK electrician simulator that runs in the browser. Read `docs/GAME.md` (vision, 
 
 - `npm run dev`: http://localhost:5273 (fixed port; if it's already running, use it, don't start a second)
 - `npm test`, `npm run typecheck`, `npm run build` (one self-contained `dist/index.html`)
+- `bash scripts/publish.sh "what changed"`: puts committed `main` live at https://matthewbroatch.github.io/bright-spark/ (Head of Engineering only, after playing it)
 
 ## Who owns what
 
