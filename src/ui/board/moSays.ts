@@ -26,6 +26,6 @@ export function moOnResults(results: GoalResult[], optional: Set<string>, clean:
     : { text: pick(['Got there. The scorch mark’s character.', 'Works, and it’s safe. We’ll say no more about the bang.']), mood: 'happy' };
   if (!bad.length) return { text: 'Works, and it’s safe. There’s a tidier finish in it if you fancy one.', mood: 'happy' };
   if (bad.length === results.filter(r => !optional.has(r.id)).length) return { text: pick(['Not yet. Take the first one on the sheet and trace it with a finger.', 'Nothing doing so far. Start at the supply and follow it round.', 'None of it yet, and that’s fine. One thing at a time, from the top.']), mood: 'thinking' };
-  return { text: pick(['Close. Part of that is right. Have a look at what isn’t.', 'Some of that I like. Some of that I’d not sign for.']), mood: 'thinking' };
+  return { text: pick(bad.length === 1 ? ['Nearly there. One thing to put right, and the job sheet says what.', 'So close. Only one thing left, and it’s on the job sheet.'] : [`Nearly there. ${bad.length} things to put right. Take the first one on the job sheet.`]), mood: 'thinking' };
 }
 export const moOnShock = (): Said => ({ text: 'Stop. That was live. In a real house that can kill you, and it doesn’t give warnings. Off, lock it, prove it dead. Every time.', mood: 'shocked' });

@@ -115,7 +115,7 @@ export const show = {
     for (let i = 1; i <= results.length; i++) { set({ shown: i }); if (!ok || i > 1) snd(results[i - 1].pass ? sound.tickGood : sound.tickBad); await hold(me, beat, step); if (gone()) return 'cancelled'; }
     d = tr.end + 1; step(0);
     if (ok) { await hold(me, calm ? 500 : 800, step); return settle(me); }
-    const said = plan.soft.length ? moOnEvents(plan.soft, now)?.text : undefined, bad = results.find(r => !r.pass && !opt.has(r.id))!, ref = goalRef(level.goals.find(g => g.id === bad.id)!, plan.on), at = plan.soft.length ? stage.eventAt(now, plan.soft[0]) : ref ? rig.now!.find(ref) : null;
+    const said = plan.soft.length ? moOnEvents(plan.soft, now)?.text : undefined, bad = results.find(r => !r.pass && !opt.has(r.id))!, ref = goalRef(level.goals.find(g => g.id === bad.id)!, plan.on), at = plan.soft.length ? stage.eventAt(now, plan.soft[0]) : (bad.at && rig.now!.find(bad.at)) || (ref ? rig.now!.find(ref) : null);
     return await rests(me, results, at, said ?? moOnResults(results, opt, false).text);
   },
 

@@ -19,8 +19,6 @@ How it is designed: [docs/GAME.md](docs/GAME.md). How the electrics are modelled
 
 Early version, still being built. The first full playtest is done: see [docs/QA.md](docs/QA.md).
 
-**Known problem, being fixed now:** the game can mark some unsafe wiring as safe, such as an earth on a live terminal or an appliance wired past its isolator. Don't take a pass here as proof that wiring is safe.
-
 ## Please note
 
 This is a game for understanding how homes are wired, not training to do the work. Real mains electricity kills. For anything beyond a plug or a like-for-like swap, use a registered electrician.

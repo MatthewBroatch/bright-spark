@@ -52,6 +52,18 @@ function polarity(j: Judge, spec: DeviceSpec): boolean {
   return connected;
 }
 
+/** Wired backwards is the commonest slip of all, and a lamp still lights, so say so in as many words. */
+function swapped(j: Judge, spec?: DeviceSpec): { why?: string; at?: string } {
+  const p = spec && poles(spec);
+  if (!spec || !p || spec.type === 'bulb-lv' || spec.type === 'resistor') return {};
+  const back = j.everythingOn().some(set => {
+    const { c, same } = j.passive(set);
+    const on = (t: string, refs: number[]) => refs.some(r => same(`${spec.id}.${t}`, r));
+    return p.line.some(t => on(t, c.neutrals)) && p.neutral.some(t => on(t, c.lines));
+  });
+  return back ? { why: `Live and neutral are swapped at ${nameOf(spec)}. It may still work, but things can look off and still give you a shock.`, at: `${spec.id}.${p.line[0]}` } : {};
+}
+
 function switchInLine(j: Judge, spec: DeviceSpec): boolean {
   if (!isSwitch(spec.type)) return false;
   const terminals = switchedTerminals(spec.type).map(t => `${spec.id}.${t}`);
@@ -317,7 +329,7 @@ function judgeGoal(j: Judge, g: Goal): Verdict {
   switch (g.kind) {
     case 'truth-table': return { pass: truthTable(j, g) };
     case 'works': return { pass: j.everythingOn().some(set => j.run(set).working.has(g.device)) };
-    case 'polarity': return withDevice(g.device, s => polarity(j, s));
+    case 'polarity': { const right = withDevice(g.device, s => polarity(j, s)); return right.pass ? right : { ...right, ...swapped(j, device(g.device)) }; }
     case 'switch-in-line': return withDevice(g.switch, s => switchInLine(j, s));
     case 'earthed': return withDevice(g.device, s => earthed(j, s, g.maxOhms));
     case 'sleeved': return { pass: sleeved(j.inst, g.coreEnd, g.colour) };

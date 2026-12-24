@@ -73,7 +73,8 @@ export const theBoard: WiringLevel = {
   intro: [
     say('gethin', 'Every time all eleven trombones plug in their fairy lights, the whole house goes dark. One fuse, see. For everything.', 'worried'),
     say('mo', 'So he’s having a proper board. Switchboard, fuse box, fuse board, consumer unit: four names, one box. It’s where one big supply becomes lots of small, protected circuits.', 'thinking'),
-    say('mo', 'Two fat tails from the meter to the main switch, and the main earth to the earth bar. Then each circuit gets a breaker of its own. Its blue goes on that same breaker, never the one next door.'),
+    say('mo', 'See the two fat wires from the electricity meter? They’re the meter tails, and they feed the whole house. Brown brings the power in, so it goes to L on the big red main switch. Blue takes it back, so it goes to N.'),
+    say('mo', 'Main earth to the earth bar. Then each circuit gets a breaker of its own. Its blue goes on that same breaker, never the one next door.'),
     say('mo', 'A breaker’s a fuse you can switch back on. Same rule as the shed: it has to carry the load, and it’s there to save the cable. Lights sip, so a 6 does them. Read the kettle’s watts and the tag on its cable, do the sum, and pick something in between.', 'thinking'),
   ],
   debrief: '**One big supply, split into small circuits, each with its own breaker.** The **main switch** turns off the lot. Each **breaker** guards one cable: big enough for the load, but never bigger than the cable can carry. On a board like this, each circuit’s **neutral goes on its own breaker**, because that breaker counts the current out and counts it back. The earths all meet on one **earth bar**. One fault now costs you one circuit, not the whole house.',
@@ -120,8 +121,8 @@ export const theBoard: WiringLevel = {
       ends: [{ x: 890, y: 450, angle: 180, tag: 'To sockets' }, { x: 1140, y: 510, angle: 90, tag: '2.5 mm², carries 27 A', landed: on('sock'), locked: true }] },
   ],
   goals: [
-    { id: 'main', text: 'The meter tails feed the main switch', kind: 'polarity', device: 'cu',
-      hint: 'Everything in the house goes through the main switch first. Brown tail to its L, blue tail to its N.' },
+    { id: 'main', text: 'Meter tails to the main switch: brown to L, blue to N', kind: 'polarity', device: 'cu',
+      hint: 'The tails are the two fat wires from the electricity meter. On the red main switch, brown goes to L on the left, blue to N on the right.' },
     { id: 'earth', text: 'The earth bar is connected to the main earth', kind: 'earthed', device: 'cu',
       hint: 'Every earth in the house meets on this bar. If the bar isn’t connected back to the supply, none of them lead anywhere.' },
     { id: 'lights', text: 'The Lights breaker runs the hall light', kind: 'truth-table',
@@ -136,11 +137,11 @@ export const theBoard: WiringLevel = {
   hints: [
     'Follow the power: meter, main switch, breaker, room. And every earth goes to the earth bar.',
     'Read the tags. The two thick tails go to the main switch, on the left of the board. Each circuit keeps its three cores on one way.',
-    'Tails: brown to main L, blue to main N. Main earth to the earth bar on the left. Hall light to the Lights breaker, sockets to the Sockets breaker: brown L, blue N, bare earth. Then make the Sockets one a 20.',
+    'The two fat meter tails: brown to L on the red main switch, blue to N. Main earth to the earth bar on the left. Hall light to the Lights breaker, sockets to the Sockets breaker: brown L, blue N, bare earth. Then make the Sockets one a 20.',
   ],
   coach: [
-    { text: 'Tails first. The main switch has two terminals on top, and they aren’t marked, so I’ll show you. Brown goes here: line in.', point: 'cu.IN.L', until: { landed: 'tails:1:L' } },
-    { text: 'And blue beside it: neutral in. Everything in the house comes through these two.', point: 'cu.IN.N', until: { landed: 'tails:1:N' } },
+    { text: 'Meter tails first: the two fat wires from the meter. Brown goes here, on L. That’s the power coming in.', point: 'cu.IN.L', until: { landed: 'tails:1:L' } },
+    { text: 'And blue beside it, on N. That’s the way back. Everything in the house runs through these two.', point: 'cu.IN.N', until: { landed: 'tails:1:N' } },
   ],
   solution: {
     landings: { 'tails:1:L': 'cu.IN.L', 'tails:1:N': 'cu.IN.N', 'main:1:E': 'cu.IN.E', ...ends('lights', 0, way('W1')), ...ends('power', 0, way('W2')) },
