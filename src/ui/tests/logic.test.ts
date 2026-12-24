@@ -28,6 +28,15 @@ describe('saves', () => {
   });
 });
 describe('progress', () => {
+  it('a job slotted in before finished ones opens, and locks nothing', () => {
+    const lv = (id: string) => ({ ...content.levels[0], id }), at = (ids: string[]) => ({ ...content, levels: ids.map(lv), chapters: [{ ...content.chapters[0], levels: ids }] });
+    const before = at(['a', 'b', 'c', 'd', 'e']), after = at(['a', 'b', 'new', 'c', 'd', 'e']), s = freshSave();
+    for (const id of ['a', 'b', 'c']) s.levels[id] = { stars: 2, paid: 10 };
+    const was = before.levels.filter(l => isOpen(before, s, l.id)).map(l => l.id); expect(was).toEqual(['a', 'b', 'c', 'd']);
+    expect(after.levels.filter(l => isOpen(after, s, l.id)).map(l => l.id)).toEqual(['a', 'b', 'new', 'c', 'd']);
+    expect(nextJob(after, s)?.id).toBe('new'); s.levels.new = { stars: 1, paid: 5 }; expect(nextJob(after, s)?.id).toBe('d');
+  });
+  it('a brand new player has exactly one job', () => expect(content.levels.filter(l => isOpen(content, freshSave(), l.id))).toHaveLength(1));
   it('stars go in order, and any safe finish pays', () => {
     expect([starsFor({ requiredPass: false, clean: true, optionalPass: true }), starsFor({ requiredPass: true, clean: false, optionalPass: true }), starsFor({ requiredPass: true, clean: true, optionalPass: false }), starsFor({ requiredPass: true, clean: true, optionalPass: true })]).toEqual([0, 1, 2, 3]);
     expect(payFor(100, 0)).toBe(0); expect(payFor(100, 3)).toBe(100); expect(payFor(5, 1, 4)).toBeGreaterThan(0);

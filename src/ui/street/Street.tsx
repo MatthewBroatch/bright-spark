@@ -22,10 +22,10 @@ export function Street() {
   const { save, go, play, justLit, gossip, clearLit } = useGame(), sc = useRef<HTMLDivElement>(null), far = useRef<SVGGElement>(null);
   const [card, setCard] = useState<Plot | null>(null), [note, setNote] = useState<{ t: string; n: number } | null>(null), [h, setH] = useState(800), [lighting, setLighting] = useState(justLit), [heard] = useState(gossip), [thanks, setThanks] = useState(false);
   const next = nextJob(content, save);
-  const plots = useMemo<Plot[]>(() => ADDRESSES.map((name, i) => { const levels = jobs.filter(l => sameAddress(l.address, name)); return { i, name, levels, done: levels.length > 0 && levels.every(l => isDone(save, l.id)), open: levels.find(l => l.id === next?.id) }; }), [save, next]);
+  const plots = useMemo<Plot[]>(() => ADDRESSES.map((name, i) => { const levels = jobs.filter(l => sameAddress(l.address, name)); return { i, name, levels, done: levels.length > 0 && levels.every(l => isDone(save, l.id)), open: levels.find(l => l.id === next?.id) ?? levels.find(l => !isDone(save, l.id) && isOpen(content, save, l.id)) }; }), [save, next]);
   // Jobs at addresses the drawing doesn't know still need a door: they share the Yard.
   const strays = jobs.filter(l => !ADDRESSES.some(a => sameAddress(a, l.address))); if (strays.length && !plots[0].levels.includes(strays[0])) { plots[0].levels = [...plots[0].levels, ...strays]; plots[0].open ??= strays.find(l => l.id === next?.id); }
-  const k = h / SCENE_H, centre = (i: number) => (addressX(i) + addressW(i) / 2) * k;
+  const k = h / SCENE_H, centre = (i: number) => (addressX(i) + addressW(i) / 2 - (i === 0 ? 86 : 0)) * k;
   useLayoutEffect(() => { const el = sc.current!; const m = () => setH(Math.max(360, el.clientHeight)); m(); const ro = new ResizeObserver(m); ro.observe(el); return () => ro.disconnect(); }, []);
   useLayoutEffect(() => { const el = sc.current!; const at = plots.find(p => justLit && sameAddress(p.name, justLit)) ?? plots.find(p => p.open) ?? plots[plots.length - 1]; el.scrollLeft = centre(at.i) - el.clientWidth / 2; }, [h]); // eslint-disable-line
   useEffect(() => {

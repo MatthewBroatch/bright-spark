@@ -4,6 +4,7 @@ import { chapters } from './chapters';
 import { characters } from './characters';
 import { codex } from './codex';
 import { firstLight, twoBulbs } from './jobs/1-yard';
+import { wattsWatt } from './jobs/1-shed';
 import { deadCertain, plugTop, spotTheBodge, theBoard } from './jobs/2-first-day';
 import { longHall, loopAlong, oneWay, stairs } from './jobs/3-light';
 import { ringMain, showerPower, spur, wetZones } from './jobs/4-ring';
@@ -14,7 +15,7 @@ export const content: GameContent = {
   characters,
   chapters,
   levels: [
-    firstLight, twoBulbs,
+    firstLight, twoBulbs, wattsWatt,
     plugTop, theBoard, deadCertain, spotTheBodge,
     oneWay, loopAlong, stairs, longHall,
     ringMain, spur, showerPower, wetZones,

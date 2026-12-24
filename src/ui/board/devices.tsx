@@ -139,7 +139,6 @@ const draw: Record<DeviceSpec['type'], (p: ArtProps) => ReactNode> = {
   'appliance': ({ spec, res }) => { const l = spec.props?.load; return <>
     <Shadow x={-108} y={-118} w={216} h={236} /><rect x={-108} y={-118} width={216} height={236} rx={14} fill="#f4f5f7" stroke="#8d94a0" strokeWidth="2.5" /><rect x={-96} y={-108} width={192} height={64} rx={7} fill="url(#boxIn)" /><rect x={-86} y={-102} width={172} height={28} rx={4} fill="#f6f2e9" stroke="#a89f8c" />
     <g transform="translate(0 32) scale(1)"><ApplianceArt art={l?.art ?? 'box'} name={l?.name ?? 'Appliance'} on={!!res && res.level > 0.3} level={res?.level ?? 0} /></g>
-    {l && <g transform="translate(0 106)"><rect x={-40} y={-11} width={80} height={21} rx={4} fill={INK} /><Text x={0} y={5} size={15}>{l.watts >= 1000 ? `${+(l.watts / 1000).toFixed(1)} kW` : `${l.watts} W`}</Text></g>}
   </>; },
   'consumer-unit': p => <ConsumerUnit {...p} />,
 };

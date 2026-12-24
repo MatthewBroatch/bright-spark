@@ -16,9 +16,19 @@ export const ringMain: WiringLevel = {
     say('mo', 'Van. Now. Go.', 'shocked'),
   ],
   reactions: {
-    bang: [say('gethin', 'Who gave Glyn the cymbals?', 'shocked')],
-    trip: [say('gethin', 'Never mind, lads. We do most of our best work in the dark.', 'happy')],
-    works: [say('gethin', 'Kettle’s on! Tea for eleven!', 'happy')],
+    bang: [
+      say('gethin', 'Who gave Glyn the cymbals?', 'shocked'),
+      say('gethin', 'That’s our big finish sorted.', 'cheeky'),
+      say('gethin', 'Mind the uniforms! They’re hired!', 'shocked'),
+    ],
+    trip: [
+      say('gethin', 'Never mind, lads. We do most of our best work in the dark.', 'happy'),
+      say('gethin', 'That’s eleven cold teas, and I’m the one who has to tell them.', 'worried'),
+    ],
+    works: [
+      say('gethin', 'Kettle’s on! Tea for eleven!', 'happy'),
+      say('gethin', 'Round and home again. Like the number nine, only it’s on time.', 'proud'),
+    ],
   },
   unlocks: ['ring-final', 'socket', 'cable-size'], pay: 65,
   board: { w: 1360, h: 920, scene: 'plaster-wall' },
@@ -65,6 +75,7 @@ export const spur: WiringLevel = {
     say('nan', 'My sister Comfort is in Accra for the winter. She has asked me to mind her new boiler. She has left nine pages of notes.', 'happy'),
     say('mo', 'A boiler’s wired in, not plugged in, so it wants a fused connection unit. Think of it as a plug and socket that got married. A switch and a fuse, and nobody can unplug it.', 'thinking'),
     say('mo', 'Two sides. Supply is from the house, load is to the boiler. Swap them and the switch and fuse stop protecting what they’re meant to.'),
+    say('mo', 'And there’s a fuse to choose, same as a plug. The boiler has its watts on it. You know the sum.', 'cheeky'),
   ],
   debrief: 'A **spur** is a branch off the ring. The **fused connection unit** gives one fixed appliance a switch and a small fuse of its own. **Supply** comes from the house, **load** goes to the appliance. The little fuse is there for the thin flex, because the 32 amp breaker would let that flex melt without so much as a flicker.',
   realLife: 'One cable off a ring socket may feed one single or double socket, or one fixed appliance. Don’t string more on the end. Follow the boiler maker’s instructions for the fuse: most ask for 3 amps. Adding a spur isn’t notifiable in England unless it’s inside a bathroom’s special zones, but Wales is stricter about kitchens. The gas side is for a Gas Safe engineer, always.',
@@ -74,9 +85,19 @@ export const spur: WiringLevel = {
     say('nan', 'Count the biscuits.', 'cheeky'),
   ],
   reactions: {
-    bang: [say('nan', 'That is not in the notes.', 'shocked')],
-    trip: [say('nan', 'Page four. “If it goes quiet, ring me.” It’s midnight there. I’ll ring.', 'thinking')],
-    works: [say('nan', 'Warm! I shall send her a photograph of the radiator.', 'proud')],
+    bang: [
+      say('nan', 'That is not in the notes.', 'shocked'),
+      say('nan', 'I’m not putting that in the photograph.', 'worried'),
+      say('nan', 'Nine pages, and not one word about a bang.', 'shocked'),
+    ],
+    trip: [
+      say('nan', 'Page four. “If it goes quiet, ring me.” It’s midnight there. I’ll ring.', 'thinking'),
+      say('nan', 'If it’s broken, it was like that when I got here.', 'cheeky'),
+    ],
+    works: [
+      say('nan', 'Warm! I shall send her a photograph of the radiator.', 'proud'),
+      say('nan', 'Hear that? That’s the sound of my sister having nothing to complain about.', 'cheeky'),
+    ],
   },
   unlocks: ['fcu', 'spur', 'fuse-types'], pay: 55,
   board: { w: 1380, h: 820, scene: 'kitchen' },
@@ -84,7 +105,7 @@ export const spur: WiringLevel = {
     { id: 'cu', type: 'consumer-unit', x: 180, y: 640, props: { ways: [{ id: 'W1', label: 'Sockets', kind: 'rcbo', rating: 32, curve: 'B' }] } },
     { id: 'sock', type: 'socket', x: 500, y: 330, label: 'Ring socket' },
     { id: 'fcu', type: 'fcu', x: 1050, y: 330, label: 'Fused spur', props: { fuse: 13, fuseOptions: [3, 13] } },
-    { id: 'boiler', type: 'appliance', x: 760, y: 660, label: 'Boiler', props: { load: { name: 'Boiler', watts: 120, art: 'boiler' } } },
+    { id: 'boiler', type: 'appliance', x: 760, y: 660, label: 'Boiler, 120 W', props: { load: { name: 'Boiler', watts: 120, art: 'boiler' } } },
   ],
   cables: [
     { id: 'r1', kind: 'twin-earth', csa: 2.5, lengthM: 8, cores: twin, surface: false, path: [[150, 100], [455, 100]],
@@ -107,12 +128,12 @@ export const spur: WiringLevel = {
     { id: 'earth', text: 'The boiler is earthed', kind: 'earthed', device: 'boiler',
       hint: 'Bare wire from the ring and green and yellow from the flex, both on the spur’s earth terminal. And don’t forget the bare one at the socket.' },
     { id: 'fuse', text: 'A fuse to suit the boiler', kind: 'fuse-ok', device: 'fcu', expect: 3,
-      hint: 'It’s a 120 watt boiler on thin flex. Thirteen amps is no protection at all. Tap the fuse carrier.' },
+      hint: '120 ÷ 230 is about half an amp, and it’s on thin flex. Which of the two fuses copes with that, and still gives up before the flex does? Tap the fuse carrier.' },
   ],
   hints: [
     'Start at the socket: the spur takes its power from the same terminals the ring uses.',
     'Solid cable from the socket to the supply side, flex from the load side to the boiler. Then look at the fuse.',
-    'At the socket: brown L, blue N, bare earth. At the spur: supply L and N from the socket, load L and N to the flex, both earths together. Fuse to 3 A.',
+    'At the socket: brown L, blue N, bare earth. At the spur: supply L and N from the socket, load L and N to the flex, both earths together. The boiler takes about half an amp, so it’s the smaller fuse.',
   ],
   solution: {
     landings: { ...ends('spur', 0, on('sock')), ...ends('spur', 1, on('fcu', 'IN.L', 'IN.N')), ...ends('tail', 0, on('fcu', 'OUT.L', 'OUT.N')) },
@@ -125,9 +146,8 @@ export const showerPower: WiringLevel = {
   learn: 'How to choose a cable and a breaker for a big load.',
   intro: [
     say('kwame', 'Nine and a half kilowatts. It said “monsoon” on the box. Last bloke ran it off the sockets and the cable got so hot it smelled of toast.', 'happy'),
-    say('mo', 'Then we do sums. Watts divided by volts gives amps. 9,500 over 230 is 41.3.', 'thinking'),
-    say('mo', 'Now put them in order. The load, then the breaker, then the cable. Each one at least as big as the one before.', 'thinking'),
-    say('mo', 'Cable in these walls is good for: 2.5 mm², 27 amps. 4 mm², 37. 6 mm², 47. 10 mm², 64. Tap a cable to swap the size.'),
+    say('mo', 'Because nobody did the sum. You will. It’s the one from the shed, just bigger: watts, over 230, gives you amps.', 'thinking'),
+    say('mo', 'A fuse had to carry the load and save the flex. A breaker has to carry the load and save the cable. So: amps first, then the breaker, then the cable. Each one at least as big as the last.', 'thinking'),
   ],
   debrief: 'Amps are **watts over volts**: 9,500 ÷ 230 is about 41. The breaker must be **at least the load**, so it doesn’t trip, and **no more than the cable can carry**, so the cable never cooks. Forty-one, forty-five, forty-seven. The breaker is there to protect the cable. It couldn’t care less about the shower.',
   realLife: 'Real cable sizing also allows for insulation, other cables alongside, heat and length. Cable buried in loft insulation can lose half its rating, which is why many showers end up on 10 mm². A new shower circuit is always notifiable in England and Wales, and it needs a 30 mA RCD.',
@@ -136,9 +156,20 @@ export const showerPower: WiringLevel = {
     say('mo', 'I’ll take that as a yes.', 'cheeky'),
   ],
   reactions: {
-    bang: [say('kwame', 'Referee!', 'shocked')],
-    trip: [say('kwame', 'Cold. Cold cold cold.', 'shocked')],
-    works: [say('kwame', 'Monsoon! MONSOON!', 'proud')],
+    bang: [
+      say('kwame', 'Referee!', 'shocked'),
+      say('kwame', 'I felt that in my mouthguard.', 'shocked'),
+      say('kwame', 'Scrum down. Try again. We go again.', 'worried'),
+    ],
+    trip: [
+      say('kwame', 'Cold. Cold cold cold.', 'shocked'),
+      say('kwame', 'I’ve got shampoo in. I’ve got shampoo in BOTH EYES.', 'worried'),
+      say('kwame', 'Is it half time?', 'thinking'),
+    ],
+    works: [
+      say('kwame', 'Monsoon! MONSOON!', 'proud'),
+      say('kwame', 'I’m never getting out. Tell the under-tens I love them.', 'happy'),
+    ],
   },
   unlocks: ['cooker-shower', 'cable-size', 'overloading'], pay: 75,
   board: { w: 1260, h: 820, scene: 'plaster-wall' },
@@ -155,8 +186,8 @@ export const showerPower: WiringLevel = {
   ],
   goals: [
     { id: 'works', text: 'The shower runs, and stays running', kind: 'works', device: 'shower',
-      hint: 'If it trips after a moment, the breaker is smaller than the load. 41 amps doesn’t fit through a 32.' },
-    { id: 'size', text: 'Cable and breaker both suit 41 amps', kind: 'rating-ok', device: 'cu', way: 'W1', circuit: ['c1', 'c2'],
+      hint: 'If it trips after a moment, the breaker is smaller than the load. 9,500 ÷ 230 is about 41 amps, and that doesn’t fit through a 32.' },
+    { id: 'size', text: 'The breaker and the cable both suit the shower', kind: 'rating-ok', device: 'cu', way: 'W1', circuit: ['c1', 'c2'],
       hint: 'Load, breaker, cable: 41.3, then something bigger, then something bigger again. Check both lengths of cable, because the weakest one decides.' },
     { id: 'polarity', text: 'Line and neutral the right way round', kind: 'polarity', device: 'shower',
       hint: 'Brown on L and blue on N, into the supply side of the isolator and out of the load side.' },
@@ -166,9 +197,13 @@ export const showerPower: WiringLevel = {
       hint: 'Water, metal and 41 amps. Of all the earths on the street, not this one. Both bare wires on the isolator’s earth, and one at the board.' },
   ],
   hints: [
-    'Work out the amps first, then pick a breaker, then pick the cable. Always in that order.',
+    '9.5 kilowatts is 9,500 watts. Divide by 230 for the amps. Then pick a breaker, then the cable. Always in that order.',
     '41.3 amps rules out a 32 and a 40. Now find a cable that can carry more than the breaker you’re left with.',
     '45 A breaker, 6 mm² for both cables (10 mm² is fine too). Board to supply side, load side to shower: brown L, blue N, bare earth.',
+  ],
+  coach: [
+    { text: 'Sum first. 9.5 kilowatts is 9,500 watts. How many amps is that at 230 volts? Then tap the breaker’s number and pick one that carries it.', point: 'cu', until: 'tap' },
+    { text: 'Now the cable. It has to carry at least what the breaker does. My notebook says what each size is good for. Tap a cable to swap it, and do both lengths.', point: 'c1', until: { goal: 'size' } },
   ],
   solution: {
     landings: { ...ends('c1', 0, way('W1')), ...ends('c1', 1, on('iso', 'IN.L', 'IN.N')), ...ends('c2', 0, on('iso', 'OUT.L', 'OUT.N')) },
@@ -182,7 +217,9 @@ export const wetZones: PlaceLevel = {
   intro: [
     say('des', 'So I’m thinking: chandelier over the bath, telly at the tap end, and a socket by the soap. Luxury.', 'proud'),
     say('mo', 'Des, people do their dying in bathrooms like that.', 'shocked'),
-    say('mo', 'Wet skin lets far more current through, and there’s bare metal everywhere. So the room’s cut into zones. The closer to the water, the tougher the rules. You put things where they belong. I’ll hold Des.', 'thinking'),
+    say('mo', 'Wet skin lets far more current through, and there’s bare metal everywhere. So the room’s cut into zones. The closer to the water, the tougher the rules.', 'thinking'),
+    say('mo', 'In the bath, 12 volts and fully waterproof. Zones 1 and 2, fixed things that shrug off splashes: that’s IPX4 on the label, or a higher number. Ordinary switches stay outside the zones, and a normal socket stays two and a half metres clear.', 'thinking'),
+    say('mo', 'You put things where they belong. I’ll hold Des.', 'cheeky'),
   ],
   debrief: '**Zone 0** is inside the bath: 12 volts at most, and fully waterproof. **Zone 1** is above it, up to 2.25 metres. **Zone 2** is another 0.6 metres out. In both, only suitable fixed equipment rated at least **IPX4**. Ordinary **13 A sockets** stay at least **2.5 metres** from zone 1. And everything in the room is on a 30 mA **RCD**.',
   realLife: 'New work inside zones 0, 1 or 2 is notifiable in England, and Wales counts more besides. Swapping something like for like isn’t, but it still has to be safe. Older books say 3 metres for sockets: the distance came down to 2.5 in 2022. Always check the maker says the fitting suits the zone.',

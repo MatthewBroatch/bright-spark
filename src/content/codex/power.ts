@@ -23,12 +23,13 @@ export const power: CodexEntry[] = [
     oneLiner: 'The fuse is there for the flex.',
     body: [
       'A plug fuse is a thin wire that melts before the flex does. As a guide, use **3 amps (red)** up to about 700 watts, and **13 amps (brown)** from there to 3,000.',
+      'That’s just the sum backwards: 3 amps × 230 volts is 690 watts. So read the watts, divide by 230, and take the smallest fuse that carries the answer.',
       'Always check the rating plate or the instructions, and replace like with like. Some older things use a 5 amp fuse.',
       'A blown fuse blew for a reason. If the new one goes too, stop feeding it fuses.',
     ],
     facts: [{ k: 'Lamp, telly, phone charger', v: '3 A' }, { k: 'Kettle, toaster, heater, iron', v: '13 A' }, { k: 'Standard', v: 'BS 1362' }],
     myth: { claim: 'A 13 amp fuse suits everything', truth: 'Put one on a thin lamp flex and the flex can melt while the fuse looks on, unbothered.' },
-    related: ['plug', 'fcu', 'overloading'],
+    related: ['volts-amps', 'plug', 'fcu', 'overloading'],
   },
   {
     id: 'socket', title: 'Socket', group: 'Sockets & power',

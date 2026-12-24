@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { content } from '.';
 import { engine } from '../engine';
 import { TERMINALS, terminalsOf } from '../shared/devices';
-import type { Action, CoachUntil, DeviceSpec, Installation, WiringLevel } from '../shared/types';
+import { MAINS, ampsFrom, ampsThrough, fuseHolds, rightFuse, wattsFrom } from '../shared/lab';
+import type { Action, CoachUntil, DeviceSpec, Installation, LabLevel, LabRange, WiringLevel } from '../shared/types';
 import sizeSheet from '../ui/board/SIZES.md?raw';
 import pinSheet from '../ui/codex/PINS.md?raw';
 import spotSheet from '../ui/scenes/HOTSPOTS.md?raw';
@@ -122,6 +123,47 @@ describe('other right answers pass too', () => {
   });
 });
 
+// ── Mo's shed: hands-on lessons ─────────────────────────────
+
+const labs = content.levels.filter((l): l is LabLevel => l.kind === 'lab');
+/** Every position a knob can stop at; just the start if it is locked. */
+const stops = (r: LabRange, locked = false) => { if (locked) return [r.start]; const n = r.step ? Math.round((r.max - r.min) / r.step) : 100; return Array.from({ length: n + 1 }, (_, i) => r.min + (r.max - r.min) * i / n); };
+describe('lab jobs', () => {
+  const steps = labs.flatMap(l => l.steps.map(s => [`${l.id}/${s.id}`, s] as const));
+  it('there is one before the first fuse', () => { const ids = content.levels.map(l => l.id); expect(ids.indexOf('watts-watt')).toBe(ids.indexOf('plug-top') - 1); });
+  it('step ids are unique', () => { for (const l of labs) expect(dupes(l.steps.map(s => s.id))).toEqual([]); });
+  it.each(steps)('%s', (_, s) => {
+    for (const t of [s.ask, s.learned, s.hint]) { expect(t.length).toBeGreaterThan(20); expect(t.length, t).toBeLessThanOrEqual(240); }
+    switch (s.kind) {
+      case 'dials': {
+        const read = (v: number, o: number) => ({ volts: v, amps: ampsThrough(v, o), watts: wattsFrom(v, ampsThrough(v, o)) })[s.target.read], hit = (x: number) => x >= s.target.from && x <= s.target.to;
+        for (const r of [s.volts, s.ohms]) expect(stops(r).some(x => Math.abs(x - r.start) < 1e-9), 'starts on a stop').toBe(true);
+        expect(s.ohms.min).toBeGreaterThan(0); expect(s.lock ?? []).not.toHaveLength(2);
+        expect(hit(read(s.volts.start, s.ohms.start)), 'already there at the start').toBe(false);
+        const ways = stops(s.volts, s.lock?.includes('volts')).flatMap(v => stops(s.ohms, s.lock?.includes('ohms')).map(o => read(v, o))).filter(hit);
+        expect(ways.length, 'more than one place to stop').toBeGreaterThan(1); break;
+      }
+      case 'compare': expect(s.tryAtLeast).toBeGreaterThan(1); expect(s.loads.length).toBeGreaterThanOrEqual(s.tryAtLeast); expect(dupes(s.loads.map(l => l.name))).toEqual([]); break;
+      case 'work-out': expect(s.tolerance).toBeGreaterThan(0); expect(s.tolerance).toBeLessThan(ampsFrom(s.load.watts, MAINS) * 0.2); break;
+      case 'fuse-or-flex': expect(s.fuses.some(f => fuseHolds(f, s.amps.max)), 'one holds').toBe(true); expect(s.fuses.some(f => !fuseHolds(f, s.amps.max)), 'one blows').toBe(true); expect(s.amps.max).toBeGreaterThan(s.flexAmps * 2); expect(s.amps.start).toBeLessThan(s.flexAmps); break;
+      case 'pick-fuse': expect(rightFuse(s.load.watts, s.options)).toBe(s.expect); expect(s.options.length).toBeGreaterThan(1); break;
+    }
+  });
+});
+
+/** Never ask for a number the player can't work out from the board. */
+describe('every size can be worked out', () => {
+  it('the fuse we expect is the one the shed teaches you to pick', () => {
+    for (const l of wiring) for (const g of l.goals) if (g.kind === 'fuse-ok') {
+      const fused = l.devices.find(d => d.id === g.device)!, loads = l.devices.filter(d => d.type === 'appliance' && /\d k?W/.test(d.label ?? ''));
+      expect(loads.some(d => rightFuse(d.props!.load!.watts, fused.props!.fuseOptions!) === g.expect), `${l.id}: no labelled load leads to ${g.expect} A`).toBe(true);
+    }
+  });
+  it('a breaker is only chosen where the watts are on show', () => {
+    for (const l of wiring) if (l.devices.some(d => d.props?.ways?.some(w => (w.ratingOptions?.length ?? 0) > 1))) expect(l.devices.some(d => d.props?.load && /\d k?W/.test(d.label ?? '')), l.id).toBe(true);
+  });
+});
+
 // ── Everything points at something real ─────────────────────
 
 const codexIds = content.codex.map(c => c.id), people = content.characters.map(c => c.id);
@@ -135,7 +177,7 @@ describe('references', () => {
   it('chapters list every job once, in order', () => {
     expect(content.chapters.flatMap(c => c.levels)).toEqual(content.levels.map(l => l.id));
     for (const c of content.chapters) for (const id of c.levels) expect(content.levels.find(l => l.id === id)!.chapter).toBe(c.id);
-    expect(content.levels).toHaveLength(16);
+    expect(content.levels).toHaveLength(17);
   });
   it.each(content.levels.map(l => [l.id, l] as const))('%s: people, pages and address exist', (_, l) => {
     const lines = [...l.intro, ...(l.outro ?? []), ...Object.values(l.reactions ?? {}).flatMap(x => x ?? [])];
@@ -181,8 +223,7 @@ describe('references', () => {
       if (l.kind === 'place') {
         const slots = l.slots.map(s => s.id); expect(dupes([...slots, ...l.items.map(i => i.id)])).toEqual([]);
         for (const s of slots) expect(drawn(`${l.scene}: slots`, spotSheet)).toContain(`\`${s}\``);
-        for (const i of l.items) { if (i.art !== 'bath-light') expect(drawn('Item art', spotSheet)).toContain(`\`${i.art}\``); // asked for; a plain card until it is drawn
- expect(i.allowed.length).toBeGreaterThan(0); for (const a of i.allowed) expect(slots).toContain(a); }
+        for (const i of l.items) { expect(drawn('Item art', spotSheet)).toContain(`\`${i.art}\``); expect(i.allowed.length).toBeGreaterThan(0); for (const a of i.allowed) expect(slots).toContain(a); }
       }
     }
     for (const c of content.codex) {
@@ -247,6 +288,13 @@ describe('words', () => {
   it('speech is short enough for a bubble', () => {
     for (const l of content.levels) for (const x of [...l.intro, ...(l.outro ?? [])]) expect(x.text.length, `${l.id}: ${x.text}`).toBeLessThanOrEqual(260);
     for (const l of wiring) { for (const c of l.coach ?? []) expect(c.text.length, c.text).toBeLessThanOrEqual(200); for (const h of l.hints) expect(h.length, h).toBeLessThanOrEqual(260); }
+  });
+  it('someone has something to say, whatever happens', () => {
+    for (const l of wiring) {
+      const breakers = l.devices.some(d => d.type === 'consumer-unit');
+      for (const k of ['bang', 'works', ...(breakers ? ['trip'] as const : [])] as const) expect(l.reactions?.[k]?.length ?? 0, `${l.id}.${k}`).toBeGreaterThanOrEqual(2);
+      for (const x of Object.values(l.reactions ?? {}).flat()) expect(x.text.length, x.text).toBeLessThanOrEqual(110);
+    }
   });
   it('bold marks are balanced', () => expect(strings.filter(([, s]) => (s.split('**').length - 1) % 2).map(x => x[0])).toEqual([]));
 });

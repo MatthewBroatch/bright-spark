@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPE, type ReactNode } from 'react';
-import type { DeviceSpec, TerminalRef } from '../../shared/types';
+import { MAINS } from '../../shared/lab';
+import type { DeviceSpec, LoadSpec, TerminalRef } from '../../shared/types';
+import { RatingPlate } from '../lab/parts';
+import '../lab/lab.css';
+import '../job/notebook.css';
 import { hasUpgrade, useGame, useReducedMotion } from '../state/game';
 import { sound } from '../audio/sound';
 import { ApplianceArt } from './appliances';
@@ -16,7 +20,11 @@ import { Scene } from './Scene';
 import { FlowPaths, Strand } from './Strand';
 import { strandConfig, strands } from './strands';
 
-type Hit = { k: 'end'; t: EndTarget } | { k: 'term'; t: TermTarget } | { k: 'control'; t: ControlTarget } | { k: 'wire'; id: string } | { k: 'device'; d: DeviceSpec } | { k: 'cable'; id: string } | { k: 'probe'; which: 'a' | 'b' } | null;
+type Hit = { k: 'end'; t: EndTarget } | { k: 'term'; t: TermTarget } | { k: 'control'; t: ControlTarget } | { k: 'wire'; id: string } | { k: 'device'; d: DeviceSpec } | { k: 'plate'; id: string } | { k: 'cable'; id: string } | { k: 'probe'; which: 'a' | 'b' } | null;
+/** The small plate riveted to an appliance. */
+function PlateTag({ p: { x, y, load }, k }: { p: { x: number; y: number; load: LoadSpec }; k: number }) {
+  return <g transform={`translate(${x} ${y}) rotate(-3) scale(${k})`}><rect x={-50} y={-23} width={104} height={52} rx={6} fill="#3b1c13" opacity=".3" /><rect x={-52} y={-26} width={104} height={52} rx={6} fill="url(#metalCase)" stroke="#4a515e" strokeWidth="2.5" />{[[-45, -19], [45, -19], [-45, 19], [45, 19]].map(([a, b]) => <circle key={`${a}${b}`} cx={a} cy={b} r={2.6} fill="#747c88" />)}<Text x={0} y={0} size={23} weight={800} fill={INK}>{load.watts.toLocaleString('en-GB')} W</Text><Text x={0} y={18} size={16} fill={INK}>{MAINS} V</Text></g>;
+}
 interface ProbeSpot { ref: string; at: Pt }
 const INK = '#14203a';
 const DARK_BOX = new Set(['switch-1way', 'switch-2way', 'switch-intermediate', 'pull-cord', 'socket', 'fcu', 'dp-switch', 'cooker-switch', 'light', 'appliance', 'supply']);
@@ -93,6 +101,11 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
   const toBoard = (cx: number, cy: number): Pt => { const r = box.current!.getBoundingClientRect(), v = viewRef.current; return { x: v.cx + (cx - r.left - size.w / 2) / v.k, y: v.cy + (cy - r.top - size.h / 2) / v.k }; };
   const toScreen = (p: Pt): Pt => ({ x: (p.x - view.cx) * view.k + size.w / 2, y: (p.y - view.cy) * view.k + size.h / 2 });
 
+  // ── rating plates: a small one on every appliance, a big one when it's tapped
+  const plates = useMemo(() => Object.values(inst.devices).flatMap(({ spec: d }) => { const l = d.props?.load, p = spots.get(d.id); return !l ? [] : d.type === 'appliance' ? [{ id: d.id, load: l, x: d.x + 62, y: d.y + 78, box: [d.x - 108, d.y - 40, d.x + 118, d.y + 130] }] : p ? [{ id: d.id, load: l, x: p.x + 34, y: p.y + 62, box: [p.x - 78, p.y - 76, p.x + 92, p.y + 92] }] : []; }), [inst.devices, spots]);
+  const [plate, setPlate] = useState<string | null>(null), shownPlate = plates.find(p => p.id === plate);
+  const plateAt = (p: Pt, tight = false): Hit => { const q = plates.find(({ x, y, box: b }) => tight ? Math.abs(p.x - x) < 60 * big && Math.abs(p.y - y) < 32 * big : p.x > b[0] && p.x < b[2] && p.y > b[1] && p.y < b[3]); return q ? { k: 'plate', id: q.id } : null; };
+
   // ── what is under the finger
   const probeScale = Math.max(0.85, 0.6 / view.k), tool = s.tool;
   const single = s.instrument === 'clamp' || s.instrument === 'socket-tester';
@@ -118,7 +131,7 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
     };
     // Loose cores win ties and reach further: they are what people come to grab.
     const e = nearest(m.ends, p, Math.max(reach, 34), t => t.locked ? 14 : t.landed ? 0 : -6), t = nearest(m.terms, p, reach);
-    if (tool.t === 'sleeve') { const x = nearest(m.ends, p, reach * 1.2, q => q.locked ? 30 : 0); const body = x && x.d < 14 ? null : coreBody(); if (body) return { k: 'end', t: body }; if (x) return { k: 'end', t: x.t }; return ctl ? { k: 'control', t: ctl } : null; }
+    if (tool.t === 'sleeve') { const x = nearest(m.ends, p, reach * 1.2, q => q.locked ? 30 : 0); const body = x && x.d < 14 ? null : coreBody(); if (body) return { k: 'end', t: body }; if (x) return { k: 'end', t: x.t }; return ctl ? { k: 'control', t: ctl } : plateAt(p); }
     const preferTerm = !!s.picked || tool.t === 'reel';
     const bestD = Math.min(e?.d ?? 1e9, t?.d ?? 1e9);
     if (ctl && bestD > 15) return { k: 'control', t: ctl };
@@ -127,6 +140,7 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
     if (t) return { k: 'term', t: t.t };
     const lc = coreBody(); if (lc) return { k: 'end', t: lc };
     for (const x of m.strands) if (x.end0) { const c = wireCurve(x.p, x.pa, x.q, x.qa, undefined, x.droop); for (let i = 1; i < 16; i++) { const q = splitCurve(c, i / 16)[0].d; if (Math.hypot(q.x - p.x, q.y - p.y) < (touch ? 24 : 14) / k + 6) return { k: 'wire', id: x.id }; } }
+    const pl = plateAt(p, !!onDeviceMove); if (pl) return pl;
     if (onDeviceMove) for (const d of Object.values(inst.devices).reverse()) { const l = layoutOf(d.spec); if (p.x > d.spec.x + l.x0 && p.x < d.spec.x + l.x1 && p.y > d.spec.y + l.y0 && p.y < d.spec.y + l.y1) return { k: 'device', d: d.spec }; }
     return null;
   };
@@ -151,8 +165,9 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
     if (single || !a) board.probe('a', ref); else if (!b) { if (ref !== a) board.probe('b', ref); } else { board.probe('b', null); board.probe('a', ref); }
   };
   const tap = (h: Hit, at: Pt = P.current.at) => {
-    setPop(null); const picked = s.picked;
+    setPop(null); setPlate(null); const picked = s.picked;
     if (s.instrument && s.instrument !== 'proving-unit' && h?.k !== 'control') { if (h?.k !== 'probe') tapProbe(at); return; }
+    if (h?.k === 'plate') { sound.relay(); setTip(null); setPlate(h.id === plate ? null : h.id); return; }
     if (!h) { board.pick(null); board.selectWire(null); setTip(null); onDeviceTap?.(null); return; }
     if (h.k === 'control') {
       const c = h.t; setTip(null);
@@ -188,7 +203,7 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
     if (h?.k === 'term' && tool.t !== 'reel') { const o = lastOccupant(h.t.ref); if (o) q.hit = { k: 'end', t: o }; }
     if (h?.k === 'device') q.off = { x: h.d.x - at.x, y: h.d.y - at.y };
     if (h?.k === 'probe') { const p = probePos(h.which); q.off = { x: p.x - at.x, y: p.y - at.y }; }
-    if (pop) setPop(null);
+    if (pop) setPop(null); if (plate && h?.k !== 'plate') setPlate(null);
     clearTimeout(q.long); if (touch) q.long = setTimeout(() => { if (q.mode === 'press') { showTip(h); if (h?.k === 'term' || h?.k === 'end') q.mode = 'dead'; } }, 480);
   };
   const cancelDrag = () => { const q = P.current; if (q.mode === 'drag' || q.mode === 'draft') { const [k, i] = dragKey(q.hit); strands.drag(k, i, null); setDrag(null); setCand(null); } cancelAnimationFrame(q.edge); q.edge = 0; q.snap = null; };
@@ -295,6 +310,7 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
         <g>{model.controls.filter(c => c.what === 'csa' || c.what === 'rating' || c.what === 'fuse').map(c => <ChoicePill key={c.id + (c.device ?? '')} c={c} csa={c.cable ? inst.cables[c.cable].csa : undefined} />)}</g>
         {busy && <g pointerEvents="none">{model.terms.map(t => { const ok = t.ref !== fromTerm && roomAt(inst, t.ref, moving); return ok ? <circle key={t.ref} cx={t.at.x} cy={t.at.y} r={cand === t.ref ? 31 : 23} className={`halo${cand === t.ref ? ' on' : ''}`} /> : null; })}</g>}
         {s.picked?.kind === 'term' && (() => { const t = model.terms.find(x => x.ref === fromTerm); return t ? <circle cx={t.at.x} cy={t.at.y} r={28} className="halo on" /> : null; })()}
+        <g pointerEvents="none">{plates.map(p => <PlateTag key={p.id} p={p} k={big} />)}</g>
         <FxLayer fx={s.fx} />
         {coachAt && s.phase !== 'sequence' && !drag && <g transform={`translate(${coachAt.x} ${coachAt.y})`} className="coachring" pointerEvents="none"><circle r={36} /><circle r={36} /></g>}
         {s.instrument && s.instrument !== 'proving-unit' && (single ? ['a'] as const : ['b', 'a'] as const).map(w => <Probe key={w} which={w} at={probePos(w)} k={probeScale} kind={s.instrument!} on={!!s.probes[w]} base={{ x: view.cx, y: view.cy + size.h / view.k / 2 + 30 }} />)}
@@ -302,12 +318,14 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
           {model.ends.filter(e => !e.locked).map(e => focusable(`e:${e.ref}`, e.at, `${e.name}, ${e.landed ? `in ${terminalInfo(inst, e.landed)?.label}` : 'loose'}`, { k: 'end', t: e }))}
           {model.terms.map(t => focusable(`t:${t.ref}`, t.at, `Terminal ${t.label}, ${inst.devices[splitRef(t.ref)[0]].spec.label ?? inst.devices[splitRef(t.ref)[0]].spec.type.replace(/-/g, ' ')}. ${t.tip}`, { k: 'term', t }))}
           {model.controls.map(c => focusable(`c:${c.device ?? c.cable}.${c.id}`, c.at, c.name, { k: 'control', t: c }, 40))}
+          {plates.map(p => focusable(`p:${p.id}`, p, `Rating plate on the ${p.load.name}. Have a look`, { k: 'plate', id: p.id }, 40))}
         </g>
       </svg>
       {s.flash > 0 && !calm && <div key={s.flash} className="flash" aria-hidden="true" />}
       {tip && tp && !drag && <div className="tip" role="tooltip" data-ui style={place(tp, size)}><b>{tip.title}</b><span>{tip.text}</span></div>}
       {wordOf && !(drag && candT) && <div className="coreword" ref={el => { word.current = el; if (el && !drag) putWord(el, toScreen(wordOf.at), size, wordOut); }} data-ui><i style={{ background: WIRE[wordOf.colour].stripe ? `linear-gradient(135deg, ${WIRE[wordOf.colour].base} 50%, ${WIRE[wordOf.colour].stripe} 50%)` : WIRE[wordOf.colour].base }} />{wordOf.text}</div>}
       {drag && candT && (() => { const p = toScreen(candT.at); return <div className="tip snap" style={place(p, size)}>{wordOf && <em>{wordOf.text}</em>}<b>{candT.label}</b><span>{candT.tip}</span></div>; })()}
+      {shownPlate && !pop && <div className="platecard" data-ui role="dialog" aria-label={`Rating plate: ${shownPlate.load.name}`} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setPlate(null); } }}><RatingPlate load={shownPlate.load} /><button className="btn" autoFocus onClick={() => { sound.tick(); setPlate(null); }}>Got it</button></div>}
       {pop && <Popover at={toScreen(pop.at)} size={size} title={pop.title} choices={pop.choices} close={() => setPop(null)} />}
       {wsel && !drag && (() => { const c = wireCurve(wsel.p, wsel.pa, wsel.q, wsel.qa, undefined, wsel.droop), p = toScreen(splitCurve(c, 0.5)[0].d); return <button className="btn small snip" data-ui style={{ left: Math.max(60, Math.min(size.w - 60, p.x)), top: Math.max(40, p.y - 14) }} onClick={() => board.snip(wsel.id)}>Snip it out</button>; })()}
       <div className="zoom" data-ui><button aria-label="Zoom in" onClick={() => zoom(1.35)}>+</button><button aria-label="Zoom out" onClick={() => zoom(1 / 1.35)}>−</button>{!s.sandbox && <button aria-label="See the whole job" onClick={() => { steer(); setView(frameFor(boundsOf(level, inst, model, spots), size, null, true)); }}><Whole /></button>}</div>

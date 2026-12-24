@@ -18,9 +18,19 @@ export const oneWay: WiringLevel = {
     say('mo', 'Come on. Before he tells you the next one.', 'cheeky'),
   ],
   reactions: {
-    bang: [say('walt', 'That’s how chapter four ends.', 'shocked')],
-    trip: [say('walt', 'Dark again. I can wait. I’m eighty-six, but I can wait.', 'thinking')],
-    works: [say('walt', 'Nobody say a word until I’ve finished this page.', 'happy')],
+    bang: [
+      say('walt', 'That’s how chapter four ends.', 'shocked'),
+      say('walt', 'In the book, that’s when the butler comes in.', 'thinking'),
+      say('walt', 'I’ve lived through louder. Not much louder.', 'cheeky'),
+    ],
+    trip: [
+      say('walt', 'Dark again. I can wait. I’m eighty-six, but I can wait.', 'thinking'),
+      say('walt', 'I’d just got to the bit with the gun.', 'worried'),
+    ],
+    works: [
+      say('walt', 'Nobody say a word until I’ve finished this page.', 'happy'),
+      say('walt', 'It was the vicar! I knew it was the vicar!', 'proud'),
+    ],
   },
   unlocks: ['ceiling-rose', 'one-way-switching', 'sleeving'], pay: 40,
   board: { w: 1200, h: 760, scene: 'plaster-wall' },
@@ -83,9 +93,19 @@ export const loopAlong: WiringLevel = {
     say('ottoline', 'He is a cat, dear.', 'cheeky'),
   ],
   reactions: {
-    bang: [say('ottoline', 'Admiral has gone up the curtains.', 'shocked')],
-    trip: [say('ottoline', 'More candles, then?', 'thinking')],
-    works: [say('ottoline', 'Good heavens, the wallpaper. Was it always that colour?', 'shocked')],
+    bang: [
+      say('ottoline', 'Admiral has gone up the curtains.', 'shocked'),
+      say('ottoline', 'That will be in the review. He’s writing it now.', 'worried'),
+      say('ottoline', 'We advertise this as a quiet house.', 'shocked'),
+    ],
+    trip: [
+      say('ottoline', 'More candles, then?', 'thinking'),
+      say('ottoline', 'My guest has asked if this is part of the experience. I’ve said yes.', 'cheeky'),
+    ],
+    works: [
+      say('ottoline', 'Good heavens, the wallpaper. Was it always that colour?', 'shocked'),
+      say('ottoline', 'Admiral is purring. That’s three stars. He has never given four.', 'proud'),
+    ],
   },
   unlocks: ['lighting-circuit', 'junction-box'], pay: 45,
   board: { w: 1360, h: 800, scene: 'plaster-wall' },
@@ -150,9 +170,19 @@ export const stairs: WiringLevel = {
     say('harjit', 'Me or the baby?', 'cheeky'),
   ],
   reactions: {
-    bang: [say('harjit', 'Forty minutes. Forty minutes it took to get her off.', 'shocked')],
-    trip: [say('harjit', 'No light, no noise. Honestly, I’ll take it.', 'cheeky')],
-    works: [say('harjit', 'Nobody cheer.', 'happy')],
+    bang: [
+      say('harjit', 'Forty minutes. Forty minutes it took to get her off.', 'shocked'),
+      say('harjit', 'She slept through that? She wakes up when I BLINK.', 'shocked'),
+      say('harjit', 'Was that the light, or have I finally snapped?', 'worried'),
+    ],
+    trip: [
+      say('harjit', 'No light, no noise. Honestly, I’ll take it.', 'cheeky'),
+      say('harjit', 'I’ll just stand here, in the dark. I’m used to it.', 'thinking'),
+    ],
+    works: [
+      say('harjit', 'Nobody cheer.', 'happy'),
+      say('harjit', 'On at the bottom, off at the top. I might cry. It’s been a long autumn.', 'proud'),
+    ],
   },
   unlocks: ['two-way-switching'], pay: 55,
   board: { w: 1360, h: 800, scene: 'plaster-wall' },
@@ -223,9 +253,19 @@ export const longHall: WiringLevel = {
     say('des', 'What’s wrong with the bathroom at number twelve?', 'worried'),
   ],
   reactions: {
-    bang: [say('des', 'I didn’t touch it. I want that written down.', 'shocked')],
-    trip: [say('des', 'Can’t you just hold the switch in?', 'cheeky')],
-    works: [say('des', 'I’m going to walk up and down for a bit.', 'happy')],
+    bang: [
+      say('des', 'I didn’t touch it. I want that written down.', 'shocked'),
+      say('des', 'Is that coming off my bill, or going on it?', 'worried'),
+      say('des', 'Bit of tape on that. Good as new.', 'cheeky'),
+    ],
+    trip: [
+      say('des', 'Can’t you just hold the switch in?', 'cheeky'),
+      say('des', 'My last bloke would’ve had that running by now. On fire, but running.', 'thinking'),
+    ],
+    works: [
+      say('des', 'I’m going to walk up and down for a bit.', 'happy'),
+      say('des', 'Three switches, one light. I could put the rent up.', 'cheeky'),
+    ],
   },
   unlocks: ['intermediate-switching'], pay: 60,
   board: { w: 1360, h: 820, scene: 'plaster-wall' },

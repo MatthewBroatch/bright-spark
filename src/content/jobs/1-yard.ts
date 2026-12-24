@@ -13,10 +13,17 @@ export const firstLight: WiringLevel = {
   realLife: 'A lamp at home is the same loop. The battery is a substation down the road, and the push is 230 volts instead of 6. That is why we start here and not there.',
   outro: [say('mo', 'You’ve gone all proud. Good. It never quite wears off, that.', 'proud')],
   reactions: {
-    bang: [say('mo', 'Straight from plus to minus, with nothing in the way. That’s a short circuit. The battery hated it.', 'cheeky')],
-    works: [say('mo', 'And there was light.', 'happy')],
+    bang: [
+      say('mo', 'Straight from plus to minus, with nothing in the way. That’s a short circuit. The battery hated it.', 'cheeky'),
+      say('mo', 'Everybody does that once. I did it on my first day, in front of my mother.', 'cheeky'),
+      say('mo', 'Quickest way home isn’t always best. Go round by the bulb.', 'thinking'),
+    ],
+    works: [
+      say('mo', 'And there was light.', 'happy'),
+      say('mo', 'Somewhere, Joseph Swan is clapping. Look him up. He did it in Gateshead.', 'proud'),
+    ],
   },
-  unlocks: ['circuit', 'volts-amps'], pay: 15,
+  unlocks: ['circuit'], pay: 15,
   board: { w: 1200, h: 760, scene: 'bench' },
   devices: [
     { id: 'bat', type: 'battery', x: 330, y: 540, props: { volts: 6 } },
@@ -62,8 +69,14 @@ export const twoBulbs: WiringLevel = {
   realLife: 'Old Christmas lights really were wired in a row, dozens of little bulbs sharing 230 volts. One bulb failed, the loop broke, and the whole string went out on the 23rd of December.',
   outro: [say('mo', 'That’s the yard done. Tomorrow you meet Nan Okafor. Accept the first biscuit. Question the second.', 'cheeky')],
   reactions: {
-    bang: [say('mo', 'You’ve left a shortcut in. Electricity loves a shortcut. Batteries don’t.', 'cheeky')],
-    works: [say('mo', 'Look at that. Both of them, all the way up.', 'proud')],
+    bang: [
+      say('mo', 'You’ve left a shortcut in. Electricity loves a shortcut. Batteries don’t.', 'cheeky'),
+      say('mo', 'That’s how the falconer left, too. In a hurry.', 'cheeky'),
+    ],
+    works: [
+      say('mo', 'Look at that. Both of them, all the way up.', 'proud'),
+      say('mo', 'That’s every house in Britain, that is. Just with more bulbs.', 'happy'),
+    ],
   },
   unlocks: ['series-parallel'], pay: 20,
   board: { w: 1100, h: 760, scene: 'bench' },

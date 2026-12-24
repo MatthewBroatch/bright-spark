@@ -22,14 +22,15 @@ export const basics: CodexEntry[] = [
     id: 'volts-amps', title: 'Volts, amps, ohms and watts', group: 'Basics',
     oneLiner: 'Push, flow, resistance and work done.',
     body: [
-      'Think of water in a hose. **Volts** are the pressure. **Amps** are how much is flowing. **Ohms** are how narrow the hose is. **Watts** are how fast the job gets done.',
-      'Two sums cover most of the trade. Amps = volts ÷ ohms. And **amps = watts ÷ volts**, which is how you size a cable for a shower.',
+      'Think of water in a hose. **Volts** are the pressure. **Amps** are how much is flowing. **Ohms** are how narrow the hose is. **Watts** are how fast the job gets done. A kilowatt, **kW**, is 1,000 of them.',
+      'One sum does most of the work at home: **amps = watts ÷ volts**. The volts are always 230, so find the watts on the rating plate and divide. In your head, every 1,000 watts is **a bit over 4 amps**.',
+      'That number then picks the fuse, the breaker and the cable. The other useful sum, amps = volts ÷ ohms, explains why a short circuit goes bang: hardly any ohms, so a flood of amps.',
       'Volts push the current, but it’s the current through you that does the harm. At mains voltage, a tiny fraction of an amp is enough.',
     ],
     facts: [
       { k: 'LED lamp, 9 W', v: '0.04 A' }, { k: 'Telly, 100 W', v: '0.4 A' }, { k: 'Kettle, 2,800 W', v: '12 A' }, { k: 'Shower, 9,500 W', v: '41 A' },
     ],
-    related: ['circuit', 'cable-size', 'overloading'],
+    related: ['circuit', 'fuse-types', 'cable-size', 'overloading'],
   },
   {
     id: 'series-parallel', title: 'Series and parallel', group: 'Basics',

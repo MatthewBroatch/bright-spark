@@ -7,17 +7,29 @@ export const plugTop: WiringLevel = {
   intro: [
     say('nan', 'It was my mother’s lamp. It has survived two wars, a flood and my brother. Then the plug fell off.', 'worried'),
     say('mo', 'Solid brass, so it wants all three wires. Brown brings the power, blue takes it home. Green and yellow does nothing at all, until the day it saves your life.', 'thinking'),
-    say('mo', 'And look at the fuse. It’s there to protect the flex, not the lamp. What does a 40 watt lamp want with 13 amps?', 'cheeky'),
+    say('mo', 'Then the fuse. Somebody’s left a 13 in there. You know what to do: read the watts off the lamp, do the sum, and fit the smallest one that copes.', 'cheeky'),
   ],
   debrief: '**Line** (brown) brings the power and **neutral** (blue) takes it back. **Earth** (green and yellow) is joined to the metal, so if a wire ever comes loose inside, the fault runs safely to earth and blows the fuse, instead of waiting for a hand. The **fuse** protects the flex: a small one blows before a thin flex can cook.',
-  realLife: 'Anyone may wire a plug, and it’s a good thing to know. Use the plug’s own cord grip on the outer sheath, make every screw tight, and copy the fuse size the maker asks for. As a guide: 3 amps up to about 700 watts, 13 above. A moulded plug with a cracked case gets cut off and binned, never taped.',
+  realLife: 'Anyone may wire a plug, and it’s a good thing to know. Use the plug’s own cord grip on the outer sheath, make every screw tight, and fit the fuse size the maker asks for. As a guide: 3 amps up to about 700 watts, 13 above. A moulded plug with a cracked case gets cut off and binned, never taped.',
   outro: [
     say('nan', 'Look at that. She’d have wept. Then she’d have told me to turn it off, because it’s daytime.', 'proud'),
     say('mo', 'First real job. Take the biscuit.', 'proud'),
   ],
   reactions: {
-    bang: [say('nan', 'Is it meant to do that?', 'shocked')],
-    works: [say('nan', 'Oh, there she is.', 'proud')],
+    bang: [
+      say('nan', 'Is it meant to do that?', 'shocked'),
+      say('nan', 'Well, I’m awake now.', 'cheeky'),
+      say('nan', 'My brother used to make that noise. We didn’t fix him, either.', 'shocked'),
+    ],
+    trip: [
+      say('nan', 'It’s gone quiet. I don’t trust quiet.', 'worried'),
+      say('nan', 'Shall I get the candles? I’ve got a tin for candles.', 'thinking'),
+    ],
+    works: [
+      say('nan', 'Oh, there she is.', 'proud'),
+      say('nan', 'You may have a biscuit from the good tin.', 'happy'),
+      say('nan', 'Now I can see the dust. Take it away again.', 'cheeky'),
+    ],
   },
   unlocks: ['plug', 'wire-colours', 'earthing'], pay: 25,
   board: { w: 1200, h: 760, scene: 'bench' },
@@ -36,19 +48,19 @@ export const plugTop: WiringLevel = {
       hint: 'It may well light the wrong way round, but then the fuse is in the neutral and the lamp stays live when the fuse blows. Look for the L and N marked in the plug.' },
     { id: 'earth', text: 'The brass is earthed', kind: 'earthed', device: 'lamp',
       hint: 'A metal lamp with no earth works perfectly, right up to the day a wire comes loose inside it. Green and yellow to the top pin.' },
-    { id: 'fuse', text: 'The right fuse for a small lamp', kind: 'fuse-ok', device: 'plug', expect: 3,
-      hint: 'A thin flex wants a small fuse. Under about 700 watts, that’s 3 amps. Tap the fuse to change it.' },
+    { id: 'fuse', text: 'The right fuse for the lamp', kind: 'fuse-ok', device: 'plug', expect: 3,
+      hint: 'It’s the sum from the shed. The lamp says 40 watts, and 40 ÷ 230 is about 0.2 amps. Which is the smallest fuse that can carry that? Anything bigger is slower to save the flex. Tap the fuse to change it.' },
   ],
   hints: [
     'Every terminal in a plug is marked. The colours tell you the rest.',
-    'BRown goes Bottom Right. BLue goes Bottom Left. The one with stripes takes the top. Then look at the fuse.',
-    'Brown to L, blue to N, green and yellow to earth at the top. Then tap the fuse and choose 3 A.',
+    'BRown goes Bottom Right. BLue goes Bottom Left. The one with stripes takes the top. For the fuse, read the label on the lamp.',
+    'Brown to L, blue to N, green and yellow to earth at the top. Then the fuse: 40 ÷ 230 is about 0.2 amps, so tap it and pick the smallest there is.',
   ],
   coach: [
     { text: 'Pick up the brown core and drop it on the terminal marked L, next to the fuse. Brown is line: it brings the power in.', point: 'plug.L', until: { landed: 'flex:0:L' } },
     { text: 'Blue is neutral, the way home. Bottom left, marked N.', point: 'plug.N', until: { landed: 'flex:0:N' } },
     { text: 'Green and yellow is earth. Top pin. It’s the longest pin, so it goes in first and comes out last.', point: 'plug.E', until: { landed: 'flex:0:E' } },
-    { text: 'Now the fuse. That’s a 13, and this is a 40 watt lamp. Tap it and choose better.', point: 'plug', until: { goal: 'fuse' } },
+    { text: 'Now the fuse. How many watts does the lamp’s label say? Divide by 230 for the amps. Then tap the fuse and pick the smallest that copes.', point: 'lamp', until: { goal: 'fuse' } },
   ],
   solution: { landings: ends('flex', 0, on('plug')), fuses: { plug: 3 } },
 };
@@ -59,7 +71,8 @@ export const theBoard: WiringLevel = {
   intro: [
     say('gethin', 'Every time all eleven trombones plug in their fairy lights, the whole house goes dark. One fuse, see. For everything.', 'worried'),
     say('mo', 'So he’s having a proper board. Switchboard, fuse box, fuse board, consumer unit: four names, one box. It’s where one big supply becomes lots of small, protected circuits.', 'thinking'),
-    say('mo', 'Two fat tails from the meter to the main switch. Main earth to the earth bar. Then each circuit gets a breaker of its own.'),
+    say('mo', 'Two fat tails from the meter to the main switch, and the main earth to the earth bar. Then each circuit gets its own breaker.'),
+    say('mo', 'A breaker’s a fuse you can switch back on. Same rule as the shed: it has to carry the load, and it’s there to save the cable. Lights sip, so 6 amps. That kettle’s 2,800 watts. You do the sum.', 'thinking'),
   ],
   debrief: 'The **consumer unit** (switchboard, fuse box, fuse board) takes one big supply and splits it into small ones. The **main switch** turns off the lot. Each **breaker** guards one cable and trips if that cable is overloaded or shorted. Neutrals share the **neutral bar**, earths share the **earth bar**. Split the circuits and one fault costs you one room, not the whole house.',
   realLife: 'Fitting or replacing a consumer unit is notifiable work in England and Wales, and the tails stay live unless the supplier’s fuse is pulled, even with the main switch off. This one is always a job for a registered electrician. Knowing your way round the front of it, though, is for everybody.',
@@ -68,9 +81,19 @@ export const theBoard: WiringLevel = {
     say('mo', 'You lose the sockets and keep the lights. You’ll be able to see who did it.', 'cheeky'),
   ],
   reactions: {
-    bang: [say('gethin', 'B flat, that was. Lovely tone.', 'shocked')],
-    trip: [say('gethin', 'And there it goes again. Like old times.', 'worried')],
-    works: [say('gethin', 'Lights AND sockets! At the same time! There’s posh.', 'proud')],
+    bang: [
+      say('gethin', 'B flat, that was. Lovely tone.', 'shocked'),
+      say('gethin', 'Thirty years on the buses and I never heard a bang like it. Well. Once. Swansea.', 'shocked'),
+      say('gethin', 'From the top, then. And a bit quieter.', 'cheeky'),
+    ],
+    trip: [
+      say('gethin', 'And there it goes again. Like old times.', 'worried'),
+      say('gethin', 'That’ll be the trombones. It’s always the trombones.', 'thinking'),
+    ],
+    works: [
+      say('gethin', 'Lights AND sockets! At the same time! There’s posh.', 'proud'),
+      say('gethin', 'Four names for one box, and now I’ve got one of all of them.', 'happy'),
+    ],
   },
   unlocks: ['consumer-unit', 'main-switch', 'mcb', 'rcbo'], pay: 35,
   board: { w: 1340, h: 820, scene: 'cupboard' },
@@ -82,7 +105,7 @@ export const theBoard: WiringLevel = {
       { id: 'W3', label: 'Spare', kind: 'spare', rating: 0 },
     ] } },
     { id: 'hall', type: 'light', x: 1140, y: 240, label: 'Hall light', props: { watts: 9 } },
-    { id: 'sock', type: 'socket', x: 1140, y: 660, label: 'Sockets', props: { load: { name: 'Kettle', watts: 2800, art: 'kettle', fuse: 13 } }, state: { on: true } },
+    { id: 'sock', type: 'socket', x: 1140, y: 660, label: 'Sockets, with a 2,800 W kettle', props: { load: { name: 'Kettle', watts: 2800, art: 'kettle', fuse: 13 } }, state: { on: true } },
   ],
   cables: [
     { id: 'tails', kind: 'tails', csa: 25, lengthM: 1.5, cores: [{ id: 'L', colour: 'brown' }, { id: 'N', colour: 'blue' }], path: [[115, 450], [330, 450], [330, 330]],
@@ -103,7 +126,7 @@ export const theBoard: WiringLevel = {
       rows: [{ set: {}, working: ['hall'] }, { set: { 'cu.W1': false }, dead: ['hall'], working: ['sock'] }],
       hint: 'The thinner cable, tagged for the light, belongs on the 6 A breaker. Line, neutral and earth all go to the same way.' },
     { id: 'power', text: 'The Sockets breaker suits the socket cable', kind: 'rating-ok', device: 'cu', way: 'W2', circuit: ['power'],
-      hint: 'A kettle takes about 12 amps, so it needs the 20 A breaker and the fatter 2.5 mm² cable. On the 6 A one it trips before the tea’s brewed.' },
+      hint: '2,800 ÷ 230 is about 12 amps. That won’t fit through a 6 A breaker, so the cable tagged for the sockets goes on the 20.' },
     { id: 'quiet', text: 'Nothing trips', kind: 'no-trip',
       hint: 'An RCBO counts the current out on its line and back on its own neutral. If a neutral is on its neighbour’s terminal, the sums don’t add up and it trips.' },
   ],
@@ -132,7 +155,20 @@ export const deadCertain: WiringLevel = {
     say('priya', 'I wish everybody did it like that. I’d have a quieter Saturday.', 'proud'),
     say('mo', 'I’ve known two people who skipped a step. We’ll do it the same way every time, you and me.', 'thinking'),
   ],
-  reactions: { works: [say('priya', 'Thank you. The chair can go back in the kitchen.', 'happy')] },
+  reactions: {
+    bang: [
+      say('priya', 'I’ll get my bag. Nobody move. Is everyone all right?', 'shocked'),
+      say('priya', 'I’m off duty. Please let me stay off duty.', 'worried'),
+    ],
+    trip: [
+      say('priya', 'It cut itself off? Good. I like a thing that knows when to stop.', 'thinking'),
+      say('priya', 'Is that the breaker doing its job? I wish more people would.', 'cheeky'),
+    ],
+    works: [
+      say('priya', 'Thank you. The chair can go back in the kitchen.', 'happy'),
+      say('priya', 'You checked it three times. You’d be good in theatre.', 'proud'),
+    ],
+  },
   unlocks: ['safe-isolation', 'voltage-indicator', 'electric-shock'], pay: 40,
   board: { w: 1240, h: 780, scene: 'plaster-wall' },
   devices: [
@@ -165,12 +201,12 @@ export const deadCertain: WiringLevel = {
     'It’s the Kitchen breaker. Off, padlock, Prove it, then test L to N, L to earth, N to earth, then Prove it again. Now move the three cores across: brown L, blue N, bare earth.',
   ],
   coach: [
-    { text: 'Hands in pockets. Start at the board. Which breaker do you think feeds this room? Switch it off.', point: 'cu', until: { action: 'way' } },
-    { text: 'Off isn’t enough. Somebody comes home and switches it on. Take the padlock and lock that breaker off.', point: 'cu', until: { action: 'lock' } },
+    { text: 'Hands in pockets. Start at the board. Which breaker do you think feeds this room? Switch it off.', until: { action: 'way' } },
+    { text: 'Off isn’t enough. Somebody comes home and switches it on. Take the padlock and lock that breaker off.', until: { action: 'lock' } },
     { text: 'Take the voltage tester and press Prove it. If its lights don’t work, a dead reading means nothing.', until: { action: 'prove' } },
     { text: 'Now test the old socket. One probe on L, the other on N.', point: 'old.L', until: { action: 'measure' } },
-    { text: 'All lit? Then it’s live, and that label’s a liar. You’ve just saved your own life with a tester. Find the breaker that really feeds it.', point: 'cu', until: { switched: 'cu.W1' } },
-    { text: 'Lock that one too. Then test all three pairs: L to N, L to earth, N to earth. All dark? Prove the tester once more.', point: 'old.E', until: { action: 'touch' } },
+    { text: 'All lit? Then it’s live, and that label’s a liar. You’ve just saved your own life with a tester. Find the breaker that really feeds it.', until: { switched: 'cu.W1' } },
+    { text: 'Make sure that one’s locked off. Then test all three pairs: L to N, L to earth, N to earth. All dark? Prove the tester once more.', point: 'old.E', until: { action: 'touch' } },
   ],
   solution: { landings: ends('feed', 1, on('new')), log: isolate('W1', 'old') },
 };

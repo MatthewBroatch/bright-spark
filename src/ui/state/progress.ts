@@ -11,7 +11,15 @@ export function campaign(c: GameContent): Level[] {
 export const isDone = (s: SaveData, id: string) => (s.levels[id]?.stars ?? 0) > 0;
 /** The first job not finished yet, or undefined when the street is done. */
 export const nextJob = (c: GameContent, s: SaveData) => campaign(c).find(l => !isDone(s, l.id));
-export const isOpen = (c: GameContent, s: SaveData, id: string) => isDone(s, id) || nextJob(c, s)?.id === id;
+/**
+ * Open = everything up to one past the furthest job finished. A job slotted in behind the player's back
+ * opens straight away, and nothing they had already reached gets locked again.
+ */
+export function isOpen(c: GameContent, s: SaveData, id: string): boolean {
+  const all = campaign(c), i = all.findIndex(l => l.id === id); let far = -1;
+  all.forEach((l, n) => { if (isDone(s, l.id)) far = n; });
+  return isDone(s, id) || (i >= 0 && i <= far + 1);
+}
 
 export interface Tally { requiredPass: boolean; clean: boolean; optionalPass: boolean }
 /** 1 = works and safe. 2 = and no bangs, shocks or hints. 3 = and the neat extras. */

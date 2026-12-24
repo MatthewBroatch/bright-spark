@@ -12,7 +12,8 @@ export function installSpark() {
   const api = {
     levels: () => all().map(l => `${l.id} (${l.kind})`),
     /** Jump straight to a job, chat skipped unless chat is true. */
-    play: (id: string, chat = false) => { const l = all().find(x => x.id === id); if (!l) return `No level "${id}". Try __spark.levels()`; useGame.getState().play(chat ? l : { ...l, intro: [] } as Level); return l.title; },
+    /** For bench jobs, `step` starts part way through. */
+    play: (id: string, chat = false, step = 0) => { const l = all().find(x => x.id === id); if (!l) return `No level "${id}". Try __spark.levels()`; useGame.getState().play({ ...l, ...(chat ? {} : { intro: [] }), ...(l.kind === 'lab' ? { steps: l.steps.slice(step) } : {}) } as Level); return l.title; },
     inst: () => useBoard.getState().inst, state: () => useBoard.getState(), log: () => useBoard.getState().log, solution: () => useBoard.getState().sol,
     solve: () => { const s = useBoard.getState(), a = engine.applySolution(s.level, s.inst); useBoard.setState({ inst: a.inst, log: a.log.filter(x => x.t !== 'power-on') }); return 'Reference answer applied'; },
     goals: () => { const s = useBoard.getState(); return engine.checkGoals(s.level, s.inst, s.log); },
@@ -24,7 +25,7 @@ export function installSpark() {
     drawings: () => { for (const [id, d] of Object.entries(DIAGRAMS)) if (!content.codex.some(c => c.id === `dev-${id}`)) { const seen = new Set<string>(); content.codex.push({ id: `dev-${id}`, title: id, group: 'Basics', oneLiner: 'Drawing check.', body: ['Drawing check.'], diagram: { art: id, pins: Object.entries(d.pins).filter(([, p]) => !seen.has(String(p)) && seen.add(String(p))).map(([k]) => ({ id: k, label: k, text: `Pin ${k}.` })) } }); } return Object.keys(DIAGRAMS); },
     page: (id: string) => useGame.getState().go({ at: 'codex', entry: id }),
     money: (n: number) => useGame.getState().patch({ money: n }), go: (at: string) => useGame.getState().go({ at } as never), save: () => useGame.getState().save, reset: () => useGame.getState().reset(),
-    help: () => 'levels() play(id, chat?) inst() state() log() solution() solve() goals() power() off() land(end, terminal) wire(a, b) unlockAll() unlockTo(id) money(n) drawings() page(id) go(screen) save() reset()',
+    help: () => 'levels() play(id, chat?, step?) inst() state() log() solution() solve() goals() power() off() land(end, terminal) wire(a, b) unlockAll() unlockTo(id) money(n) drawings() page(id) go(screen) save() reset()',
   };
   (window as unknown as { __spark: typeof api }).__spark = api;
 }

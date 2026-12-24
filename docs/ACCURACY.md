@@ -44,7 +44,7 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 
 ## Could not confirm, so the game does not say it
 
-- How far over its rating a plug fuse goes before it blows (the engine uses a limit; no page quotes one).
+- How far over its rating a plug fuse goes before it blows (the engine and the shed use 1.6 times; no page quotes a figure).
 - 25 mm² tails rating, conductor resistances, and 2.5 mm² flex at 25 A. The engine uses values for these. Nothing on screen teaches them.
 - Exactly which tall buildings need AFDDs. SELECT says "high-rise", ESF says "higher-risk". We say "certain tall residential buildings".
 - The exact A4 wording on lighting RCDs, SPDs, loop limits and insulation tables. No loop limits are quoted.
@@ -55,6 +55,9 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 ## Where the game simplifies on purpose
 
 - Cable ratings assume no insulation, bunching, heat or volt drop. The shower job and *Choosing cable size* both say so.
+- Mo's shed (job 2b, sums in `src/shared/lab.ts`): the bulb keeps the same resistance whatever the volts, where a real filament's rises as it heats. Real amps depend on power factor too, so a telly's plate may show a little more than watts ÷ 230. We leave both out.
+- The shed's fuses let go at 1.6 times their rating within a second, and the thin flex (3 A, the rating cable makers give 0.5 mm² from BS 7671 Table 4F3A, e.g. Eland's 218-Y data sheet) chars in seconds. Real ones take far longer, and a small overload may never blow a fuse at all. The job says its bench speeds things up, to follow the maker's fuse size, and never to test a fuse at home.
+- "Smallest fuse that copes" gives 5 A for some loads. In the shops it is mostly 3 A and 13 A, so the shed runs out of fives for the one load where it matters.
 - Shower amps use 230 V. Makers often quote kilowatts at 240 V.
 - No main bonding is shown on the boards, and SPDs appear only in the Sparkopedia.
 - Jobs 4, 11, 13 and 16 are new or changed circuits. Their `realLife` notes say who may do that work.
