@@ -17,7 +17,9 @@ How it is designed: [docs/GAME.md](docs/GAME.md). How the electrics are modelled
 
 ## Where it stands (24 December 2026)
 
-Early version, still being built. The full playtest and the final accuracy check haven't happened yet.
+Early version, still being built. The first full playtest is done: see [docs/QA.md](docs/QA.md).
+
+**Known problem, being fixed now:** the game can mark some unsafe wiring as safe, such as an earth on a live terminal or an appliance wired past its isolator. Don't take a pass here as proof that wiring is safe.
 
 ## Please note
 
