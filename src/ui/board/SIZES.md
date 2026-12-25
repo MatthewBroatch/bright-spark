@@ -16,6 +16,7 @@ Board units, measured from the device's own x and y. Use it to space a level out
 | `switch-1way` | 102 | 102 | 105 | 105 |
 | `switch-2way` | 102 | 102 | 105 | 105 |
 | `switch-intermediate` | 102 | 102 | 115 | 115 |
+| `switch-smart` | 102 | 102 | 105 | 105 |
 | `pull-cord` | 90 | 90 | 70 | 196 |
 | `plug-13a` | 107 | 107 | 120 | 120 |
 | `socket` | 102 | 102 | 115 | 115 |

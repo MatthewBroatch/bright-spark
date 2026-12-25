@@ -68,7 +68,7 @@ describe('what people say', () => {
   const r = (...p: number[]) => p.map((x, i) => ({ id: `g${i}`, pass: !!x }));
   it('Mo never says part of it is right when none of it is', () => {
     for (let i = 0; i < 6; i++) { expect(moOnResults(r(0, 0, 0), new Set(), true).text).not.toMatch(/part|some|close/i); expect(moOnResults(r(0, 0, 1), new Set(['g2']), true).text).not.toMatch(/part|some|close/i); }
-    expect(moOnResults(r(1, 0), new Set(), true).text).toMatch(/one thing/i);
+    expect(moOnResults(r(1, 0), new Set(), true).text).toMatch(/one line|one, and/i);
   });
   it('the customer reacts to the worst of it, and only to a bang or a trip', () => {
     expect(momentOf([])).toBeNull();

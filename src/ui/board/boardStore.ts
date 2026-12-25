@@ -4,7 +4,7 @@ import { SWITCH_TYPES } from '../../shared/devices';
 import type { Action, Csa, Line, GoalResult, Installation, Instrument, Reading, SimEvent, Solution, TerminalRef, WireColour, WiringLevel } from '../../shared/types';
 import { sound } from '../audio/sound';
 import { reducedMotion, useGame } from '../state/game';
-import { addWire, answerSteps, applyStep, coachMet, endAt, isIsolating, isJoining, rightScrew, wantedScrew, endLocked, energised, energiseSteps, goalDevices, isBang, isOrigin, isWireEnd, landEnd, otherEnd, parseWireEnd, restoreWiring, roomAt, setDevice, setWay, switchSteps } from './edit';
+import { addWire, answerSteps, applyStep, coachMet, endAt, isIsolating, isJoining, rightScrew, wantedScrew, endLocked, energised, energiseSteps, goalDevices, isBang, isOrigin, isWireEnd, landEnd, litCount, otherEnd, parseWireEnd, restoreWiring, roomAt, setDevice, setWay, switchSteps } from './edit';
 import { MO_DEAD, MO_POINT, MO_RELIVE, moOnEvents, moOnResults, moOnScrew, moOnShock, moOnSlip, type Said } from './moSays';
 import { isolationNow } from '../job/isolationNow';
 import { wantsIsolation, whyNot } from '../job/isolationTalk';
@@ -117,11 +117,10 @@ async function playEvents(events: SimEvent[], settled: Installation, me: number)
   say(moOnEvents(events, settled));
 }
 
-const litCount = (s: Solution | null) => s ? Object.values(s.devices).filter(d => d.level > 0.3).length : 0;
 /** Solve the live installation, act out any drama, show the result. */
 async function resolve(me = run): Promise<void> {
   const was = get().sol, s = engine.solve(get().inst);
-  if (litCount(s) > litCount(was)) sound.lightOn();
+  if (litCount(s.settled, s, 0.3) > litCount(s.settled, was, 0.3)) sound.lightOn();
   // A dead short never gets as far as lighting anything, so show the drama before the settled picture.
   if (s.events.length) { await playEvents(s.events, s.settled, me); if (run !== me) return; }
   set({ sol: s, inst: s.settled });
@@ -157,8 +156,8 @@ function isolated(was: number) {
 }
 const goalsFor = (inst: Installation) => engine.checkGoals(get().level, energised(inst), get().log);
 const allPass = (level: WiringLevel, rs: GoalResult[]) => { const opt = new Set(level.goals.filter(g => g.optional).map(g => g.id)); return rs.every(r => r.pass || opt.has(r.id)); };
-/** Moves Mo to the first thing still to do. `was`: the wiring before this change, so that what has just been undone can be told from what was never done. */
-function advanceCoach(was?: Installation) {
+/** Moves Mo to the first thing still to do. `was`: the wiring before this change, so that what has just been undone can be told from what was never done. `next`: it was the Next button, not something done to the job. */
+function advanceCoach(was?: Installation, next = false) {
   const s = get(), list = s.level.coach ?? []; if (!list.length) return; let i = s.coach, now: GoalResult[] | null = null, old: GoalResult[] | null = null;
   const goals = () => (now ??= goalsFor(s.inst)), iso = () => isolationNow(s.level, s.log).report, met = (c: typeof list[number]) => coachMet(c, s.inst, s.log, s.switched, goals, iso);
   // A wire came off, or was undone: back to the first step that was done and now isn't. Steps left for later are left alone.
@@ -169,6 +168,8 @@ function advanceCoach(was?: Installation) {
     const skipped = undone < 0 ? list.findIndex((c, k) => k < i && isJoining(c.until) && !met(c)) : -1;
     if (undone >= 0) i = undone; else if (skipped >= 0 && allPass(s.level, before()) && !allPass(s.level, goals())) i = skipped;
   }
+  // A line that only waits for "Next" has nothing to tick it off in a live job, so getting on with the job does.
+  if (!next && s.level.startsLive && i === s.coach && list[i]?.until === 'tap') i++;
   while (i < list.length && met(list[i])) i++;
   // Wired another way that works just as well? Then Mo has nothing left to say about it.
   if (i < list.length && isJoining(list[i].until) && allPass(s.level, goals())) { const last = list.length - 1; i = i <= last && JSON.stringify(list[last].until) === '{"action":"power-on"}' ? last : list.length; }
@@ -197,7 +198,12 @@ function screwed(e: EndRef) {
 /** Padlocked, and part way through: worth asking before it all comes off. */
 function halfway(): boolean {
   const s = get(); if (!s.level.startsLive || s.sandbox || !Object.values(s.inst.devices).some(d => Object.values(d.state.ways).some(w => w.locked))) return false;
-  const step = s.level.coach?.[s.coach]; return !isolationNow(s.level, s.log).report.complete || (!!step && !(typeof step.until === 'object' && 'action' in step.until && step.until.action === 'power-on'));
+  const step = s.level.coach?.slice(s.coach).find(c => c.until !== 'tap'); return !isolationNow(s.level, s.log).report.complete || (!!step && !(typeof step.until === 'object' && 'action' in step.until && step.until.action === 'power-on'));
+}
+/** How bad, for Mo's words: only call it working when it's the inspection alone that fails. */
+export function howBad(level: WiringLevel, results: GoalResult[], danger: Danger | null, lit: boolean) {
+  if (!danger) return null; const failed = level.goals.filter(g => !g.optional && g.kind !== 'safe' && !results.find(r => r.id === g.id)?.pass);
+  return { live: danger.live, works: !failed.length, dark: !lit && failed.some(g => g.kind === 'works' || g.kind === 'truth-table') };
 }
 /** What Mo's tester says when it isn't a voltage. Short, to fit its screen. */
 const READS: Record<string, string> = { 'live-metal': 'Live', 'live-end': 'Live', 'half-fed': 'Live', 'always-live': 'Still live', 'no-earth': 'No earth', swapped: 'Swapped' }, LIVE = ['live-metal', 'live-end', 'half-fed', 'always-live'];
@@ -327,7 +333,7 @@ export const board = {
       const on = !w?.on && !w?.tripped; if (w?.tripped) toast('It had tripped. That’s it pushed fully off. Once more to switch it on.'); sound.clunk(); set({ inst: setWay(s.inst, dev, way!, { on, tripped: false }) }); logIt({ t: 'way', device: dev, way: way!, on });
     } else if (what === 'main') { sound.clunk(); set({ inst: setDevice(s.inst, dev, { on: !d.state.on }) }); logIt({ t: 'main', device: dev, on: !d.state.on }); }
     else if (what === 'rcd') { sound.clunk(); set({ inst: setDevice(s.inst, dev, { boardRcdTripped: !d.state.boardRcdTripped }) }); }
-    else if (SWITCH_TYPES.includes(d.spec.type)) { sound.rocker(); set({ inst: setDevice(s.inst, dev, { on: !d.state.on }) }); }
+    else if (SWITCH_TYPES.includes(d.spec.type)) { const dozing = d.spec.type === 'switch-smart' && s.powered && !s.sol?.devices[dev]?.working; if (dozing) toast('Its little light is out. It can’t switch anything until it’s got power of its own.'); if (dozing) sound.tick(); else sound.rocker(); set({ inst: setDevice(s.inst, dev, { on: !d.state.on }) }); }
     else return;
     set(x => ({ switched: new Set([...x.switched, way ? `${dev}.${way}` : dev, dev]) }));
     if (s.powered) void resolve();
@@ -402,7 +408,7 @@ export const board = {
       for (const d of goalDevices(s.level)) if (get().sol?.devices[d]?.working) addFx({ kind: 'cheer', at: devAt(get().inst, d) }, 1800);
       await react('works', me); if (run !== me) return;
     }
-    if (!drama && !(c.said && !ok)) say(moOnResults(results, opt, c.bangs + c.shocks + c.hints === 0 && !c.showedMe, { lit: Object.values(c.sol?.devices ?? {}).some(d => d.level > 0.03), bangs: c.bangs, tries: c.tries, danger: !!danger }));
+    if (!drama && !(c.said && !ok)) { const lit = litCount(c.inst, c.sol) > 0; say(moOnResults(results, opt, c.bangs + c.shocks + c.hints === 0 && !c.showedMe, { lit, bangs: c.bangs, tries: c.tries, danger: howBad(s.level, results, danger, lit) })); }
   },
   /** Ring the spot a goal is unhappy about. */
   point(ref?: string) { set({ mark: ref ? termAt(get().inst, ref) : null }); },
@@ -413,7 +419,7 @@ export const board = {
     set({ powered: false, phase: 'wiring', guest: null, peek: 0, dim: false, inst: s.sandbox ? rest(s.inst) : s.before ?? s.inst, sol: null, said: null, toast: null, danger: null, flow: false, fx: [], warm: new Set() });
   },
   toggleFlow() { sound.tick(); set(s => ({ flow: !s.flow })); },
-  coachNext() { sound.tick(); set(s => ({ coach: s.coach + 1 })); advanceCoach(); },
+  coachNext() { sound.tick(); set(s => ({ coach: s.coach + 1 })); advanceCoach(undefined, true); },
   /** Wave this tip away. He'll be back for the next one, or when he's asked. */
   coachSkip() { sound.tick(); set(s => ({ quiet: s.coach })); },
   coachAsk() { sound.tick(); set(s => ({ quiet: Math.min(s.quiet, s.coach - 1) })); },

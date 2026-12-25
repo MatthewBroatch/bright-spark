@@ -1,6 +1,6 @@
 /** The five kinds of thing Mo's bench can teach. Each one answers every touch straight away. */
 import { useEffect, useRef, useState } from 'react';
-import type { LabStep } from '../../shared/types';
+import type { LabStep, Mood } from '../../shared/types';
 import { MAINS, ampsFrom } from '../../shared/lab';
 import { sound } from '../audio/sound';
 import { ApplianceArt } from '../board/appliances';
@@ -10,7 +10,7 @@ import { CALC0, dialMax, dropIn, flexWord, heatFor, judgeAmps, judgeFuse, newRig
 import { FlowPicture, FuseArt, Knob, Meter, PlugRig, RatingPlate } from './parts';
 
 export type Kind<K extends LabStep['kind']> = Extract<LabStep, { kind: K }>;
-export interface StepProps<K extends LabStep['kind']> { step: Kind<K>; done: boolean; /** the idea has landed */ win: () => void; /** a sum or a fuse got wrong */ miss: () => void; /** Mo says something about what just happened */ say: (t: string | null) => void }
+export interface StepProps<K extends LabStep['kind']> { step: Kind<K>; done: boolean; /** the idea has landed. `last` is Mo's word on the final thing you did, kept above the lesson so nobody misses it */ win: (last?: string) => void; /** a sum or a fuse got wrong */ miss: () => void; /** Mo says something about what just happened */ say: (t: string | null, mood?: Mood) => void }
 
 const NAMES = { volts: ['Volts', 'the push', 'V'], amps: ['Amps', 'the flow', 'A'], watts: ['Watts', 'heat and light', 'W'] } as const;
 
@@ -18,7 +18,7 @@ export function Dials({ step, done, win }: StepProps<'dials'>) {
   const [volts, setV] = useState(step.volts.start), [ohms, setO] = useState(step.ohms.start), [touched, setT] = useState(false);
   const r = readings(volts, ohms), top = dialMax(step.volts, step.ohms), t = step.target, inBand = r[t.read] >= t.from - 1e-6 && r[t.read] <= t.to + 1e-6, bright = t.read === 'watts' ? (t.from + t.to) / 2 : top.watts * 0.6;
   // Hold it there a moment: sweeping past the mark doesn't count.
-  useEffect(() => { if (done || !inBand || !touched) return; const h = setTimeout(win, 750); return () => clearTimeout(h); }, [inBand, done, touched, volts, ohms]); // eslint-disable-line
+  useEffect(() => { if (done || !inBand || !touched) return; const h = setTimeout(() => win(), 750); return () => clearTimeout(h); }, [inBand, done, touched, volts, ohms]); // eslint-disable-line
   const shut = (k: 'volts' | 'ohms') => !!step.lock?.includes(k), span = step.ohms.max - step.ohms.min, show = (['volts', 'amps', 'watts'] as const).filter(k => step.show.includes(k) || k === t.read);
   return <div className="lab-dials">
     <FlowPicture volts={r.volts} amps={r.amps} vMax={step.volts.max} aMax={top.amps} squeeze={span ? (ohms - step.ohms.min) / span : 0.35} level={(r.watts / bright) ** 0.75} />
@@ -31,7 +31,7 @@ export function Compare({ step, done, win }: StepProps<'compare'>) {
   const [plug, setPlug] = useState<number | null>(null), [tried, setTried] = useState<number[]>([]), load = plug === null ? null : step.loads[plug], amps = load ? ampsFrom(load.watts, MAINS) : 0;
   const most = Math.max(...step.loads.map(l => l.watts)), max = niceMax(ampsFrom(most, MAINS)), need = Math.min(step.tryAtLeast, step.loads.length);
   const put = (i: number) => { if (plug === i) { sound.rocker(); setPlug(null); return; } sound.relay(); setTimeout(() => sound.clunk(), 90); setPlug(i); if (!tried.includes(i)) setTried([...tried, i]); };
-  useEffect(() => { if (done || tried.length < need) return; const t = setTimeout(win, 1100); return () => clearTimeout(t); }, [tried.length, done]); // eslint-disable-line
+  useEffect(() => { if (done || tried.length < need) return; const t = setTimeout(() => win(), 1100); return () => clearTimeout(t); }, [tried.length, done]); // eslint-disable-line
   const list = [...tried].sort((a, b) => step.loads[a].watts - step.loads[b].watts);
   return <div className="lab-compare">
     <div className="plugin"><svg viewBox="0 0 400 300" role="img" aria-label={load ? `${load.name} plugged in, taking ${tidy(amps)} amps` : 'An empty socket'}>
@@ -79,7 +79,7 @@ export function FuseOrFlex({ step, done, win, say }: StepProps<'fuse-or-flex'>) 
   }, [rigs]); // eslint-disable-line
   const news = popped.length && !all ? `The ${popped[0].fuse} amp fuse has gone. The other one hasn’t noticed. Keep it there and watch that flex.` : hottest > 0.3 && !all ? 'Smell that? That’s the flex.' : null;
   useEffect(() => { say(done ? null : news); }, [news, done]); // eslint-disable-line
-  useEffect(() => { if (!all || done) return; const t = setTimeout(win, 2000); return () => clearTimeout(t); }, [all, done]); // eslint-disable-line
+  useEffect(() => { if (!all || done) return; const t = setTimeout(() => win(), 2000); return () => clearTimeout(t); }, [all, done]); // eslint-disable-line
   const again = () => { sound.relay(); smoked.current = false; setRigs(step.fuses.map(newRig)); setAmps(step.amps.start); };
   return <div className="lab-versus">
     <div className="rigs">{rigs.map((r, i) => <figure key={i} className={r.end ?? ''}><PlugRig fuse={r.fuse} popped={r.end === 'popped'} cooked={r.end === 'cooked'} heat={r.heat} on={r.end !== 'popped' && amps > 0} load={{ art: 'heater', name: 'Heater' }} title={`${r.fuse} amp fuse on thin flex. Fuse ${r.end === 'popped' ? 'blown' : 'holding'}, flex ${r.end === 'popped' ? 'saved' : flexWord(r.heat)}.`} />
@@ -97,7 +97,7 @@ export function PickFuse({ step, done, win, miss, say }: StepProps<'pick-fuse'>)
   const choose = (f: number) => { if (done || (run && what === 'on')) return; clear(); sound.nip(); setFuse(f); };
   const go = () => {
     if (!fuse) return; const j = judgeFuse(step.load.watts, fuse, step.expect); clear(); setRun(j); setWhat('on'); sound.clunk();
-    if (j === 'right') { later(900, win); return; }
+    if (j === 'right') { later(900, () => win()); return; }
     miss();
     if (j === 'too-big') { later(1400, () => { setWhat('fault'); sound.sizzle(); say(`It runs. But now say something breaks inside and it pulls ${tidy(fault)} amps. That fuse just sits there. Look at that flex.`); }); return; }
     if (j === 'strained') say(`It’s holding, but it’s past what a ${fuse} amp fuse is meant to carry. Give it a minute.`);

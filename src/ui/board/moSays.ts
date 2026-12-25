@@ -20,16 +20,17 @@ export function moOnEvents(events: SimEvent[], inst: Installation): Said | null 
   void inst; return null;
 }
 /** How the go went: something was lit, how many bangs or shocks so far, and how many times it has been switched on. */
-export interface Went { lit?: boolean; bangs?: number; tries?: number; /** it would hurt somebody, whatever else it does */ danger?: boolean }
-export function moOnResults(results: GoalResult[], optional: Set<string>, clean: boolean, { lit = false, bangs = 0, tries = 1, danger = false }: Went = {}): Said {
+export interface Went { lit?: boolean; bangs?: number; tries?: number; /** it would hurt somebody. `live`: something can be touched that has power in it. `works`: everything but the inspection passes. `dark`: it doesn't do its job, and nothing's lit. */ danger?: { live: boolean; works: boolean; dark: boolean } | null }
+export function moOnResults(results: GoalResult[], optional: Set<string>, clean: boolean, { lit = false, bangs = 0, tries = 1, danger = null }: Went = {}): Said {
   const bad = results.filter(r => !r.pass && !optional.has(r.id)), neat = results.filter(r => !r.pass && optional.has(r.id));
   if (!bad.length && !neat.length) return clean
     ? { text: pick(tries > 1 ? ['Neat. I’d sign my name to that.', 'You looked, you found it, you fixed it. That’s the job.'] : ['Neat. I’d sign my name to that.', 'That’s a proper job. Have a biscuit.', 'Right first time. Don’t let it go to your head.']), mood: 'proud' }
     : { text: pick(bangs ? ['Got there. The scorch mark’s character.', 'Works, and it’s safe. We’ll say no more about the bang.'] : ['Got there, and it’s safe. That’s what counts.', 'Works, and it’s safe. Next time without the stabilisers.']), mood: 'happy' };
-  if (danger) return { text: lit ? 'Don’t touch it. It’s working, and it’s dangerous. That’s the worst kind, because it looks fine.' : 'Don’t touch it. The way that’s wired could hurt somebody. That comes first.', mood: 'worried' };
+  if (danger) return { text: danger.works ? 'Don’t touch it. It’s working, and it’s dangerous. That’s the worst kind, because it looks fine.' : `Don’t touch it. It’s not ${danger.dark ? 'working' : 'right'} yet, and ${danger.live ? 'something’s live that shouldn’t be' : 'the way it’s wired could hurt somebody'}.`, mood: 'worried' };
   if (!bad.length) return { text: 'Works, and it’s safe. There’s a tidier finish in it if you fancy one.', mood: 'happy' };
   if (bad.length === results.filter(r => !optional.has(r.id)).length) return { text: lit ? 'It’s on, but not the way the job wants it. Take the first one on the job sheet.' : pick(['Not yet. Take the first one on the sheet and trace it with a finger.', 'Nothing doing so far. Start at the supply and follow it round.', 'None of it yet, and that’s fine. One thing at a time, from the top.']), mood: 'thinking' };
-  return { text: pick(bad.length === 1 ? ['Nearly there. One thing to put right, and the job sheet says what.', 'So close. Only one thing left, and it’s on the job sheet.'] : [`${bad.length} things to put right. Take the first one on the job sheet.`]), mood: 'thinking' };
+  // One line left on the sheet can still be most of the job, so count, don't guess how close it is.
+  return { text: pick(bad.length === 1 ? ['One line on the job sheet isn’t ticked yet. It says what to look at.', 'All ticked bar one, and the job sheet says what that one needs.'] : [`${bad.length} things to put right. Take the first one on the job sheet.`]), mood: 'thinking' };
 }
 /** Hands went in before it was proved dead, and got away with it. `again`: it was safe once, but has been switched on since. */
 export const moOnSlip = (again: boolean): Said => ({ text: again ? 'Hands out. It’s been switched on since you proved it dead. Off, locked and tested again before you touch it.' : 'Hands out. You hadn’t proved that dead, and you got lucky. Go down the Safe isolation list now and the job still counts, but the clean star’s gone.', mood: 'worried' });

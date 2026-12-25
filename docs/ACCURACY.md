@@ -33,6 +33,11 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 | Earth wires are marked with green and yellow only, and a bare one is marked with sleeve or tape | NICEIC article on Section 514, via Voltimum [9] |
 | Electric shock: don't touch, turn off, or push the limb away with something wooden while standing on dry insulation, then check breathing, 999 or 112 | St John Ambulance, reviewed April 2025 |
 | Home checks: every 10 years if you own it, at least every 5 if rented | ESF |
+| Changing a switch, or altering an existing circuit outside a bathroom, is not notifiable in England, but must still meet BS 7671, be tested and be certificated | Approved Document P, 2013, paragraphs 2.5 to 2.7 and 3.13 [5] |
+| Wales: altering an existing circuit is notifiable in a kitchen, a bathroom or outdoors, and not elsewhere. A Minor Works Certificate should still be given | gov.wales, electrics page [10] |
+| Neutral is blue and a single-phase live is brown, and a wire used as something else is marked at both ends. A blue used as a switched live gets brown | IET *Wiring Matters*, Spring 2004 [11]; [9] |
+| Prove the circuit isolated before continuity and insulation tests | NICEIC technical guide, via Voltimum [12] |
+| The wrong meter on a live wire can burst, arc and burn | HSE GS38 [6], paragraph 4 |
 | Ring circuits: planned during the war, adopted after it, to save copper | IET *Wiring Matters*, May 2020 [8] |
 
 ## Agreed by several secondary sources, not seen in an official one
@@ -45,7 +50,8 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 - A fused spur's supply side stays live when it is switched off, and wiring the appliance side to supply can leave the fuse live. This follows from the switch sitting between the two sides. We found only a trade forum saying it outright, not a maker's sheet.
 - The bare earth in twin and earth is sleeved wherever it leaves the sheath. [9] gives the general rule, not this cable by name.
 - Twin and earth ratings, clipped or in plaster (Method C): 1.5 mm² 20 A, 2.5 mm² 27 A, 4 mm² 37 A, 6 mm² 47 A, 10 mm² 64 A.
-- Wales also counts new wiring in kitchens and outdoors as notifiable. We read a copy of the document, not the gov.wales page.
+- Smart switches that need no neutral stay awake on a trickle of current through the lamp. Some LED lamps flicker or glow with it, and the usual cure is a small part fitted at the lamp. From a maker's manual (Inovelli, not a UK one) and a smart home review site. No official UK body covers it.
+- A black wire used as a neutral gets a blue sleeve, and a grey one used as a switched live gets a brown one. [9] and [11] give the general rule, not a three-core at a smart switch by name.
 - EICR codes C1, C2, C3 and FI, main bonding, IP digit meanings: common trade knowledge, not looked up one by one.
 
 ## Could not confirm, so the game does not say it
@@ -69,6 +75,17 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 - Jobs 4, 11, 13 and 16 are new or changed circuits. Their `realLife` notes say who may do that work.
 - *The Lamp & Flag* is a pub. Business premises have their own duties, and the job says so.
 - The isolation job tests one socket. In life you test every point you are about to touch.
+- *No Way Home* tests at the ceiling rose only. In life you prove it dead at the switch as well. The job says so.
+- A smart switch with no neutral is simply off in our game: no light, no click. Real ones vary, and some makers' models would work the lamp by hand.
+
+### Mo's practice benches
+
+- The old insulation tester always explodes on a live cable. Many real meters beep, refuse or blow a fuse inside. The bench says so, and says nobody should find out on purpose.
+- A continuity or insulation meter goes bang on the bench's proving unit too, because it makes 230 V. A real proving unit supplies very little current, so it would be far less dramatic.
+- The three pairs are shown as one socket drawn three times, and the probes are drawn in the same two holes each time. The names under the sockets say which pair it is.
+- A cut cable reads as a break on continuity and as a good coat on insulation. In life a cut can also leave the coat damaged, so either reading can turn up.
+- "Three-core" has four wires in it, counting the bare earth. That is how the trade counts.
+- *Under the Coat* gives the cable for each job by type only. Size comes later, in *The Board* and *Power Shower*.
 
 - Mo's inspection looks for live metal, missing earths and live loose ends. A real one also tests earth continuity, insulation, polarity, loop impedance and RCD times, and is written up on a certificate.
 - Bare earths are drawn without their green and yellow sleeves, so the wires stay easy to follow. *The Board* and *One Way* both say real ones get them. *Up and Down* says the black and grey get brown sleeves in life; the job only asks for the blue.
@@ -91,3 +108,6 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 7. https://www.electricalsafetyfirst.org.uk/media/1p4m1emh/best_practice-guide-2_issue-43_updated.pdf
 8. https://electrical.theiet.org/wiring-matters/years/2020/80-may-2020/back-to-the-forum/
 9. https://www.voltimum.co.uk/articles/identification-electrical-wiring
+10. https://www.gov.wales/building-regulations-electrics
+11. https://electrical.theiet.org/media/1720/harmonised-colours-and-alphanumeric-marketing.pdf
+12. https://www.voltimum.co.uk/articles/technical-guide-electrical-testing-and

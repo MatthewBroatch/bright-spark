@@ -1,6 +1,6 @@
 /** Pure edits to an installation, and the small questions the board asks about it. */
 import { terminalsOf, SWITCH_TYPES } from '../../shared/devices';
-import type { Action, CoachUntil, DeviceState, GoalResult, IsolationReport, Installation, SimEvent, TerminalRef, WireSpec, WiringLevel } from '../../shared/types';
+import type { Action, CoachUntil, DeviceSpec, DeviceState, GoalResult, IsolationReport, Installation, SimEvent, Solution, TerminalRef, WireSpec, WiringLevel } from '../../shared/types';
 import { occupants, parseEnd, splitRef, type EndRef } from './layout';
 
 export const isWireEnd = (e: EndRef) => e.includes('#');
@@ -68,6 +68,11 @@ export function applyStep(inst: Installation, s: Step): Installation {
 /** Everything fed, nothing locked, before any protection has had its say: what the goals are judged on. */
 export function energised(inst: Installation): Installation { return energiseSteps(inst).reduce(applyStep, inst); }
 
+/** Can be seen to be on. A powered board, an empty socket and a smart switch are live, not lit. */
+const shines = ({ type, props }: DeviceSpec) => type === 'ceiling-rose' || type === 'light' || type === 'bulb-lv' || type === 'appliance' || (type === 'socket' && !!props?.load);
+/** How many lamps and appliances are on, however feebly. */
+export const litCount = (inst: Installation, sol: Solution | null | undefined, over = 0.03) => sol ? Object.values(inst.devices).filter(d => shines(d.spec) && (sol.devices[d.spec.id]?.level ?? 0) > over).length : 0;
+
 export const isBang = (e: SimEvent) => e.kind === 'bang' || e.kind === 'main-fuse-blown' || e.kind === 'fuse-blown' || e.kind === 'bulb-blown' || (e.kind === 'mcb-trip' && e.reason === 'short-circuit');
 
 type CoachStep = { point?: string; until: CoachUntil };
@@ -100,6 +105,11 @@ export const isIsolating = (u: CoachUntil) => typeof u === 'object' && ('isolati
 /** Where Mo is pointing right now. */
 export const coachPoint = (c: { point?: string; until: CoachUntil } | undefined, inst: Installation) => (c && typeof c.until === 'object' && 'land' in c.until ? nextToLand(c.until, inst)?.[1] : undefined) ?? c?.point;
 /** Steps about joining things up: these can be done another way round and still be right. */
+/** The tool a step needs in your hand, so a phone can slide it into view. */
+export function toolFor(u: CoachUntil | undefined): 'Hand' | 'Padlock' | 'Voltage' | null {
+  if (!u || u === 'tap') return null; if (isJoining(u)) return 'Hand';
+  const what = 'isolation' in u ? u.isolation : 'action' in u ? u.action : null; return what === 'lock' ? 'Padlock' : what === 'prove' || what === 'prove-before' || what === 'prove-after' || (what ?? '').startsWith('dead-') ? 'Voltage' : null;
+}
 export const isJoining = (u: CoachUntil) => typeof u === 'object' && ('landed' in u || 'land' in u || 'wired' in u);
 
 /** The steps from here to the reference answer, so Mo can do it one wire at a time. */

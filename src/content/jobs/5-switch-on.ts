@@ -7,7 +7,7 @@ export const nailInTheWall: WiringLevel = {
   intro: [
     say('kit', 'I only hung a picture! Well, three. They’re a set. Pigeon Rising, Pigeon at Rest, and Pigeon.', 'worried'),
     say('mo', 'And one of those nails has gone through a cable. Power’s leaking from the live to the earth wire. The breaker’s an RCBO, so it counted, came up short, and tripped. It’s right, too.', 'thinking'),
-    say('mo', 'New toy: the insulation tester. Insulation’s the plastic coat that keeps the wires apart. One probe on L, one on earth. A big number’s good. A tiny one means something’s got through the coat.'),
+    say('mo', 'That’s a job for the insulation tester. One probe on L, one on earth. A big number’s a good coat. A tiny one means there’s a nail in it. Dead wires only, remember. You’ve seen what happens.'),
     say('mo', 'Three lengths of cable, three nails, one culprit. Make it safe, then test. Take the wires off to split the circuit, and see which half stays bad.', 'thinking'),
     say('mo', 'Don’t guess. When your readings point at one cable, press “That’s it!” and tap it, so I know you know. Then swap it for the new one.', 'cheeky'),
   ],

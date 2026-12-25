@@ -1,5 +1,5 @@
 import type { WiringLevel } from '../../shared/types';
-import { ends, inspected, on, say, three, twin, way } from '../kit';
+import { deadCoach, ends, inspected, isolate, off, on, say, three, twin, way } from '../kit';
 
 const lights = { id: 'W1', label: 'Lights', kind: 'rcbo' as const, rating: 6, curve: 'B' as const };
 
@@ -8,9 +8,9 @@ export const oneWay: WiringLevel = {
   learn: 'What each terminal in a ceiling rose is for.',
   intro: [
     say('walt', 'It went dark on Tuesday, with eleven pages to go. I’ve had to guess the murderer.', 'worried'),
-    say('mo', 'See the round thing the light hangs from? That’s a ceiling rose. Really it’s a junction box, a place where cables meet. Power arrives, pops down to the switch, and comes back as something new.', 'thinking'),
-    say('mo', 'Read the tags. The feed brings power from the board. Its brown goes on Loop, the terminal that’s live all the time, light on or off. From there the other cable takes the power down to the switch.'),
-    say('mo', 'At the switch, COM is the way in and L1 is the way out. What comes back is the switched live: only live when the switch is on. It comes back on a blue wire, but don’t be fooled. It’s no neutral. It goes on L.', 'thinking'),
+    say('mo', 'There’s your ceiling rose, same as the one on the bench. Really it’s a junction box, a place where cables meet. Power arrives, pops down to the switch, and comes back up.', 'thinking'),
+    say('mo', 'Read the tags. The feed’s brown goes on Loop, the one that’s always live. From there the other cable takes the power down to the switch.'),
+    say('mo', 'At the switch, COM is the way in and L1 is the way out. What comes back is your switched live. It comes back on a blue wire, but don’t be fooled. It’s no neutral. It goes on L.', 'thinking'),
   ],
   debrief: '**Loop is always live, even with the light switched off.** Brown takes power from Loop down to the switch, and blue brings it back as **switched live**. That lands on **L**, goes through the lamp, and goes home on **neutral**. That blue isn’t a neutral at all, which is why it gets a brown sleeve.',
   realLife: 'With the switch off, the Loop terminal in a real rose is still live. That’s what catches people changing a light fitting. The light switch doesn’t make it safe. Turn the circuit off at the board and prove it dead. The bare earths get green and yellow sleeves, too. Swapping a fitting like for like isn’t notifiable work in England; adding a new circuit is.',
@@ -53,8 +53,8 @@ export const oneWay: WiringLevel = {
       hint: 'At the rose, both browns go on Loop. At the switch, brown goes on COM and blue on L1, and that same blue goes on L back at the rose. If the light won’t go off, the power is dodging the switch.' },
     { id: 'line', text: 'The switch cuts the live, not the neutral', kind: 'switch-in-line', switch: 'sw',
       hint: 'At the rose, both browns go on Loop, the feed’s blue on N and the switch cable’s blue on L. Switch the neutral instead and the light goes out, but the bit you screw the bulb into stays live for whoever changes the bulb.' },
-    { id: 'sleeve', text: 'Put a brown sleeve (a bit of coloured tube) on the switch cable’s blue, at the rose', kind: 'sleeved', coreEnd: 'drop:0:N', colour: 'brown', optional: true,
-      hint: 'A sleeve is a short coloured tube that slips over a wire. Pick the brown one and tap that blue at the rose. It’s really a live, and the next person deserves to know.' },
+    { id: 'sleeve', text: 'Put a brown sleeve on the switch cable’s blue, at the rose', kind: 'sleeved', coreEnd: 'drop:0:N', colour: 'brown', optional: true,
+      hint: 'Pick the brown sleeve and tap that blue at the rose. It’s really a live, and the next person deserves to know.' },
     { id: 'sleeve2', text: 'And another on that blue at the switch', kind: 'sleeved', coreEnd: 'drop:1:N', colour: 'brown', optional: true,
       hint: 'Same blue wire, other end: tap it at the switch with the brown sleeve. The next person might only open one of them.' },
     inspected('Look at the bare wires. Two go on the rose’s earth terminal, the upside-down tree, and one on the switch’s. The light works without them, so nobody would ever notice. Nothing left loose, either.'),
@@ -88,7 +88,7 @@ export const loopAlong: WiringLevel = {
     say('mo', 'Think about which terminal has power whether or not the first room’s switch is on. The guest in the Blue Room goes to bed at eight.'),
   ],
   debrief: 'The feed **loops** from rose to rose: Loop to Loop, N to N, earth to earth. Each room runs its own switch cable from its own rose. Pick the feed up from **switched live** instead and the second room only works when the first room’s light is on. That’s a real fault, and a common one.',
-  realLife: 'Not every house does it at the rose. Plenty of newer homes loop at the switches instead, so there’s a neutral waiting there for smart switches. Same circuit, different place to join it. Never assume: open up, isolate, test, look.',
+  realLife: 'Not every house does it at the rose. Plenty of newer homes loop at the switches instead, so there’s a neutral waiting there too. You’ll see why that’s handy on the next job. Same circuit, different place to join it. Never assume: open up, isolate, test, look.',
   outro: [
     say('ottoline', 'Admiral approves. He’s sat in it. Four stars.', 'proud'),
     say('mo', 'What happened to the fifth?', 'thinking'),
@@ -155,14 +155,108 @@ export const loopAlong: WiringLevel = {
   },
 };
 
+export const noNeutral: WiringLevel = {
+  id: 'no-neutral', kind: 'wiring', chapter: 'light', title: 'No Way Home', address: 'No. 5', client: 'walt', startsLive: true,
+  learn: 'Why old light switches have no neutral, and how to bring one down.',
+  intro: [
+    say('walt', 'My grandson fitted me a talking switch. You ask it for the light. It hasn’t answered since he left.', 'worried'),
+    say('mo', 'You wired the old switch here, so you know what’s behind it. Live down on the brown, switched live back on the blue. That’s the lot.', 'thinking'),
+    say('mo', 'An ordinary switch is happy with that. It only breaks the live. A smart switch has a tiny computer inside, and that needs power of its own, all day long. In on the live, home on a neutral. Nobody ever brought a neutral down here.', 'thinking'),
+    say('mo', 'So I’ve fed a three-core down the wall beside the old cable. Four wires in one coat: live, neutral, switched live and earth. The old one comes off, the new one goes on.'),
+    say('mo', 'It’s all live just now. You know what comes first.', 'thinking'),
+  ],
+  debrief: '**A smart switch never sleeps, so it needs a neutral of its own.** An old switch only breaks the live, so nobody ever brought a **neutral** down to it. The **three-core** brings the lot in one coat: brown for live, black **sleeved blue** for neutral, grey **sleeved brown** for the switched live, and the bare earth. You could have kept the old cable and used the new one just for the neutral. That works, and it’s safe. But one cable with everything in it is tidier, and the next person can see at a glance what it’s all for.',
+  realLife: 'Some smart switches manage without a neutral. They let a trickle of power through the lamp even when it’s off, and some LED lamps flicker or glow faintly because of it. So look at what’s behind your switch before you buy. Plenty of newer homes have a neutral there already. In England and Wales, changing a light switch or its cable isn’t normally notifiable, as long as it’s nowhere near a bathroom (in Wales, keep kitchens and outdoors off the list too). It still has to be tested, with a certificate for the new cable, so it’s a job for an electrician. They’d prove it dead at the switch as well as at the rose, and make sure nothing’s left live on the old cable.',
+  outro: [
+    say('walt', 'Lights on, please. Oh! It did it. Lights off, please. This is better than the telly.', 'proud'),
+    say('mo', 'You don’t have to say please to it, Walt.'),
+    say('walt', 'You haven’t read what I’ve read. In chapter nine the house does it.', 'cheeky'),
+  ],
+  reactions: {
+    bang: [
+      say('walt', 'I only asked it for the light.', 'shocked'),
+      say('walt', 'That was the switch talking back, was it?', 'shocked'),
+      say('walt', 'I’d like it noted that I said please.', 'cheeky'),
+    ],
+    trip: [
+      say('walt', 'Now it’s sulking.', 'thinking'),
+      say('walt', 'Dark again. I’m getting good at dark.', 'cheeky'),
+    ],
+    works: [
+      say('walt', 'It’s got a little light of its own! Is that it thinking?', 'happy'),
+      say('walt', 'Lights on, please. Lights off, please. I could do this all day.', 'proud'),
+    ],
+  },
+  unlocks: ['smart-switches', 'cable-types'], pay: 50,
+  board: { w: 1410, h: 800, scene: 'plaster-wall' },
+  devices: [
+    { id: 'cu', type: 'consumer-unit', x: 190, y: 620, props: { ways: [lights] } },
+    { id: 'rose', type: 'ceiling-rose', x: 640, y: 300, props: { watts: 9 } },
+    { id: 'sw', type: 'switch-smart', x: 1130, y: 620, label: 'Smart switch' },
+  ],
+  cables: [
+    { id: 'feed', kind: 'twin-earth', csa: 1.5, lengthM: 12, cores: twin, surface: false, path: [[190, 300]],
+      ends: [{ x: 190, y: 460, angle: 90, landed: way('W1'), locked: true }, { x: 490, y: 300, angle: 0, landed: on('rose', 'LOOP'), locked: true }] },
+    { id: 'old', kind: 'twin-earth', csa: 1.5, lengthM: 4, cores: twin, surface: false, path: [[640, 60], [1235, 60]],
+      ends: [{ x: 640, y: 150, angle: 90, tag: 'Old cable, to the switch', landed: on('rose', 'LOOP', 'SL') }, { x: 1235, y: 460, angle: 90, tag: 'Old cable, from the rose', landed: on('sw', 'L', 'OUT') }] },
+    { id: 'new', kind: 'three-core-earth', csa: 1.5, lengthM: 4, cores: three, surface: false, path: [[940, 300]],
+      ends: [{ x: 800, y: 300, angle: 180, tag: 'New three-core, to the switch' }, { x: 940, y: 460, angle: 90, tag: 'New three-core, from the rose' }] },
+  ],
+  sleevePalette: ['brown', 'blue', 'green-yellow'],
+  instruments: ['voltage-indicator', 'proving-unit'],
+  goals: [
+    { id: 'isolated', text: 'Isolated before any wire was touched: off, locked, proved dead', kind: 'isolated-first',
+      hint: 'Off at the board, then the padlock. Press Prove it, test Loop to N, Loop to earth and N to earth at the rose, then press Prove it again. The light being off proves nothing: Loop is live either way.' },
+    { id: 'awake', text: 'The smart switch wakes up, and works the light', kind: 'truth-table',
+      rows: [{ set: { sw: true }, working: ['rose', 'sw'] }, { set: { sw: false }, working: ['sw'], dead: ['rose'] }],
+      hint: 'In the new cable, brown runs from Loop at the rose to L at the switch, and black from N to N. That wakes it up. Then grey runs from OUT at the switch to L at the rose, and that lights the lamp.' },
+    { id: 'line', text: 'The switch cuts the live, not the neutral', kind: 'switch-in-line', switch: 'sw',
+      hint: 'The smart switch wants the live on its L, from Loop, and the neutral on its N, from the rose’s N. It switches whatever is on its L, and that has to be the live, or the lamp stays live when it’s off.' },
+    { id: 'sleeveK1', text: 'A blue sleeve on the black wire, at the rose', kind: 'sleeved', coreEnd: 'new:0:K', colour: 'blue', optional: true,
+      hint: 'You gave the black wire a neutral’s job, and nobody can tell by looking. Pick the blue sleeve and tap the black wire at the rose.' },
+    { id: 'sleeveK2', text: 'And a blue one on the black wire at the switch', kind: 'sleeved', coreEnd: 'new:1:K', colour: 'blue', optional: true,
+      hint: 'Same black wire, other end. Whoever opens this switch next won’t be able to see the rose, so sleeve it blue down here as well.' },
+    { id: 'sleeveG1', text: 'A brown sleeve on the grey wire, at the rose', kind: 'sleeved', coreEnd: 'new:0:G', colour: 'brown', optional: true,
+      hint: 'The grey wire is your switched live, so it wears brown like any other live. Pick the brown sleeve and tap the grey wire at the rose.' },
+    { id: 'sleeveG2', text: 'And a brown one on the grey wire at the switch', kind: 'sleeved', coreEnd: 'new:1:G', colour: 'brown', optional: true,
+      hint: 'And the same grey wire down at the switch. Pick the brown sleeve and tap it. Then both ends tell the same story.' },
+    inspected('Every bare wire goes on the earth, the upside-down tree, at the rose and at the switch. And if the old cable comes off, it comes off at both ends. Leave one end on and the other’s a loose live wire in the wall.'),
+  ],
+  hints: [
+    'What does this switch need that the old one never did? Count the wires that go down to it, and see which one’s missing.',
+    'The rose has everything: a live on Loop, and a neutral on N. The new cable takes both down to the switch, and grey brings the switched live back.',
+    'Isolate it, then take the old cable off at both ends. New cable at the rose: brown Loop, black N, grey L. At the switch: brown L, black N, grey OUT. Bare wires to earth.',
+  ],
+  coach: [
+    { text: 'Off at the board first. A light that won’t come on isn’t a dead light: Loop’s been live the whole time.', point: 'cu.W1.L', until: { isolation: 'off' } },
+    { text: 'Now the padlock. Walt’s been told not to touch it, and Walt likes a mystery.', point: 'cu.W1.L', until: { isolation: 'lock' } },
+    { text: 'Voltage tester, and press Prove it. If it lights on the proving unit, you can believe it at the rose.', until: { isolation: 'prove-before' } },
+    ...deadCoach('rose', 'LOOP'),
+    { text: 'Dead. Now swap them one wire at a time. Lift the old brown off Loop at the rose, and put the new brown there. Then the same on L, down at the switch.', until: { land: [['new:0:B', 'rose.LOOP'], ['new:1:B', 'sw.L']] } },
+    { text: 'Grey’s the switched live, so it takes over from the old blue. Old blue off, grey on: OUT at the switch, then L at the rose. That’s the lamp.', until: { land: [['new:1:G', 'sw.OUT'], ['new:0:G', 'rose.SL']] } },
+    { text: 'Now the bare wires. Old one off, new one on: the upside-down tree at the rose, and the same at the switch.', until: { land: [['new:0:E', 'rose.E'], ['new:1:E', 'sw.E']] } },
+    { text: 'Last, the wire that was never there. Black is your neutral: N at the rose, down to N at the switch. That’s what wakes it up.', until: { land: [['new:0:K', 'rose.N'], ['new:1:K', 'sw.N']] } },
+    { text: 'Is the old cable off at both ends? Good. For the last star, sleeve both ends of the new one: blue on black, brown on grey. Then power on, and see if it wakes up.', until: { action: 'power-on' } },
+  ],
+  solution: {
+    landings: {
+      ...off('old', 0), ...off('old', 1),
+      'new:0:B': 'rose.LOOP', 'new:0:K': 'rose.N', 'new:0:G': 'rose.SL', 'new:0:E': 'rose.E',
+      'new:1:B': 'sw.L', 'new:1:K': 'sw.N', 'new:1:G': 'sw.OUT', 'new:1:E': 'sw.E',
+    },
+    sleeves: { 'new:0:K': 'blue', 'new:1:K': 'blue', 'new:0:G': 'brown', 'new:1:G': 'brown' },
+    log: isolate('W1', 'rose', 'cu', 'LOOP'),
+  },
+};
+
 export const stairs: WiringLevel = {
   id: 'stairs', kind: 'wiring', chapter: 'light', title: 'Up the Wooden Hill', address: 'No. 7', client: 'harjit',
   learn: 'How two switches control one light.',
   intro: [
     say('harjit', 'I need the landing light off from the top and on from the bottom. And the other way round. In the dark. Holding a baby. In silence.', 'worried'),
     say('mo', 'Two-way switching. Picture two roads between the downstairs switch and the upstairs one. Each switch chooses a road. Same road, light on. Different roads, light off.', 'thinking'),
-    say('mo', 'COM is where you join or leave the roads. L1 and L2 are the roads, and the two wires that make them are called strappers. The connector’s just a joint: whatever goes in is joined together.'),
-    say('mo', 'Your new cable’s a three-core: brown, black and grey, plus the bare earth. Two of them are the strappers. The grey carries the power back from the top.'),
+    say('mo', 'COM is where you join or leave the roads. L1 and L2 are the roads, and the two wires that make them are called strappers. The connector’s just a joint, same as on the bench.'),
+    say('mo', 'Your new cable’s a three-core, like the one you ran for Walt. Brown and black are the strappers. The grey carries the power back from the top.'),
   ],
   debrief: '**A two-way switch has no off: it just picks a road.** It joins **COM** to **L1** or to **L2**, always one or the other. The two wires between the switches are called **strappers**. When both switches pick the same strapper the path is complete. Flick either one and it breaks.',
   realLife: 'There’s a second way to wire this, joining COM to COM, L1 to L1 and L2 to L2 between the switches, and you’ll meet it just as often. It passes here too. The black and grey in that three-core are lives, so on a real job they get brown sleeves too. We only ask you for the blue. Never pinch a neutral from another circuit to save cable: whoever switches off one circuit is left holding the other.',

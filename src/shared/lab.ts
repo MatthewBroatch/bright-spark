@@ -1,4 +1,5 @@
 /** The sums behind the lab bench. Shared so content tests and ui always agree. */
+import type { BenchMeter, BenchSpot } from './types';
 
 /** UK mains, nominal. */
 export const MAINS = 230;
@@ -16,3 +17,26 @@ export const fuseHolds = (rating: number, amps: number): boolean => amps <= rati
 /** Smallest fuse on offer that carries the load without complaint. */
 export const rightFuse = (watts: number, options: number[], volts = MAINS): number | undefined =>
   [...options].sort((a, b) => a - b).find(f => f >= ampsFrom(watts, volts) - 0.1);
+
+export interface BenchReading {
+  display: string;
+  /** What it means, in words a beginner can act on. */
+  means: string;
+  /** Goes off in your hand: a meter that pushes its own power, put on something live. */
+  bang?: true;
+  /** The meter is wrong: it says dead and it isn't. */
+  lie?: true;
+}
+/** What a bench meter shows. Same rules and same words as the engine's instruments, on a much simpler bench. */
+export function benchRead(meter: BenchMeter, spot: BenchSpot, lightOn = false): BenchReading {
+  const live = spot.live === 'switch' ? lightOn : spot.live, wiring = spot.wiring ?? 'good', dead = { display: '0 V', means: 'Nothing. No power here.' };
+  if (meter.instrument === 'continuity' || meter.instrument === 'insulation') {
+    // A proving unit is a 230 volt source too.
+    if (live) return { display: 'BANG', means: 'That meter is only for dead wires. This one was live.', bang: true };
+    if (meter.broken) return { display: '---', means: 'Nothing on the screen at all.' };
+    if (meter.instrument === 'continuity') return wiring === 'cut' ? { display: 'OL', means: 'Not joined up. There’s a break somewhere.' } : { display: '0.05 Ω', means: 'Joined up, all the way.' };
+    return wiring === 'nailed' ? { display: '0.01 MΩ', means: 'A tiny number. Power’s getting through the coat.' } : { display: '>999 MΩ', means: 'A huge number. The coat’s doing its job.' };
+  }
+  if (meter.broken) return live ? { ...dead, lie: true } : dead;
+  return live ? { display: '230 V', means: 'Live. That would hurt you.' } : dead;
+}

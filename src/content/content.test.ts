@@ -3,8 +3,8 @@ import { content } from '.';
 import { engine } from '../engine';
 import { TERMINALS, terminalsOf } from '../shared/devices';
 import { bookWords, words } from './words';
-import { MAINS, ampsFrom, ampsThrough, fuseHolds, rightFuse, wattsFrom } from '../shared/lab';
-import type { Action, CoachUntil, DeviceSpec, Installation, LabLevel, LabRange, Level, WiringLevel } from '../shared/types';
+import { MAINS, benchRead, ampsFrom, ampsThrough, fuseHolds, rightFuse, wattsFrom } from '../shared/lab';
+import type { Action, CoachUntil, DeviceSpec, Installation, LabLevel, LabRange, LabStep, Level, WiringLevel } from '../shared/types';
 import sizeSheet from '../ui/board/SIZES.md?raw';
 import pinSheet from '../ui/codex/PINS.md?raw';
 import spotSheet from '../ui/scenes/HOTSPOTS.md?raw';
@@ -97,6 +97,12 @@ const mistakes: Array<[job: string, slip: string, goal: string, () => Play]> = [
   ['switch-on', 'leaves the main earth hanging', 'main', () => slip('switch-on', { 'main:1:E': null })],
   ['switch-on', 'leaves the 32 A breaker', 'cellar', () => slip('switch-on', {}, p => { p.inst.devices.cu.state.ratings.W2 = 32; })],
 ];
+mistakes.push(
+  ['no-neutral', 'leaves the neutral out, so it stays asleep', 'awake', () => slip('no-neutral', { 'new:0:K': null })],
+  ['no-neutral', 'never lets the lamp hear about it', 'awake', () => slip('no-neutral', { 'new:0:G': null })],
+  ['no-neutral', 'swaps live and neutral at the switch', 'line', () => slip('no-neutral', { 'new:1:B': 'sw.N', 'new:1:K': 'sw.L' })],
+  ['no-neutral', 'thinks a dark lamp is a dead rose', 'isolated', () => slip('no-neutral', {}, p => { p.log = p.log.filter(a => a.t !== 'measure'); })],
+);
 describe('classic mistakes', () => {
   it.each(mistakes)('%s: %s fails "%s"', (job, _, goal, play) => {
     const l = level(job), out = failed(l, play());
@@ -138,6 +144,12 @@ const dangers: Array<[job: string, slip: string, goal: string, () => Play]> = [
   ['switch-on', 'wires the street to the supply side', 'treeoff', () => slip('switch-on', { 'outside:0:L': 'fcu.IN.L' })],
   ['switch-on', 'leaves the tree unearthed', 'inspection', () => slip('switch-on', { 'outside:0:E': null })],
 ];
+dangers.push(
+  ['no-neutral', 'borrows the earth for a neutral', 'inspection', () => slip('no-neutral', { 'new:0:K': 'rose.E' })],
+  ['no-neutral', 'leaves the old brown live and loose in the wall', 'inspection', () => slip('no-neutral', { 'old:0:L': 'rose.LOOP' })],
+  ['no-neutral', 'leaves the switch unearthed', 'inspection', () => slip('no-neutral', { 'new:1:E': null })],
+  ['no-neutral', 'puts the switch’s earth on Loop', 'inspection', () => slip('no-neutral', { 'new:0:E': 'rose.LOOP' })],
+);
 const mains = wiring.filter(l => l.chapter !== 'yard');
 describe('never call something safe that isn’t', () => {
   it.each(mains.map(l => [l.id, l] as const))('%s: ends with Mo’s inspection', (_, l) => {
@@ -164,6 +176,18 @@ describe('other right answers pass too', () => {
     });
     expect(failed(level('stairs'), p)).toEqual([]);
   });
+  const sleeves = ['sleeveK1', 'sleeveK2', 'sleeveG1', 'sleeveG2'], keep = { 'old:0:L': 'rose.LOOP', 'old:0:N': 'rose.SL', 'old:0:E': 'rose.E', 'old:1:L': 'sw.L', 'old:1:N': 'sw.OUT', 'old:1:E': 'sw.E' };
+  it.each([
+    ['keeps the old cable, and brings only the neutral down the new one', { ...keep, 'new:0:B': null, 'new:1:B': null, 'new:0:G': null, 'new:1:G': null, 'new:0:E': null, 'new:1:E': null }],
+    ['leaves both cables in, side by side', keep],
+    ['uses grey for the neutral and black for the switched live', { 'new:0:K': 'rose.SL', 'new:1:K': 'sw.OUT', 'new:0:G': 'rose.N', 'new:1:G': 'sw.N' }],
+  ] as Array<[string, Record<string, string | null>]>)('no neutral: %s', (_, landings) => {
+    expect(failed(level('no-neutral'), slip('no-neutral', landings)).map(g => g.id).filter(id => !sleeves.includes(id))).toEqual([]);
+  });
+  it('no neutral: it starts out fast asleep, and says why', () => {
+    const l = level('no-neutral'), out = failed(l, { inst: engine.createInstallation(l), log: [] });
+    expect(out.find(g => g.id === 'awake')?.hint).toMatch(/asleep/i);
+  });
   it('shower: 10 mm² cable', () => expect(failed(level('shower-power'), slip('shower-power', {}, p => { p.inst.cables.c1.csa = p.inst.cables.c2.csa = 10; }))).toEqual([]));
   it('pub: a 16 A cellar breaker', () => expect(failed(level('switch-on'), slip('switch-on', {}, p => { p.inst.devices.cu.state.ratings.W2 = 16; }))).toEqual([]));
   it('nail: splitting the circuit points at one cable', () => {
@@ -185,6 +209,14 @@ const stops = (r: LabRange, locked = false) => { if (locked) return [r.start]; c
 describe('lab jobs', () => {
   const steps = labs.flatMap(l => l.steps.map(s => [`${l.id}/${s.id}`, s] as const));
   it('there is one before the first fuse', () => { const ids = content.levels.map(l => l.id); expect(ids.indexOf('watts-watt')).toBe(ids.indexOf('plug-top') - 1); });
+  it('there is one before every new tool, wire and word', () => {
+    const at = (id: string) => content.levels.findIndex(l => l.id === id);
+    for (const [bench, job] of [['inside-a-cable', 'the-board'], ['off-and-dead', 'dead-certain'], ['join-and-loop', 'one-way'], ['dead-meters', 'nail-in-the-wall']]) expect(at(bench), bench).toBe(at(job) - 1);
+    // Every instrument a job hands you has been held in the shed first.
+    for (const l of wiring) for (const m of (l.instruments ?? []).filter(m => m === 'continuity' || m === 'insulation' || m === 'voltage-indicator')) {
+      expect(labs.some(b => at(b.id) < at(l.id) && b.steps.some(s => s.kind === 'test' && s.meters.some(x => x.instrument === m))), `${l.id}: ${m}`).toBe(true);
+    }
+  });
   it('step ids are unique', () => { for (const l of labs) expect(dupes(l.steps.map(s => s.id))).toEqual([]); });
   it.each(steps)('%s', (_, s) => {
     for (const t of [s.ask, s.learned, s.hint]) { expect(t.length).toBeGreaterThan(20); expect(t.length, t).toBeLessThanOrEqual(240); }
@@ -201,6 +233,38 @@ describe('lab jobs', () => {
       case 'work-out': expect(s.tolerance).toBeGreaterThan(0); expect(s.tolerance).toBeLessThan(ampsFrom(s.load.watts, MAINS) * 0.2); break;
       case 'fuse-or-flex': expect(s.fuses.some(f => fuseHolds(f, s.amps.max)), 'one holds').toBe(true); expect(s.fuses.some(f => !fuseHolds(f, s.amps.max)), 'one blows').toBe(true); expect(s.amps.max).toBeGreaterThan(s.flexAmps * 2); expect(s.amps.start).toBeLessThan(s.flexAmps); break;
       case 'pick-fuse': expect(rightFuse(s.load.watts, s.options)).toBe(s.expect); expect(s.options.length).toBeGreaterThan(1); break;
+      case 'strip': {
+        expect(s.cores.length).toBeGreaterThanOrEqual(2); expect(s.cores.length).toBeLessThanOrEqual(5); expect(dupes(s.cores.map(c => c.id))).toEqual([]);
+        const real = { 'twin-earth': ['bare', 'blue', 'brown'], 'three-core-earth': ['bare', 'black', 'brown', 'grey'], flex: ['blue', 'brown', 'green-yellow'], tails: ['blue', 'brown'], single: null }[s.cable];
+        if (real) expect(s.cores.map(c => c.colour).sort(), 'what is really in it').toEqual(real); break;
+      }
+      case 'fetch':
+        expect(dupes(s.things.map(t => t.id))).toEqual([]); expect(dupes(s.things.map(t => t.name))).toEqual([]); expect(s.things.length).toBeGreaterThan(1);
+        for (const a of s.asks) expect(s.things.map(t => t.id), a.ask).toContain(a.want);
+        break;
+      case 'test': {
+        expect(dupes(s.meters.map(m => m.id))).toEqual([]); expect(dupes(s.spots.map(x => x.id))).toEqual([]);
+        if (!s.inOrder) expect(dupes(s.tries.map(t => `${t.meter} ${t.spot} ${t.light ?? ''}`)), 'told apart').toEqual([]);
+        if (s.spots.some(x => x.live === 'switch') || s.tries.some(t => t.light)) expect(s.lightSwitch, 'has a light switch to use').toBe(true);
+        for (const t of s.tries) {
+          const m = s.meters.find(x => x.id === t.meter)!, x = s.spots.find(y => y.id === t.spot)!; expect(m && x, t.say).toBeTruthy();
+          const r = benchRead(m, x, t.light === 'on');
+          // What Mo says has to agree with what the meter shows.
+          if (r.bang) expect(`${s.ask} ${t.say}`, 'a bang is asked for, never a surprise').toMatch(/screen/);
+          else if (r.lie) expect(t.say).toMatch(/It said/);
+          else if (m.instrument === 'voltage-indicator') expect(t.say).toMatch(r.display === '230 V' ? /\blive\b|lights/i : /dead|dark|nothing|no lights/i);
+          else if (m.instrument === 'continuity') expect(t.say).toMatch(r.display === 'OL' ? /\bOL\b|isn’t/ : /joined up/i);
+          else expect(t.say).toMatch(r.display.startsWith('>') ? /over 999|huge/i : /hardly|tiny/i);
+        }
+        break;
+      }
+      case 'lock-off': expect(s.ways).toContain(s.want); expect(dupes(s.ways)).toEqual([]); expect(s.ways.length).toBeLessThan(6); expect(content.characters.map(c => c.id)).toContain(s.who); break;
+      case 'join': expect(s.lamps.length).toBeGreaterThan(1); expect(s.lamps.length).toBeLessThan(s.as === 'loop' ? 4 : 5); expect(dupes(s.lamps)).toEqual([]); break;
+      case 'tag':
+        expect(dupes(s.tags)).toEqual([]); expect(dupes(s.wires.map(x => x.id))).toEqual([]);
+        for (const x of s.wires) { expect(s.tags, x.job).toContain(x.want); expect(x.why.length).toBeGreaterThan(20); if (s.how === 'sleeve') expect(x.live, `${x.job}: a live wears brown, and nothing else does`).toBe(x.want === 'Brown'); }
+        for (const t of s.tags) expect(s.wires.some(x => x.want === t), `${t}: somebody needs it`).toBe(true);
+        break;
     }
   });
 });
@@ -231,7 +295,7 @@ describe('references', () => {
   it('chapters list every job once, in order', () => {
     expect(content.chapters.flatMap(c => c.levels)).toEqual(content.levels.map(l => l.id));
     for (const c of content.chapters) for (const id of c.levels) expect(content.levels.find(l => l.id === id)!.chapter).toBe(c.id);
-    expect(content.levels).toHaveLength(17);
+    expect(content.levels).toHaveLength(22);
   });
   it.each(content.levels.map(l => [l.id, l] as const))('%s: people, pages and address exist', (_, l) => {
     const lines = [...l.intro, ...(l.outro ?? []), ...Object.values(l.reactions ?? {}).flatMap(x => x ?? [])];
@@ -378,7 +442,11 @@ function follow(l: WiringLevel, first: Action[]) {
     else if ('goal' in u) { const m = l.solution.log?.find(a => a.t === 'measure' && a.instrument === l.goals.flatMap(g => g.id === u.goal && g.kind === 'measure' ? [g.instrument] : [])[0]); if (m) act(m); else Object.keys(l.solution.landings ?? {}).forEach(land); }
     else if ('isolation' in u) {
       const at = c.point?.slice(0, c.point.lastIndexOf('.')), two = pairs[u.isolation];
-      if (two) { expect(two, 'points at a terminal in the pair it names').toContain(c.point!.slice(-1)); act({ t: 'measure', instrument: 'voltage-indicator', a: `${at}.${two[0]}`, b: `${at}.${two[1]}`, value: null }); }
+      if (two) {
+        // A ceiling rose calls its live one Loop.
+        const loop = l.devices.some(d => d.id === at && d.type === 'ceiling-rose'), [a, b] = two.map(t => `${at}.${loop && t === 'L' ? 'LOOP' : t}`);
+        expect([a, b], 'points at a terminal in the pair it names').toContain(c.point); act({ t: 'measure', instrument: 'voltage-indicator', a, b, value: null });
+      }
       else act(u.isolation === 'off' ? { t: 'way', device: 'cu', way: right, on: false } : u.isolation === 'lock' ? { t: 'lock', device: 'cu', way: right } : { t: 'prove' });
     }
     if (!met(u)) stuck.push(c.text);
@@ -397,7 +465,18 @@ describe('doing what the coach says', () => {
   it.each(live.map(l => [l.id, l] as const))('%s: has a line for each step, and none that waits for hands to go in', (_, l) => {
     const asks = l.coach!.map(c => c.until);
     expect(asks.flatMap(u => u !== 'tap' && 'isolation' in u ? [u.isolation as string] : []).filter(s => steps.includes(s))).toEqual(steps);
+    // A line that waits for a tap never ticks itself off, and then Mo says the job isn't finished when it is.
+    expect(asks).not.toContain('tap');
     expect(asks).not.toContainEqual({ action: 'touch' }); expect(asks).not.toContainEqual({ action: 'measure' });
+  });
+  it('No Way Home only wakes up on Mo’s last wire, so nothing is skipped on the way', () => {
+    const l = level('no-neutral'), i = engine.createInstallation(l), lands = l.coach!.flatMap(c => typeof c.until === 'object' && 'land' in c.until ? c.until.land : []), old: Record<string, string> = { B: 'L', G: 'N', E: 'E' };
+    expect(lands.map(([e]) => e).sort()).toEqual(Object.keys(l.solution.landings!).filter(e => e.startsWith('new')).sort());
+    lands.forEach(([e, t], n) => {
+      expect(failed(l, { inst: i, log: solved(l).log }).some(g => g.id === 'awake'), `before ${e}`).toBe(true);
+      const [, end, core] = e.split(':'); if (old[core]) i.landings[`old:${end}:${old[core]}`] = null; i.landings[e] = t;
+      if (n === lands.length - 1) expect(failed(l, { inst: i, log: solved(l).log }).map(g => g.id).filter(id => !id.startsWith('sleeve'))).toEqual([]);
+    });
   });
   it('Dead Certain lets you find the label is a liar, and skips that if you guessed right', () => {
     const l = level('dead-certain'), a = follow(l, wrong).shown.length, b = follow(l, spotOn).shown.length; expect(a).toBe(l.coach!.length); expect(b).toBe(a - 2);
@@ -406,6 +485,17 @@ describe('doing what the coach says', () => {
 
 /** Everything a player reads in a job, in the order they meet it. */
 const said = (list: Array<string | undefined>) => list.filter((t): t is string => !!t);
+const onBench = (s: LabStep): string[] => {
+  switch (s.kind) {
+    case 'strip': return [s.name, ...s.cores.flatMap(c => [c.name, c.says])];
+    case 'fetch': return [...s.things.map(t => t.name), ...s.asks.flatMap(a => [a.ask, a.why]), ...s.things.map(t => t.says)];
+    case 'test': return [...s.meters.map(m => m.name), ...s.spots.map(x => x.name), ...s.tries.map(t => t.say)];
+    case 'lock-off': return [...s.ways, s.onTry, s.onLocked];
+    case 'join': return s.lamps;
+    case 'tag': return [...s.tags, ...s.wires.map(x => x.job), ...s.wires.map(x => x.why)];
+    default: return [];
+  }
+};
 function reading(l: Level): string[] {
   const first = l.intro.map(x => x.text), last = [...(l.outro ?? []).map(x => x.text), l.debrief, l.realLife];
   switch (l.kind) {
@@ -413,7 +503,7 @@ function reading(l: Level): string[] {
       ...first, ...l.goals.map(g => g.text), ...(l.coach ?? []).map(c => c.text), ...l.goals.map(g => g.hint), ...l.hints,
       ...Object.values(l.reactions ?? {}).flat().map(x => x.text), ...last,
     ]);
-    case 'lab': return said([...first, ...l.steps.flatMap(x => [x.ask, x.hint, x.learned]), ...last]);
+    case 'lab': return said([...first, ...l.steps.flatMap(x => [x.ask, ...onBench(x), x.hint, x.learned]), ...last]);
     case 'spot': return said([...first, ...l.hazards.flatMap(h => [h.title, h.why, h.fix]), ...l.redHerrings.map(h => h.why), ...last]);
     case 'place': return said([...first, ...l.slots.map(x => x.label), ...l.items.flatMap(i => [i.label, i.why]), ...last]);
   }

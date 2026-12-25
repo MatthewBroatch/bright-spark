@@ -51,11 +51,11 @@ export function edgesOf(inst: Installation, m: BoardModel): Edge[] {
 
 const pair = (t: string, a: string, b: string) => (t === a ? [b] : t === b ? [a] : []);
 /** Which of an accessory's own terminals this one is joined to inside, as things are switched now. */
-export function inside({ spec, state }: { spec: DeviceSpec; state: DeviceState }, t: string): { to: string[]; load?: boolean; click?: boolean } {
+export function inside({ spec, state }: { spec: DeviceSpec; state: DeviceState }, t: string): { to: string[]; load?: boolean; click?: boolean; /** straight through the thing itself and home: what it uses for its own keep */ own?: string[] } {
   switch (spec.type) {
     case 'switch-lv': return { to: state.on ? pair(t, 'A', 'B') : [], click: true };
     case 'switch-1way': case 'pull-cord': return { to: state.on ? pair(t, 'COM', 'L1') : [], click: true };
-    case 'switch-smart': return { to: state.on ? pair(t, 'L', 'OUT') : [], click: true };
+    case 'switch-smart': return { to: state.on ? pair(t, 'L', 'OUT') : [], click: true, own: pair(t, 'L', 'N') };
     case 'switch-2way': return { to: pair(t, 'COM', state.on ? 'L2' : 'L1'), click: true };
     case 'switch-intermediate': return { to: [...pair(t, 'A1', state.on ? 'B2' : 'B1'), ...pair(t, 'A2', state.on ? 'B1' : 'B2')], click: true };
     case 'fcu': case 'dp-switch': case 'cooker-switch': return { to: state.on ? [...(state.blown ? [] : pair(t, 'IN.L', 'OUT.L')), ...pair(t, 'IN.N', 'OUT.N')] : [], click: true };
@@ -99,6 +99,8 @@ export function flowTrace(inst: Installation, m: BoardModel, sol: Solution, opts
       }
       const [d, t] = splitRef(ref), dev = inst.devices[d]; if (!dev) continue; const i = inside(dev, t);
       if (i.load && i.to.length && !w.home) seen(d, w.t, loads);
+      // A smart switch is both: a way through to the lamp, and a small load of its own.
+      if (i.own?.length && !w.home) { seen(d, w.t, loads); for (const o of i.own) { const to = refOf(d, o); if (hop(ref, to)) { left.set(ref, w.t); go(to, { t: w.t + HOP, via: { from: ref }, home: true }); } } }
       if (i.load && w.home) continue;
       for (const o of i.to) { const to = refOf(d, o); if (!hop(ref, to)) continue; if (i.click) seen(d, w.t + CLICK / 2, switches); left.set(ref, w.t); go(to, { t: w.t + (i.click ? CLICK : HOP), via: { from: ref }, home: w.home || !!i.load }); }
     }

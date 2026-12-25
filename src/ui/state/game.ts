@@ -15,6 +15,8 @@ interface GameState {
   storageOk: boolean;
   /** address that has just been lit, so the street can make a fuss of it */
   justLit: string | null;
+  /** The job that did it. */
+  litBy: string | null;
   /** bangs since the player last looked at the street: the neighbours will have heard */
   gossip: number;
   go(s: Screen): void;
@@ -32,7 +34,7 @@ let keySeq = 1;
 export const useGame = create<GameState>((set, get) => {
   const commit = (save: SaveData) => { const ok = writeSave(save); set({ save, storageOk: ok }); };
   return {
-    screen: { at: 'title' }, save: loadSave(), storageOk: true, justLit: null, gossip: 0,
+    screen: { at: 'title' }, save: loadSave(), storageOk: true, justLit: null, litBy: null, gossip: 0,
     go: screen => { sound.tick(); set({ screen }); },
     play: level => set({ screen: { at: 'job', level, key: keySeq++ } }),
     patch: p => commit({ ...get().save, ...p }),
@@ -41,12 +43,12 @@ export const useGame = create<GameState>((set, get) => {
       const s = get().save, was = s.levels[level.id];
       const extra = Math.max(0, pay - (was?.paid ?? 0));
       commit({ ...s, money: s.money + extra, levels: { ...s.levels, [level.id]: { stars: Math.max(stars, was?.stars ?? 0) as 1 | 2 | 3, paid: Math.max(pay, was?.paid ?? 0) } } });
-      if (!was?.stars) set({ justLit: level.address });
+      if (!was?.stars) set({ justLit: level.address, litBy: level.id });
       return extra;
     },
     countBang: (n = 1) => { const s = get().save; commit({ ...s, bangs: s.bangs + n }); set({ gossip: get().gossip + n }); },
     countShock: () => { const s = get().save; commit({ ...s, shocks: s.shocks + 1 }); },
-    clearLit: () => set({ justLit: null, gossip: 0 }),
+    clearLit: () => set({ justLit: null, litBy: null, gossip: 0 }),
     reset: () => { const keep = get().save.settings; commit({ ...freshSave(), settings: keep }); },
   };
 });

@@ -82,4 +82,15 @@ export const lighting: CodexEntry[] = [
     ],
     related: ['wire-colours', 'ceiling-rose', 'twin-and-earth'],
   },
+  {
+    id: 'smart-switches', title: 'Smart switches and the neutral', group: 'Lighting',
+    oneLiner: 'It never sleeps, so it needs feeding.',
+    body: [
+      'An ordinary switch only breaks the **live**, so older wiring brings no neutral down to it. A smart switch has a small computer and a radio inside, awake all day. Most need a live to come in on and a **neutral** to go home on.',
+      'If there’s a neutral behind the switch already, it’s an easy swap. If not, one way is to run a **three-core** down from the ceiling rose: live, neutral, switched live and earth, all in one coat.',
+      'Some are made to work **without a neutral**. They let a trickle through the lamp to stay awake. Some LED lamps flicker or glow faintly with that, and the maker may sell a small part to fit at the lamp that cures it.',
+    ],
+    myth: { claim: 'No neutral? Just use the earth', truth: 'Never. The earth is for faults only. Borrow it and you put current on every bit of metal it’s meant to protect.' },
+    related: ['one-way-switching', 'ceiling-rose', 'sleeving', 'cable-types'],
+  },
 ];

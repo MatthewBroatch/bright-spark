@@ -75,8 +75,8 @@ export const theBoard: WiringLevel = {
   intro: [
     say('gethin', 'Every time all eleven trombones plug in their fairy lights, the whole house goes dark. One fuse, see. For everything.', 'worried'),
     say('mo', 'So he’s having a proper board. Switchboard, fuse box, fuse board, consumer unit: four names, one box. It takes one big supply and splits it into circuits. A circuit’s a loop of its own: one for the lights, one for the sockets.', 'thinking'),
-    say('mo', 'See the two fat wires from the electricity meter? They’re the meter tails, and they feed the whole house. Brown brings the power in, so it goes to L on the big red main switch. Blue takes it back, so it goes to N.'),
-    say('mo', 'The thick stripy one’s the main earth. It goes on the earth bar, that’s the brass strip with the upside-down tree. The cables in the walls have a bare copper wire instead of stripes. That’s earth too. Same strip.'),
+    say('mo', 'See the two fat wires? There’s your meter tails, feeding the whole house. Brown brings the power in, so it goes to L on the big red main switch. Blue takes it back, so it goes to N.'),
+    say('mo', 'The thick stripy one’s the main earth. It goes on the earth bar, that’s the brass strip with the upside-down tree. The bare wires in the grey cables are earths too. Same strip.'),
     say('mo', 'Each circuit gets its own breaker: a fuse you can switch back on. When it switches itself off, we say it’s tripped. Brown goes on the breaker, blue on the N screw just above it. Never the one next door.'),
     say('mo', 'Why not? Because these are the clever sort, called RCBOs. They count the current going out and coming back. If some’s gone missing, maybe through a person, they trip. Borrow next door’s blue and the sums are wrong.', 'thinking'),
   ],
@@ -135,7 +135,7 @@ export const theBoard: WiringLevel = {
       hint: 'The kettle takes 2,800 ÷ 230, about 12 amps, so a 6 switches off before the tea’s brewed. The cable’s tag says it can carry 27, so a 32 would let it cook. Tap the number on the Sockets breaker and pick one in between.' },
     { id: 'quiet', text: 'Nothing trips (no breaker switches itself off)', kind: 'no-trip',
       hint: 'These breakers count the current going out and coming back. Check each blue is on the N screw above its own breaker. On next door’s, neither can make its sums add up, so off they go.' },
-    inspected('It all works, but look at the bare wires. Each one goes on the earth bar, the top brass strip, and no end stays loose. A kettle boils perfectly well with live metal on the outside.'),
+    inspected('Look at the bare wires. Each one goes on the earth bar, the top brass strip, and no end stays loose. A kettle boils perfectly well with live metal on the outside.'),
   ],
   hints: [
     'Follow the power: meter, main switch, breaker, room. And every earth goes to the earth bar.',
@@ -162,11 +162,11 @@ export const deadCertain: WiringLevel = {
   learn: 'How to be certain a circuit is dead before you touch it.',
   intro: [
     say('priya', 'The socket’s cracked right across. I’ve put a chair in front of it. I see people who didn’t.', 'worried'),
-    say('mo', 'No jokes for this one. Live means there’s power in it. Dead means there isn’t. They look exactly the same, and mains doesn’t give second chances. So we never think a thing is dead. We prove it.', 'thinking'),
-    say('mo', 'Off. Lock. Prove the tester works. Test it dead. Prove the tester again. Do all that and it’s isolated. Then, and only then, your hands go in.', 'thinking'),
+    say('mo', 'No jokes for this one. Live and dead look exactly the same, and mains doesn’t give second chances. So we never think a thing is dead. We prove it.', 'thinking'),
+    say('mo', 'Same as in the shed. Off. Lock. Prove the tester. Test it dead. Prove the tester again. Do all that and it’s isolated. Then, and only then, your hands go in.', 'thinking'),
     say('mo', 'The board says that breaker’s the front room. Boards say a lot of things.', 'worried'),
   ],
-  debrief: '**It was the test that kept you safe, not the label.** So: off, lock, prove, test, prove. Switch it off. Lock it so nobody can switch it back. Prove your tester on a **proving unit**, a battery box with its own test voltage, or failing that on something you know is live. Test all three pairs: live to neutral, live to earth, neutral to earth. Then prove the tester again, in case it died halfway.',
+  debrief: '**It was the test that kept you safe, not the label.** So: off, lock, prove, test, prove. Switch it off. Lock it so nobody can switch it back. Prove your tester on the **proving unit**, or failing that on something you know is live. Test all three pairs: live to neutral, live to earth, neutral to earth. Then prove the tester again, in case it died halfway.',
   realLife: 'This is how every good electrician works, every time. In England, swapping a damaged socket like for like isn’t notifiable, but it still has to be done safely and tested after. If you haven’t got a lock, a two-probe tester and a way to prove it, you haven’t got the job. A plug-in socket tester, or one of those pens that beeps, is not proof that anything is dead.',
   outro: [
     say('priya', 'I wish everybody did it like that. I’d have a quieter Saturday.', 'proud'),
@@ -219,8 +219,8 @@ export const deadCertain: WiringLevel = {
   coach: [
     { text: 'Hands in pockets. Start at the board. Which breaker do you think feeds this room? Switch it off.', until: { action: 'way' } },
     { text: 'Off isn’t enough. Somebody comes home and switches it on. Take the padlock and lock that breaker off.', until: { action: 'lock' } },
-    { text: 'Take the voltage tester and press Prove it. That tries it on a proving unit, a little battery box that makes its own 230 volts. So it lights up even with the whole house off, and you know it works.', until: { isolation: 'prove-before' } },
-    { text: 'Test the old socket with the two pointed probes: one on L, one on N. Lit? It’s live, and that label’s a liar. Switch breakers off one at a time until it goes dark.', point: 'old.L', until: { isolation: 'off' } },
+    { text: 'Take the voltage tester and press Prove it. That’s the proving unit from the shed. It has its own battery, so it lights the tester even with the whole house off.', until: { isolation: 'prove-before' } },
+    { text: 'Test the old socket: one probe on L, one on N. Lit? It’s live, and that label’s a liar. Switch breakers off one at a time until it goes dark.', point: 'old.L', until: { isolation: 'off' } },
     { text: 'Padlock the breaker that made the socket go dark. Not sure which? Main switch on, then try them one at a time. That tester may have just saved your life.', until: { isolation: 'lock' } },
     ...deadCoach('old'),
     { text: 'That’s proved dead. Now, and only now, hands in. Move all three wires to the new socket: brown to L, blue to N, bare to earth.', until: { land: [['feed:1:L', 'new.L'], ['feed:1:N', 'new.N'], ['feed:1:E', 'new.E']] } },

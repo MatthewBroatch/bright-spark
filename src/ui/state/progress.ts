@@ -33,3 +33,5 @@ export const payFor = (pay: number, stars: number, hints = 0) =>
 
 const norm = (a: string) => a.toLowerCase().replace(/^no\.?\s*/, 'no ').trim();
 export const sameAddress = (a: string, b: string) => norm(a) === norm(b);
+/** How many jobs are finished at an address. One is enough to have its lights on, and a second visit never puts them out. */
+export const doneAt = (levels: Level[], s: SaveData, address: string, except?: string) => levels.filter(l => l.id !== except && sameAddress(l.address, address) && isDone(s, l.id)).length;

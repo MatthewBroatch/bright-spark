@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPE, type ReactNode } from 'react';
 import { MAINS } from '../../shared/lab';
-import type { DeviceSpec, LoadSpec, TerminalRef } from '../../shared/types';
+import type { CableSpec, DeviceSpec, LoadSpec, TerminalRef } from '../../shared/types';
 import { RatingPlate } from '../lab/parts';
 import '../lab/lab.css';
 import '../job/notebook.css';
@@ -8,6 +8,7 @@ import { hasUpgrade, useGame, useReducedMotion } from '../state/game';
 import { sound } from '../audio/sound';
 import { ApplianceArt } from './appliances';
 import { coreWidth, Screw, sheathWidth, Text, WIRE } from './bits';
+import { SHEATH } from './tools';
 import { board, tipNow, useBoard } from './boardStore';
 import { clearBest, clearView, needsOf, overlays, placeCard } from './clear';
 import { DangerArt, dangerBox } from './Danger';
@@ -147,7 +148,7 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
     });
     return () => { on = false; };
   }, [s.coach, coachRef, nextWire, s.quiet, s.said, s.ask, s.instrument, s.note, s.proved, s.phase, s.scene, s.mark, size, level]); // eslint-disable-line
-  useEffect(() => { setTip(null); }, [s.phase, s.scene, s.tool, level]);
+  useEffect(() => { setTip(null); }, [s.phase, s.scene, s.tool, s.proved, s.instrument, level]);
   const reveal = (p: Pt) => { const c = clearBest(viewRef.current, [p], size, box.current ? overlays(box.current) : [], level.board, viewRef.current.k); if (c !== viewRef.current) setView(c); };
   // Looking at the whole job on a phone, the screws are too small to pick between. A tap there goes in closer instead.
   const far = useRef(false), isFar = () => far.current && phone && viewRef.current.k < FINGER_K * 0.9;
@@ -526,7 +527,6 @@ function probeSpots(m: BoardModel, inst: string | null, devices: Record<string, 
 
 export const Whole = () => <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
-const SHEATH: Record<string, [string, string]> = { 'twin-earth': ['#c3c7cd', '#7d838d'], 'three-core-earth': ['#c3c7cd', '#7d838d'], 'flex': ['#f4f5f7', '#9aa1ac'], 'tails': ['#8f959f', '#50565f'], 'single': ['#c3c7cd', '#7d838d'] };
 function Cables({ model, s, flow, amps }: { model: BoardModel; s: ReturnType<typeof useBoard.getState>; flow: boolean; amps: (k: string) => number }) {
   return <g fill="none" strokeLinecap="round">{model.cables.map(({ id, pts }) => {
     const { spec, csa } = s.inst.cables[id], single = spec.kind === 'single', w = single ? coreWidth(csa) + 3 : sheathWidth(csa), hidden = spec.surface === false, d = roundedPath(pts);
@@ -540,7 +540,7 @@ function Cables({ model, s, flow, amps }: { model: BoardModel; s: ReturnType<typ
     </g>;
   })}</g>;
 }
-const SheathEnd = ({ x, y, angle, csa, kind }: { x: number; y: number; angle: number; csa: number; kind: string }) => { if (kind === 'single') return null; const w = sheathWidth(csa), [b, d] = SHEATH[kind]; return <g transform={`translate(${x} ${y}) rotate(${angle})`}><path d={`M-26 ${-w / 2}H4V${w / 2}H-26Z`} fill={b} stroke={d} strokeWidth="1.5" /><ellipse cx={4} rx={5} ry={w / 2 + 0.5} fill={d} /><ellipse cx={4.5} rx={3} ry={w / 2 - 4} fill="#4a4f59" /></g>; };
+const SheathEnd = ({ x, y, angle, csa, kind }: { x: number; y: number; angle: number; csa: number; kind: CableSpec['kind'] }) => { if (kind === 'single') return null; const w = sheathWidth(csa), [b, d] = SHEATH[kind]; return <g transform={`translate(${x} ${y}) rotate(${angle})`}><path d={`M-26 ${-w / 2}H4V${w / 2}H-26Z`} fill={b} stroke={d} strokeWidth="1.5" /><ellipse cx={4} rx={5} ry={w / 2 + 0.5} fill={d} /><ellipse cx={4.5} rx={3} ry={w / 2 - 4} fill="#4a4f59" /></g>; };
 function Tag({ t: { x, y, w, hook: h, text }, k }: { t: TagModel; k: number }) {
   const hole = { x: x + Math.max(-w / 2 + 10, Math.min(w / 2 - 10, h.x - x)), y }, edge = Math.abs(hole.x - x) > w / 2 - 14;
   return <g pointerEvents="none"><path d={`M${h.x} ${h.y}Q${(h.x + hole.x) / 2} ${(h.y + hole.y) / 2 + 10} ${hole.x} ${edge ? y : y + (h.y > y ? 14 : -14) * k}`} stroke="#f4f5f7" strokeWidth="2.5" fill="none" /><g transform={`rotate(${h.x > x ? -2 : 2} ${x} ${y})`}><rect x={x - w / 2 + 3} y={y - 16 * k + 4} width={w} height={32 * k} rx={4} fill="#3b1c13" opacity=".25" /><rect x={x - w / 2} y={y - 16 * k} width={w} height={32 * k} rx={4} fill="#fdfdfb" stroke="#c4c0b8" />{edge && <circle cx={hole.x} cy={y} r={4} fill="#b98370" />}<Text x={x + (edge ? (hole.x > x ? -6 : 6) : 0)} y={y + 7 * k} size={19 * k} fill={INK} weight={400} font="Kalam, cursive">{text}</Text></g></g>;

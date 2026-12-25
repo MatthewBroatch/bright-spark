@@ -4,6 +4,7 @@ import type { DeviceResult, DeviceSpec, DeviceState } from '../../shared/types';
 import { ApplianceArt } from './appliances';
 import { BackBox, Plate, Rocker, Screw, Shadow, Text, wrapText } from './bits';
 import { CU, cuColumns, labelSpots, labelWidth } from './layout';
+import { PadlockArt } from './tools';
 
 export interface ArtProps { spec: DeviceSpec; state: DeviceState; res?: DeviceResult; /** the supply is on */ hot?: boolean }
 const INK = '#1b2233';
@@ -32,6 +33,13 @@ export function DeviceLabel({ spec, at }: { spec: DeviceSpec; at?: { x: number; 
   const { x, y, w } = at ? { ...at, w: labelWidth(spec.label) } : labelSpots(spec)[0];
   return <g transform={`translate(${x} ${y}) rotate(-.7)`}><rect x={-w / 2} width={w} height={27} rx={2} fill="#fff" opacity=".93" /><path d={`M${-w / 2} 0h${w}`} stroke="#c9ced6" strokeWidth="1" /><Text x={0} y={20} size={18} fill={INK} weight={400} font="Kalam, cursive">{spec.label}</Text></g>;
 }
+
+/** The rose with its cover off: Neutral, Loop and L strips, and the earth. */
+export const RoseBody = () => <>
+    <circle cx={5} cy={10} r={111} fill="#5b2f22" opacity=".28" /><circle r={111} fill="url(#ivory)" stroke="#a89f8c" strokeWidth="2" /><circle r={99} fill="none" stroke="#fff" strokeWidth="3" /><circle r={93} fill="#dcd5c6" stroke="#b9b09c" strokeWidth="2" />
+    <circle cx={-46} cy={-66} r={6} fill="#6f6755" /><circle cx={46} cy={-66} r={6} fill="#6f6755" />
+    <path d="M-94 -20h50v26h-50q-3-13 0-26z" fill="#f6f2e9" stroke="#a89f8c" strokeWidth="2" /><path d="M94-20h-50v26h50q3-13 0-26z" fill="#f6f2e9" stroke="#a89f8c" strokeWidth="2" /><rect x={-34} y={-40} width={68} height={28} rx={5} fill="#f6f2e9" stroke="#a89f8c" strokeWidth="2" /><rect x={-30} y={49} width={60} height={26} rx={5} fill="#f6f2e9" stroke="#a89f8c" strokeWidth="2" />
+</>;
 
 const resistorBands = (ohms: number) => {
   const c = ['#16181d', '#7a4424', '#d4342c', '#ee7f22', '#f2d43a', '#3a9a4c', '#2a78d6', '#8a4fb0', '#8f959e', '#ffffff'];
@@ -91,9 +99,7 @@ const draw: Record<DeviceSpec['type'], (p: ArtProps) => ReactNode> = {
     <g transform="translate(6 42) rotate(-5)"><rect x={-54} y={-13} width={108} height={27} rx={3} fill="#f4f5f7" stroke={INK} strokeWidth="1.5" /><Text x={0} y={-2} size={9.5} fill="#c02020">SAFETY ELECTRICAL</Text><Text x={0} y={9} size={9.5} fill="#c02020">DO NOT REMOVE</Text></g></>; },
 
   'ceiling-rose': ({ state, res }) => { const lv = res?.level ?? 0; return <>
-    <circle cx={5} cy={10} r={111} fill="#5b2f22" opacity=".28" /><circle r={111} fill="url(#ivory)" stroke="#a89f8c" strokeWidth="2" /><circle r={99} fill="none" stroke="#fff" strokeWidth="3" /><circle r={93} fill="#dcd5c6" stroke="#b9b09c" strokeWidth="2" />
-    <circle cx={-46} cy={-66} r={6} fill="#6f6755" /><circle cx={46} cy={-66} r={6} fill="#6f6755" />
-    <path d="M-94 -20h50v26h-50q-3-13 0-26z" fill="#f6f2e9" stroke="#a89f8c" strokeWidth="2" /><path d="M94-20h-50v26h50q3-13 0-26z" fill="#f6f2e9" stroke="#a89f8c" strokeWidth="2" /><rect x={-34} y={-40} width={68} height={28} rx={5} fill="#f6f2e9" stroke="#a89f8c" strokeWidth="2" /><rect x={-30} y={49} width={60} height={26} rx={5} fill="#f6f2e9" stroke="#a89f8c" strokeWidth="2" />
+    <RoseBody />
     {/* pendant flex, already made off */}
     <path d="M-68 -2Q-80 66-32 88T-4 106" fill="none" stroke="#12386b" strokeWidth="9" strokeLinecap="round" /><path d="M-68-2Q-80 66-32 88T-4 106" fill="none" stroke="#2a78d6" strokeWidth="6" strokeLinecap="round" /><path d="M68-2Q80 66 32 88T4 106" fill="none" stroke="#44210c" strokeWidth="9" strokeLinecap="round" /><path d="M68-2Q80 66 32 88T4 106" fill="none" stroke="#8a4a22" strokeWidth="6" strokeLinecap="round" />
     <rect x={-17} y={88} width={34} height={32} rx={7} fill="url(#ivory)" stroke="#a89f8c" strokeWidth="2" /><path d="M0 118V178" stroke="#8d8674" strokeWidth="15" /><path d="M0 118V178" stroke="#faf8f2" strokeWidth="11" />
@@ -104,9 +110,9 @@ const draw: Record<DeviceSpec['type'], (p: ArtProps) => ReactNode> = {
     <g transform="translate(0 40)"><Bloom y={0} r={290} level={lv} /><path d="M-30-82H30L24-46H-24Z" fill="url(#ivory)" stroke="#a89f8c" strokeWidth="2.5" /><Bulb level={lv} blown={state.blown} r={46} /></g>
   </>; },
   'switch-1way': ({ spec, state }) => <SwitchFace metal={spec.props?.metalPlate} on={state.on} h={210} top={-14} ry={46} />,
-  'switch-smart': ({ state, res }) => <SmartFace on={state.on} awake={!!res?.working} />,
   'switch-2way': ({ spec, state }) => <SwitchFace metal={spec.props?.metalPlate} on={state.on} h={210} top={-14} ry={46} two />,
   'switch-intermediate': ({ spec, state }) => <SwitchFace metal={spec.props?.metalPlate} on={state.on} h={230} top={-6} ry={56} two inter />,
+  'switch-smart': ({ state, res }) => <SmartFace on={state.on} awake={!!res?.working} />,
   'pull-cord': ({ state }) => <>
     <BackBox x={-90} y={-70} w={180} h={140} /><path d="M-90 18H90V56q0 14-14 14H-76q-14 0-14-14Z" fill="url(#ivory)" stroke="#a89f8c" strokeWidth="2" /><rect x={-13} y={58} width={26} height={16} rx={5} fill="#c9c1af" stroke="#a89f8c" strokeWidth="2" /><rect x={-26} y={30} width={52} height={12} rx={6} fill={state.on ? '#dc3127' : '#c9c1af'} />
     <g className="cord" style={{ transform: `translateY(${state.on ? 8 : 0}px)` }}><path d="M0 74V160" stroke="#8d8674" strokeWidth="6" /><path d="M0 74V160" stroke="#fff" strokeWidth="3" strokeDasharray="5 3" /><path d="M-11 158h22l5 26q-16 14-32 0z" fill="url(#ivory)" stroke="#8d8674" strokeWidth="2.5" /></g>
@@ -154,6 +160,17 @@ function SwitchFace({ on, h, top, ry, two, inter, metal }: { on: boolean; h: num
   </>;
 }
 
+/** A touch plate with electronics behind it. The little light is lit when it has a live and a neutral of its own. */
+function SmartFace({ on, awake }: { on: boolean; awake: boolean }) {
+  const glow = awake && on;
+  return <>
+    <BackBox x={-102} y={-105} w={204} h={210} /><rect x={-94} y={-81} width={140} height={30} rx={5} fill="#f6f2e9" stroke="#a89f8c" />
+    <rect x={-102} y={-14} width={204} height={119} rx={18} fill="#1a1d25" stroke="#0b0c0f" strokeWidth="2" /><rect x={-97} y={-9} width={194} height={109} rx={14} fill="none" stroke="#fff" strokeWidth="1.5" opacity=".22" /><path d="M-84-9H20L-34 100H-83q-14 0-14-14V5q0-14 13-14Z" fill="#fff" opacity=".07" />
+    {glow && <circle cy={43} r={44} fill="#fff" opacity=".14" />}<circle cy={43} r={29} fill="none" stroke={awake ? '#fff' : '#4d535f'} strokeWidth={glow ? 6 : 3.5} /><path d="M0 28V42M-11 34a14 14 0 1 0 22 0" fill="none" stroke={awake ? '#fff' : '#4d535f'} strokeWidth="4" strokeLinecap="round" />
+    <circle cx={76} cy={82} r={10} fill={awake ? '#fff' : 'none'} opacity=".3" /><circle cx={76} cy={82} r={5.5} fill={awake ? '#fff94a' : '#353a45'} stroke="#0b0c0f" strokeWidth="1.5" className={awake ? 'neon' : undefined} />
+  </>;
+}
+
 /** Breaker body: lever up = on. */
 export function Breaker({ x, w = 58, on, tripped, locked, label, kind = 'mcb', blank }: { x: number; w?: number; on: boolean; tripped?: boolean; locked?: boolean; label: string; kind?: 'mcb' | 'rcbo' | 'main' | 'rcd'; blank?: boolean }) {
   if (blank) return <g transform={`translate(${x} 0)`}><rect x={-w / 2} y={-14} width={w} height={102} rx={3} fill="#e9ecf0" stroke="#a6adb8" strokeWidth="2" /><path d={`M${-w / 2 + 9} -4V78M0-4V78M${w / 2 - 9}-4V78`} stroke="#c3c9d2" strokeWidth="3" /></g>;
@@ -167,7 +184,7 @@ export function Breaker({ x, w = 58, on, tripped, locked, label, kind = 'mcb', b
       <Text x={0} y={74} size={kind === 'main' || kind === 'rcd' ? 14 : 18} fill={INK} weight={800}>{label}</Text>
       {kind === 'main' && <g className="mainmarks"><Text x={-w / 2 + 9} y={12} size={17} fill={INK} weight={800}>L</Text><Text x={w / 2 - 9} y={12} size={17} fill={INK} weight={800}>N</Text></g>}
       {(kind === 'rcbo' || kind === 'rcd') && <><rect x={-w / 2 + 5} y={78} width={w - 10} height={9} rx={2} fill="#f0b400" /><Text x={0} y={86} size={8.5} fill={INK}>TEST</Text></>}
-      {locked && <g transform="translate(0 22)" className="padlock"><path d="M-12-6v-10a12 12 0 0 1 24 0v10" fill="none" stroke="#9aa1ac" strokeWidth="6" /><rect x={-18} y={-7} width={36} height={29} rx={5} fill="url(#red)" stroke="#5f0b13" strokeWidth="2" /><circle cy={5} r={4} fill={INK} /><path d="M-1 7h2v7h-2z" fill={INK} /><g transform="translate(6 30) rotate(8)"><rect x={-27} y={0} width={54} height={50} rx={4} fill="#fff" stroke="#c02020" strokeWidth="3" /><Text x={0} y={17} size={12.5} fill="#c02020" weight={800}>DANGER</Text><Text x={0} y={30} size={9.5} fill={INK}>DO NOT</Text><Text x={0} y={41} size={9.5} fill={INK}>SWITCH ON</Text></g></g>}
+      {locked && <g transform="translate(0 22)" className="padlock"><PadlockArt /></g>}
     </g>
   );
 }
@@ -190,14 +207,3 @@ function ConsumerUnit({ spec, state }: ArtProps) {
 }
 
 export const DeviceArt = memo(function DeviceArt(p: ArtProps) { return <>{draw[p.spec.type](p)}</>; });
-
-/** A touch plate with electronics behind it. The little light is lit when it has a live and a neutral of its own. */
-function SmartFace({ on, awake }: { on: boolean; awake: boolean }) {
-  const glow = awake && on;
-  return <>
-    <BackBox x={-102} y={-105} w={204} h={210} /><rect x={-94} y={-81} width={140} height={30} rx={5} fill="#f6f2e9" stroke="#a89f8c" />
-    <rect x={-102} y={-14} width={204} height={119} rx={18} fill="#1a1d25" stroke="#0b0c0f" strokeWidth="2" /><rect x={-97} y={-9} width={194} height={109} rx={14} fill="none" stroke="#fff" strokeWidth="1.5" opacity=".22" /><path d="M-84-9H20L-34 100H-83q-14 0-14-14V5q0-14 13-14Z" fill="#fff" opacity=".07" />
-    {glow && <circle cy={43} r={44} fill="#fff" opacity=".14" />}<circle cy={43} r={29} fill="none" stroke={awake ? '#fff' : '#4d535f'} strokeWidth={glow ? 6 : 3.5} /><path d="M0 28V42M-11 34a14 14 0 1 0 22 0" fill="none" stroke={awake ? '#fff' : '#4d535f'} strokeWidth="4" strokeLinecap="round" />
-    <circle cx={76} cy={82} r={10} fill={awake ? '#fff' : 'none'} opacity=".3" /><circle cx={76} cy={82} r={5.5} fill={awake ? '#fff94a' : '#353a45'} stroke="#0b0c0f" strokeWidth="1.5" className={awake ? 'neon' : undefined} />
-  </>;
-}

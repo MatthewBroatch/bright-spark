@@ -9,6 +9,7 @@
 0. **Never ask for something we haven't taught.** (From the CPTO's first playthrough.) If a job needs a number or a choice, the player has already felt why, and can find the information on the board and work it out.
 
 0b. **Never call something safe that isn't.** Every mains job ends with Mo's inspection. Live metal, a missing earth, a bare live end or a bypassed isolator fails the job, whatever else works, and Mo shows you where. This outranks fun, pace and stars.
+0c. **A bench before every new idea.** New tool, wire or word? The player meets it in Mo's shed first, by hand, one at a time, with nothing at stake. Each bench is 5 to 7 short steps and takes about three minutes. Still to come: benches before the ring, Power Shower and the bathroom.
 1. **Real circuits, not a memory test.** Every level runs on a real solver. Any correct wiring passes, even if it isn't ours. Any wrong wiring does what it would really do.
 2. **Mistakes are the best bit.** Getting it wrong is spectacular (bang, smoke, the whole street hears it), quick to undo, and always explained. Never a red cross and "incorrect".
 3. **The flip of the switch.** Every job builds to one moment: hand on the breaker, power on. That gets the best sound, light and animation in the game.
@@ -31,7 +32,7 @@ Street map → pick a door → short chat with the client → **the board**: lan
 - **Tea break**: quick-fire quiz, 6 questions before the kettle boils.
 - **The Shed**: sandbox. Any parts, any wiring, real physics. See what happens.
 
-## Campaign (17 jobs)
+## Campaign (22 jobs)
 
 | # | id | Kind | Where | Job | Teaches |
 |---|---|---|---|---|---|
@@ -41,12 +42,16 @@ Street map → pick a door → short chat with the client → **the board**: lan
 | 2b | watts-watt | lab | The Yard, in Mo's shed | Turn the knobs, plug things in, blow some fuses | Volts push, amps flow, watts are the work; amps = watts ÷ volts; a fuse protects the flex |
 | **2. First Day** |
 | 3 | plug-top | wiring | No. 1 | Wire a 13A plug for Nan's lamp, right fuse | Line/neutral/earth, colours, what a fuse protects |
+| 3b | inside-a-cable | lab | The Yard, in Mo's shed | Strip cables, name every wire, tag them | The grey cable, tails, flex, three-core; what each colour does; paper tags |
 | 4 | the-board | wiring | No. 2 | Make up a small consumer unit, switch on in order | What a switchboard/consumer unit is, main switch, MCB, RCBO |
+| 4b | off-and-dead | lab | The Yard, in Mo's shed | Meet the tester, the proving unit and the padlock | What each tool is for; why you prove the tester; why you lock off |
 | 5 | dead-certain | wiring, startsLive | No. 3 | Swap a cracked socket on a live board | Safe isolation: off, lock, prove, test, prove |
 | 6 | spot-the-bodge | spot | No. 4 | Dodgy kitchen | Overloads, damaged flex, scorch marks |
 | **3. Let There Be Light** |
+| 6b | join-and-loop | lab | The Yard, in Mo's shed | Joints, Loop, and the live that comes back | Join, Loop, feed, switched live, brown sleeve on a blue |
 | 7 | one-way | wiring | No. 5 | Loop-in ceiling rose and one switch | Loop, neutral, switched line, sleeving |
 | 8 | loop-along | wiring | No. 6 | Two roses, two switches | How the lighting circuit travels |
+| 8b | no-neutral | wiring | No. 5, again | The two-wire switch you fitted has been swapped for a clever one, and it's dead | Why old switches have no neutral, why clever ones need it, and running a three-core to bring it |
 | 9 | stairs | wiring | No. 7 | Two-way landing light | COM, L1, L2, strappers |
 | 10 | long-hall | wiring | No. 8 | Three switches | Intermediate switch |
 | **4. Ring the Changes** |
@@ -55,6 +60,7 @@ Street map → pick a door → short chat with the client → **the board**: lan
 | 13 | shower-power | wiring | No. 11 | 9.5 kW shower: choose cable and breaker | I = P/V, Ib ≤ In ≤ Iz |
 | 14 | wet-zones | place | No. 12 | Bathroom fittings | Zones 0, 1, 2; IP ratings |
 | **5. The Big Switch-On** |
+| 14b | dead-meters | lab | The Yard, in Mo's shed | The two meters that must never touch live | Continuity and insulation testers; blow one up on purpose, safely |
 | 15 | nail-in-the-wall | wiring, faults | No. 13 | "I only hung a picture" | Fault finding: IR and continuity, RCD |
 | 16 | switch-on | wiring | The Lamp & Flag | Blackout. Fix the pub's board, light the street | Everything |
 

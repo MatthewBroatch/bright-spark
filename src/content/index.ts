@@ -6,9 +6,10 @@ import { codex } from './codex';
 import { firstLight, twoBulbs } from './jobs/1-yard';
 import { wattsWatt } from './jobs/1-shed';
 import { deadCertain, plugTop, spotTheBodge, theBoard } from './jobs/2-first-day';
-import { longHall, loopAlong, oneWay, stairs } from './jobs/3-light';
+import { longHall, loopAlong, noNeutral, oneWay, stairs } from './jobs/3-light';
 import { ringMain, showerPower, spur, wetZones } from './jobs/4-ring';
 import { nailInTheWall, switchOn } from './jobs/5-switch-on';
+import { deadMeters, insideACable, joinAndLoop, offAndDead } from './jobs/6-benches';
 import { quiz } from './quiz';
 
 export const content: GameContent = {
@@ -16,10 +17,10 @@ export const content: GameContent = {
   chapters,
   levels: [
     firstLight, twoBulbs, wattsWatt,
-    plugTop, theBoard, deadCertain, spotTheBodge,
-    oneWay, loopAlong, stairs, longHall,
+    plugTop, insideACable, theBoard, offAndDead, deadCertain, spotTheBodge,
+    joinAndLoop, oneWay, loopAlong, noNeutral, stairs, longHall,
     ringMain, spur, showerPower, wetZones,
-    nailInTheWall, switchOn,
+    deadMeters, nailInTheWall, switchOn,
   ],
   codex,
   quiz,

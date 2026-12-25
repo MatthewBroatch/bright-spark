@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Instrument, WiringLevel } from '../../shared/types';
 import { engine } from '../engine';
-import { boss, hasUpgrade } from '../state/game';
+import { boss, hasUpgrade, reducedMotion } from '../state/game';
 import { board, tipNow, useBoard } from '../board/boardStore';
+import { toolFor } from '../board/edit';
 import { MO_ASK } from '../board/moSays';
 import { Whole } from '../board/Board';
 import { rig } from '../board/camera';
 import { clearView } from '../board/clear';
 import { WIRE } from '../board/bits';
+import { ProvingArt, SnipsShape } from '../board/tools';
 import { sound } from '../audio/sound';
 import { Portrait } from '../portraits/Portrait';
 import { person } from './Chat';
@@ -45,19 +47,23 @@ export function Neighbour() {
 }
 const Reel = ({ c }: { c: string }) => <svg viewBox="0 0 34 30" aria-hidden="true"><rect x="8" y="6" width="18" height="18" fill={c} stroke="#0a1228" strokeWidth="1.500" /><path d="M8 11h18M8 15.500h18M8 20h18" stroke="#fff" strokeWidth="1.500" opacity=".45" /><rect x="4" y="2" width="6" height="26" rx="3" fill="#e8ecf3" stroke="#0a1228" strokeWidth="1.500" /><rect x="24" y="2" width="6" height="26" rx="3" fill="#e8ecf3" stroke="#0a1228" strokeWidth="1.500" /></svg>;
 const Tube = ({ c, s }: { c: string; s?: string }) => <svg viewBox="0 0 34 30" aria-hidden="true"><path d="M2 15h30" stroke="#e8ecf3" strokeWidth="5" strokeLinecap="round" /><rect x="7" y="7" width="20" height="16" rx="4" fill={c} stroke="#0a1228" strokeWidth="1.500" />{s && <rect x="7" y="12.500" width="20" height="5" fill={s} />}</svg>;
-const SnipsArt = () => <svg viewBox="-1 -3 36 36" aria-hidden="true" strokeLinejoin="round" strokeLinecap="round"><g transform="translate(17 14) rotate(38)"><path d="M-2 1Q-9 7-6 19M2 1Q9 7 6 19" fill="none" stroke="#0a1228" strokeWidth="6.5"/><path d="M-2 1Q-9 7-6 19M2 1Q9 7 6 19" fill="none" stroke="#dc3127" strokeWidth="3.8"/><path d="M-1 4 6-1Q8-7 3-15L1.500-6ZM1 4-6-1Q-8-7-3-15L-1.500-6Z" fill="#e4e9f2" stroke="#0a1228" strokeWidth="1.500"/><circle r="2.200" fill="#0a1228"/></g></svg>;
+const SnipsArt = () => <svg viewBox="-1 -3 36 36" aria-hidden="true"><SnipsShape /></svg>;
 export const TOOL_NAMES: Record<Instrument, string> = { 'voltage-indicator': 'Voltage', 'continuity': 'Continuity', 'insulation': 'Insulation', 'clamp': 'Clamp', 'socket-tester': 'Socket tester', 'proving-unit': 'Proving unit' };
 const Gauge = ({ k }: { k: Instrument }) => <svg viewBox="0 0 34 30" aria-hidden="true"><rect x="8" y="2" width="18" height="26" rx="4" fill={k === 'voltage-indicator' ? '#dc3127' : '#f5ea0a'} stroke="#0a1228" strokeWidth="1.500" /><rect x="11" y="5" width="12" height="8" rx="1.500" fill="#cfd8c6" stroke="#0a1228" /><text x="17" y="24" fontSize="10" fontWeight="800" textAnchor="middle" fill="#0a1228">{({ 'voltage-indicator': 'V', continuity: 'Ω', insulation: 'MΩ', clamp: 'A', 'socket-tester': '3P', 'proving-unit': '✓' } as const)[k]}</text></svg>;
 
 export function Tools({ sandbox }: { sandbox?: boolean }) {
-  const { level, tool, instrument, powered, phase, flow, inst, told, log } = useBoard();
+  const { level, tool, instrument, powered, phase, flow, inst, told, log, coach, quiet } = useBoard(), asked = useMemo(() => toolFor(tipNow({ level, log, coach, quiet })?.until), [level, log, coach, quiet]);
   const reels = level.wirePalette ?? [], sleeves = level.sleevePalette ?? [], ins = (level.instruments ?? []).filter(i => i !== 'proving-unit'), live = !!level.startsLive, off = phase === 'sequence' || (powered && !live);
-  const T = ({ on, name, pick, children, dis, tip, nudge }: { on: boolean; name: string; pick: () => void; children: React.ReactNode; dis?: boolean; tip?: string; nudge?: boolean }) => <button className={`tool${nudge ? ' beckon' : ''}`} title={tip} aria-pressed={on} disabled={dis} onClick={pick}>{children}{name}</button>;
+  const T = ({ on, name, pick, children, dis, tip, nudge, first }: { on: boolean; name: string; pick: () => void; children: React.ReactNode; dis?: boolean; tip?: string; nudge?: boolean; first?: boolean }) => <button data-name={name} className={`tool${nudge || (more && name === asked && name !== 'Hand' && !on) ? ' beckon' : ''}${name === 'Show current' ? ' showflow' : ''}${first ? ' firston' : ''}`} title={tip} aria-pressed={on} disabled={dis} onClick={pick}>{children}{name}</button>;
   const lockable = level.instruments?.length && Object.values(inst.devices).some(d => d.spec.type === 'consumer-unit');
   // More tools than room: fade the end that has more, so it's plain there's something to slide to.
   const strip = useRef<HTMLDivElement>(null), [more, setMore] = useState('');
   const look = () => { const e = strip.current; if (e) setMore(`${e.scrollLeft > 4 ? ' moreleft' : ''}${e.scrollLeft + e.clientWidth < e.scrollWidth - 4 ? ' moreright' : ''}${e.scrollTop + e.clientHeight < e.scrollHeight - 4 ? ' morebelow' : ''}`); };
   useEffect(() => { look(); const ro = new ResizeObserver(look); ro.observe(strip.current!); return () => ro.disconnect(); }, [level, powered, phase]);
+  // Power on: the one tool that matters now is at the front on a phone, so slide back to it. Jobs that start live keep the tester and padlock up front instead.
+  useEffect(() => { if (powered && phase !== 'sequence') strip.current?.scrollTo({ left: 0, top: 0 }); }, [powered, phase]);
+  // What Mo asks for may be past the end of the strip. Slide to it.
+  useEffect(() => { const e = strip.current, b = asked && phase !== 'sequence' ? e?.querySelector<HTMLElement>(`[data-name="${asked}"]`) : null; if (!e || !b) return; const s = e.getBoundingClientRect(), r = b.getBoundingClientRect(), gap = 48; if (r.left < s.left + 4 || r.right > s.right - 4) e.scrollTo({ left: Math.max(0, e.scrollLeft + (r.left < s.left + 4 ? r.left - s.left - gap : r.right - s.right + gap)), behavior: reducedMotion() ? 'auto' : 'smooth' }); }, [asked, phase, level]);
   return <div ref={strip} onScroll={look} className={`tools${sandbox ? ' many' : ''}${more}`} role="toolbar" aria-label="Tools">
     <T on={tool.t === 'hand' && !instrument} name="Hand" dis={off} pick={() => { board.setTool({ t: 'hand' }); board.instrument(null); }}><Hand /></T>
     <T on={tool.t === 'snips' && !instrument} name="Snips" dis={off} tip="Click a wire to cut it, or swipe across a few. With the hand, right-click cuts too." pick={() => { board.instrument(null); board.setTool({ t: 'snips' }); }}><SnipsArt /></T>
@@ -67,7 +73,7 @@ export function Tools({ sandbox }: { sandbox?: boolean }) {
     {ins.map(i => <T key={i} dis={phase === 'sequence'} on={instrument === i} name={TOOL_NAMES[i]} pick={() => { if (tool.t !== 'hand') board.setTool({ t: 'hand' }); board.instrument(instrument === i ? null : i); }}><Gauge k={i} /></T>)}
     {lockable ? <T on={tool.t === 'lock'} name="Padlock" dis={phase === 'sequence'} pick={() => { board.instrument(null); board.setTool(tool.t === 'lock' ? { t: 'hand' } : { t: 'lock' }); }}><Lock /></T> : null}
     {level.faults?.length ? <T on={tool.t === 'accuse'} name="That’s it!" nudge={told.has('point') && !log.some(a => a.t === 'accuse')} dis={phase === 'sequence'} pick={() => { board.instrument(null); board.setTool(tool.t === 'accuse' ? { t: 'hand' } : { t: 'accuse' }); if (tool.t !== 'accuse') board.toast('Now tap the cable, or the thing, you think is bad.'); }}><Point /></T> : null}
-    {powered && phase !== 'sequence' && <T on={flow} name="Show current" pick={() => board.toggleFlow()}><Flow /></T>}
+    {powered && phase !== 'sequence' && <T on={flow} name="Show current" first={!live} pick={() => board.toggleFlow()}><Flow /></T>}
   </div>;
 }
 export function EditButtons({ phone }: { phone?: boolean }) {
@@ -100,14 +106,7 @@ function useCorner(instrument: Instrument | null, level: WiringLevel) {
   }, [instrument]);
   return corner;
 }
-/** A battery box with two holes in the top, and the tester's own two probes standing in them. */
-const ProvingUnit = () => <svg className="punit" viewBox="0 0 220 104" aria-hidden="true" strokeLinejoin="round" strokeLinecap="round">
-  <path d="M62 4Q30 2 8 22M158 4Q190 2 212 22" fill="none" stroke="#0a1228" strokeWidth="5" />
-  {([[74, '#dc3127'], [146, '#2b3245']] as const).map(([x, c]) => <g key={x} stroke="#0a1228" strokeWidth="2.500"><path d={`M${x - 2} 34H${x + 2}V56H${x - 2}Z`} fill="#e4e8ee" /><rect x={x - 8} y={0} width={16} height={32} rx={5} fill={c} /><path d={`M${x - 13} 32H${x + 13}`} strokeWidth="5" /></g>)}
-  <rect x={34} y={48} width={152} height={53} rx={10} fill="#ff8a3c" stroke="#0a1228" strokeWidth="3.500" />{[74, 146].map(x => <ellipse key={x} cx={x} cy={51} rx={9} ry={4} fill="#0a1228" />)}
-  <text x={110} y={74} textAnchor="middle" fontSize="15" fontWeight="800" fill="#0a1228">PROVING UNIT</text>
-  <g transform="translate(78 82)"><rect width={26} height={12} rx={2.5} fill="#fff" stroke="#0a1228" strokeWidth="2" /><path d="M29 4v4" stroke="#0a1228" strokeWidth="3" /><path d="M5 6h5M7.500 3.500v5M17 6h5" stroke="#0a1228" strokeWidth="2" /></g><circle className="plamp" cx={132} cy={88} r={6} fill="#ff4a2e" stroke="#0a1228" strokeWidth="2" />
-</svg>;
+const ProvingUnit = () => <svg className="punit" viewBox="0 0 220 104" aria-hidden="true"><ProvingArt probes /></svg>;
 export function Tester() {
   const { instrument, reading, proved, probes, powered, note, level, log } = useBoard(), corner = useCorner(instrument, level);
   const iso = useMemo(() => instrument === 'voltage-indicator' && wantsIsolation(level) ? isolationNow(level, log).report : null, [instrument, level, log]); if (!instrument) return null;

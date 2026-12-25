@@ -38,7 +38,7 @@ export const wattsWatt: LabLevel = {
         { name: 'Toaster', watts: 900, art: 'toaster' }, { name: 'Kettle', watts: 2800, art: 'kettle' },
       ] },
     { id: 'sum', kind: 'work-out',
-      ask: 'You don’t need a meter. Everything has its watts on a plate. Divide by the 230 volts pushing it, and you’ve got amps. Try the washing machine.',
+      ask: 'You don’t need a meter. Everything has its watts on a plate. Never mind the small print on it yet. Divide the watts by 230 volts and you’ve got amps. Try the washing machine.',
       learned: '**Watts ÷ volts = amps.** 2,300 ÷ 230 is 10. You’ll use that one on every job from here, and you’ve just done it.',
       hint: 'Watts first: 2,300. Then divide. Then 230.',
       load: { name: 'Washing machine', watts: 2300, art: 'washer' }, tolerance: 0.5 },

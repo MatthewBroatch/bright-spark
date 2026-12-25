@@ -2,15 +2,15 @@ import type { CodexEntry } from '../../shared/types';
 
 export const testing: CodexEntry[] = [
   {
-    id: 'voltage-indicator', title: 'Voltage indicator and proving unit', group: 'Tools',
+    id: 'voltage-indicator', title: 'Voltage tester and proving unit', group: 'Tools',
     oneLiner: 'The one tool that decides whether you go home.',
     body: [
-      'Two probes, a cable between them and a row of lights. No settings to get wrong. And you never take its word for it: you prove it before and after on a **proving unit**, a little battery box that makes its own test voltage. So it lights up even when the whole house is off. A socket you know is live will do if you haven’t got one.',
+      'Two probes, a cable between them and a row of lights. In the catalogue it’s a **voltage indicator**. No settings to get wrong. And you never take its word for it: you prove it before and after on a **proving unit**, a little battery box that makes its own test voltage. So it lights up even when the whole house is off. A socket you know is live will do if you haven’t got one.',
       'Good probes have finger guards, and only a few millimetres of bare tip.',
-      'A **voltage stick** that beeps near a cable is handy for a first look. It is not proof of dead. Neither is a multimeter, which will happily read zero on the wrong setting.',
+      'A **volt pen** that beeps near a cable is handy for a first look. It is not proof of dead. Neither is a multimeter, which will happily read zero on the wrong setting.',
     ],
     myth: { claim: 'The neon screwdriver says it’s fine', truth: 'It works by passing a little current through you, and shows nothing if you’re well insulated. Use it for stirring paint.' },
-    related: ['safe-isolation', 'multifunction-tester', 'hand-tools'],
+    related: ['safe-isolation', 'lock-off', 'dead-testers'],
   },
   {
     id: 'multifunction-tester', title: 'Multifunction tester', group: 'Tools',
@@ -27,10 +27,52 @@ export const testing: CodexEntry[] = [
     oneLiner: 'Screwdrivers, strippers and a second flask.',
     body: [
       '**Insulated screwdrivers** marked 1000 V. Side cutters. **Wire strippers** set so they don’t nick the copper. A torch, a tape measure, a pencil that’s behind your ear.',
-      'A **lock-off kit**, with padlocks and a warning tag, lives with the tester. If you have one without the other, you’ve got half a tool.',
       'The insulated handle is a last line of defence. It isn’t permission to work live.',
     ],
-    related: ['voltage-indicator', 'safe-isolation'],
+    related: ['voltage-indicator', 'lock-off', 'joining-kit'],
+  },
+  {
+    id: 'lock-off', title: 'Padlock and warning tag', group: 'Tools',
+    oneLiner: 'Off is a wish. Locked off is a fact.',
+    body: [
+      'A small clip fits over a breaker so it can’t be pushed back on, and a **padlock** goes through the clip. The **tag** says who’s working, and not to switch it on.',
+      'It’s there for people, not for electricity. Someone comes home, finds the telly dead and goes to the board to help. The lock stops them.',
+      'One lock, one key, and the key stays in your pocket. It lives with the voltage tester. If you have one without the other, you’ve got half a tool.',
+    ],
+    myth: { claim: 'A bit of tape over the breaker will do', truth: 'Tape asks nicely. Anybody can peel it off, and somebody in a hurry will.' },
+    related: ['safe-isolation', 'voltage-indicator', 'mcb'],
+  },
+  {
+    id: 'dead-testers', title: 'Continuity and insulation testers', group: 'Tools',
+    oneLiner: 'Two questions, one rule: dead wires only.',
+    body: [
+      'A **continuity tester** asks if a wire is joined up all the way. It sends a small current along and reads the ohms. Next to nothing is good. **OL** means it found no way through.',
+      'An **insulation tester** asks if anything is getting through the coat. It pushes 500 volts and reads megohms. Here a big number is good.',
+      'Both push their own power, so both are for **dead** wires. Meet mains coming the other way and a meter can fail, burst or burn you. A good one may refuse or beep, but you can’t tell by looking. Prove it dead first, every time.',
+      'They’re often one box, with a knob to choose. Professionals carry them inside a **multifunction tester**.',
+    ],
+    facts: [{ k: 'Joined up', v: 'Next to no ohms' }, { k: 'Broken', v: 'OL' }, { k: 'Good coat', v: 'Hundreds of MΩ' }, { k: 'Bad coat', v: 'Under 1 MΩ' }],
+    related: ['continuity', 'insulation-resistance', 'multifunction-tester', 'voltage-indicator'],
+  },
+  {
+    id: 'joining-kit', title: 'Connectors and sleeves', group: 'Tools',
+    oneLiner: 'The small stuff that lives in every pocket.',
+    body: [
+      'A **connector** makes a joint. Lift the lever, push the bare end in, close it. Everything in it is now one wire: make one live and they’re all live. Each hole takes one wire, and the box says what sizes it likes.',
+      'A **sleeve** is a short bit of coloured tube that says what a wire is really doing. **Brown** for a live, **blue** for a neutral, **green and yellow** for an earth and nothing else.',
+      'Neither takes the place of a proper box. A joint needs a lid over it.',
+    ],
+    related: ['junction-box', 'sleeving', 'labels'],
+  },
+  {
+    id: 'labels', title: 'Tags and labels', group: 'Tools',
+    oneLiner: 'Ten seconds now, or an hour later.',
+    body: [
+      'Two grey cables look the same from this end. So tag each one while you still know where it goes: **from the board**, **to the switch**, **to the next light**. A bit of tape and a pen will do.',
+      'The board gets proper labels, one for every breaker, so anybody can find the right one in a hurry.',
+      'But a label is only what somebody thought at the time. It tells you which breaker to try first. The **voltage tester** tells you if it was right.',
+    ],
+    related: ['consumer-unit', 'sleeving', 'safe-isolation'],
   },
   {
     id: 'continuity', title: 'Continuity test', group: 'Testing',

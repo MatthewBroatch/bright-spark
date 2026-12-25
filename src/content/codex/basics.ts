@@ -87,6 +87,18 @@ export const basics: CodexEntry[] = [
       { id: 'sleeving', label: 'Sleeving', text: 'Slipped on at each end, so nothing bare can touch a live terminal.' },
       { id: 'size', label: 'Size', text: 'Printed along the sheath, in mm².' },
     ] },
-    related: ['wire-colours', 'cable-size', 'safe-zones-cables'],
+    related: ['wire-colours', 'cable-types', 'cable-size', 'safe-zones-cables'],
+  },
+  {
+    id: 'cable-types', title: 'Four cables to know', group: 'Basics',
+    oneLiner: 'The job picks the cable.',
+    body: [
+      '**Grey cable**, or twin and earth, is for inside walls: brown, blue and a bare earth. It’s named after its coat. There’s no grey wire in it.',
+      '**Three-core and earth** has a grey coat too, with brown, black and grey inside, plus the bare earth. The black and grey have no fixed job, so they get a sleeve to say what they’re doing. You’ll find it between two-way switches, and going down to smart switches.',
+      '**Flex** is for things that move. Its copper is lots of fine strands, so it bends without breaking.',
+      '**Meter tails** are the fat pair from the electricity meter to the main switch. Everything in the house runs through them, and switching the main switch off doesn’t make them dead.',
+    ],
+    facts: [{ k: 'In a wall', v: 'Grey cable' }, { k: 'Gets moved', v: 'Flex' }, { k: 'One wire more', v: 'Three-core' }, { k: 'Whole house', v: 'Meter tails' }],
+    related: ['twin-and-earth', 'wire-colours', 'supply', 'smart-switches'],
   },
 ];

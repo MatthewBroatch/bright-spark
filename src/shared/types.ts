@@ -257,13 +257,13 @@ export interface SafetyIssue {
   kind:
     | 'live-metal'      // metalwork or an earth terminal at a dangerous voltage, in any switch position
     | 'no-earth'        // an accessory, metal plate or Class I load whose earth doesn't reach the main earth
-    | 'live-end'        // a bare core end that is, or can become, live
+    | 'live-end'        // a bare core end that is, or can become, live; or an earth wire used as a live or neutral
     | 'swapped'         // live and neutral the wrong way round at a light, socket or appliance: it works, but off isn't off
     | 'always-live'     // reached by the supply without the main switch, or without a breaker, in the way
-    | 'earth-return'    // load current goes home down an earth, or neutral and earth are joined past the origin
+    | 'earth-return'    // load current goes home down an earth, or neutral and earth are joined past the origin, or a coloured wire stands in for earth
     | 'borrowed-earth'  // the board's own main earth only gets there through an accessory
     | 'half-fed'        // live arrives but there is no way home: it looks dead and isn't
-    | 'wrong-breaker'   // moved off the breaker that fed it when the job began, or fed by two
+    | 'wrong-breaker'   // moved off the breaker that fed it when the job began, or fed by two, or its neutral borrowed from another circuit
     | 'loose-neutral';  // a bare end, or a damaged cable, left joined to neutral
   at: TerminalRef | CoreEndRef;
   volts?: number;
@@ -445,7 +445,32 @@ export type LabStep = {
   | { kind: 'fuse-or-flex'; flexAmps: number; fuses: number[]; amps: LabRange }
   /** Read the plate, choose a fuse, switch on. Too small pops; too big gets a "but look at that flex". */
   | { kind: 'pick-fuse'; load: LoadSpec; options: number[]; expect: number }
+  /** A closed cable. Strip it, then tap every wire inside: its name lights up and `says` tells you its job. Done when all are tapped. */
+  | { kind: 'strip'; cable: CableSpec['kind']; /** what's on the outside: "Grey cable, for inside walls" */ name: string; cores: Array<CoreSpec & { name: string; says: string }> }
+  /** "Pass me the..." Things on a bench, each with its name printed. Mo asks, you hand it over. A wrong one says what it's really for, and he asks again. */
+  | { kind: 'fetch'; things: BenchThing[]; asks: Array<{ ask: string; want: string; /** said on handing it over */ why: string }> }
+  /** Real meters on real spots. What each one reads comes from shared/lab.ts benchRead. Done when every `tries` has been done (in that order if `inOrder`). */
+  | { kind: 'test'; meters: BenchMeter[]; spots: BenchSpot[]; /** a light switch on the bench: spots marked 'switch' follow it */ lightSwitch?: boolean; tries: BenchTry[]; inOrder?: boolean }
+  /** A little board. Switch the right breaker off; somebody switches it back on. Then do it again with a padlock, and watch them fail. */
+  | { kind: 'lock-off'; ways: string[]; want: string; /** who comes along, a character id */ who: string; onTry: string; onLocked: string }
+  /** A joint (or the Loop screw) with a live wire already in it, and lamps waiting. Push a wire in and that lamp lights: whatever goes in the joint is joined to everything in it. Done when all are in. */
+  | { kind: 'join'; as: 'connector' | 'loop'; lamps: string[] }
+  /** Loose wires, and tags or sleeves to put on them. The tester lamp beside each shows if it's live. A wrong tag says why. */
+  | { kind: 'tag'; how: 'sleeve' | 'paper'; tags: string[]; wires: Array<{ id: string; colour: WireColour; /** what this wire is doing here: "Comes back from the switch" */ job: string; live: boolean; want: string; why: string }> }
 );
+
+/** `art` names a drawing: 'tester' 'proving-unit' 'continuity' 'insulation' 'padlock' 'snips' 'screwdriver' 'volt-pen' 'connector' 'sleeve' 'cable-grey' 'cable-three-core' 'flex' 'tails' 'earth-wire'. */
+export interface BenchThing { id: string; name: string; art: string; /** what it's for, said when it's tapped or handed over by mistake */ says: string }
+/** `broken`: flat battery or a snapped lead. It reads dead on everything, live or not. That's the lesson. */
+export interface BenchMeter { id: string; instrument: Instrument; name: string; broken?: boolean }
+export interface BenchSpot {
+  id: string; name: string; art: 'proving-unit' | 'socket' | 'cable' | 'rose-loop' | 'rose-live' | 'rose-neutral';
+  /** 'switch' = live only while the bench's light switch is on. */
+  live: boolean | 'switch';
+  /** Dead cables only: what a dead-circuit meter finds. 'nailed' leaks from live to earth, 'cut' isn't joined up. Default good. */
+  wiring?: 'good' | 'nailed' | 'cut';
+}
+export interface BenchTry { meter: string; spot: string; /** with the bench's light switch like this */ light?: 'on' | 'off'; /** Mo, the moment it's done */ say: string }
 
 export type Level = WiringLevel | SpotLevel | PlaceLevel | LabLevel;
 

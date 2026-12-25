@@ -32,13 +32,18 @@ export const words: Word[] = [
   w('plug-top', 'fault', /\bfaults?\b/i, /power gets somewhere it shouldn’t/, 'Power getting somewhere it shouldn’t.'),
   w('plug-top', 'double insulated', /double insulated/i, /square inside a square/, 'Made so safely that it needs no earth.'),
 
+  w('inside-a-cable', 'grey cable', /\bgrey cables?\b/i, /This is grey cable\. There’s miles of it behind your plaster/, 'The flat cable inside your walls. Named after its coat, not its wires.'),
+  w('inside-a-cable', 'bare wire', /\bbare\b(?! metal)/i, /Just bare copper\. It’s the same earth/, 'The earth inside a wall cable. It has no coat of its own.'),
+  w('inside-a-cable', 'meter tails', /\btails\b/i, /run from your electricity meter|the fat pair/, 'The two fat wires from the electricity meter.'),
+  w('inside-a-cable', 'three-core', /\bthree-core\b/i, /This is three-core\. Strip it and count/, 'A cable with brown, black and grey wires, plus a bare earth.'),
+  w('inside-a-cable', 'grey wire', /\bgrey wires?\b/i, /with a grey wire in it|one of the wires inside/, 'One of the wires in a three-core. It does whatever job you give it.'),
+  w('inside-a-cable', 'tag', /\btag(s|ged)?\b/i, /a paper label on a string/, 'A paper label that says where a cable goes.'),
+
   w('the-board', 'consumer unit', /consumer unit/i, /four names, one box/, 'The fuse box.'),
   w('the-board', 'circuit', /(?<!short )\bcircuits?\b/i, /a loop of its own/, 'One loop of the house’s wiring, with its own breaker.'),
-  w('the-board', 'meter tails', /\btails\b/i, /two fat wires from the electricity meter/, 'The two fat wires from the electricity meter.'),
   w('the-board', 'main switch', /main switch/i, /big red main switch/, 'The big red switch that turns off the whole house.'),
   w('the-board', 'main earth', /main earth/i, /thick stripy one’s the main earth/, 'The thick green and yellow wire every other earth leads back to.'),
   w('the-board', 'earth bar', /earth bar/i, /brass strip with the upside-down tree/, 'The brass strip in the board where all the earths meet.'),
-  w('the-board', 'bare wire', /\bbare\b(?! metal)/i, /bare copper wire instead of stripes/, 'The earth inside a wall cable.'),
   w('the-board', 'breaker', /\bbreakers?\b/i, /a fuse you can switch back on/, 'A fuse you can switch back on.'),
   w('the-board', 'trip', /\btrip(s|ped|ping)?\b/i, /switches itself off, we say it’s tripped/, 'To switch itself off.'),
   w('the-board', 'RCBO', /\bRCBOs?\b/, /count the current going out and coming back/, 'A breaker that also counts the current out and back.'),
@@ -47,27 +52,31 @@ export const words: Word[] = [
   w('the-board', 'mm²', /mm²/, /how thick the copper is/, 'How thick the copper in a cable is.'),
   w('the-board', 'notifiable', /notifiable/i, /building control has to know/, 'Work that building control has to know about.'),
 
-  w('dead-certain', 'dead', /\b(it|thing|is|anything) dead\b|proved dead/i, /Dead means there isn’t/, 'No power in it.'),
+  w('off-and-dead', 'voltage tester', /voltage tester/i, /two pointed probes and a row of lights/, 'It tells you if something’s live or dead.'),
+  w('off-and-dead', 'probe', /\bprobes?\b/i, /two pointed probes/, 'The pointed end of a tester.'),
+  w('off-and-dead', 'dead', /\bdead\b/i, /No power in it, so we call it dead/, 'No power in it.'),
+  w('off-and-dead', 'proving unit', /proving unit/i, /little battery box that makes its own 230 volts/, 'A little battery box that makes its own voltage, to show your tester works.'),
+
   w('dead-certain', 'isolated', /\bisolat(e|es|ed|ing)\b/i, /Do all that and it’s isolated/, 'Off, locked off, and proved dead.'),
-  w('dead-certain', 'probe', /\bprobes?\b/i, /two pointed probes|two-probe/, 'The pointed end of a tester.'),
-  w('dead-certain', 'proving unit', /proving unit/i, /little battery box that makes its own 230 volts/, 'A little battery box that makes its own voltage, to show your tester works.'),
 
   w('spot-the-bodge', 'insulation', /\binsulation\b/i, /plastic coat that keeps the power in/, 'The plastic coat round a wire that keeps the power in.'),
 
-  w('one-way', 'ceiling rose', /\brose\b/i, /round thing the light hangs from/, 'The round thing a light hangs from.'),
+  w('join-and-loop', 'joint', /\bjoints?\b/i, /whatever goes in is joined to everything else in it/, 'Wires held together so they act as one. Make one live, and they’re all live.'),
+  w('join-and-loop', 'connector', /\bconnectors?\b/i, /The little block is called a connector/, 'The little block that makes a joint.'),
+  w('join-and-loop', 'ceiling rose', /\brose\b/i, /round thing the light hangs from/, 'The round thing a light hangs from.'),
+  w('join-and-loop', 'Loop', /(?<!^|[.!?] |\*\*)\bLoop\b/, /live all the time, light on or off/, 'The terminal in a ceiling rose that’s live all the time.'),
+  w('join-and-loop', 'switched live', /switched live/i, /only live when the switch is on/, 'The live after the switch: only live when it’s on.'),
+  w('join-and-loop', 'feed', /\bthe feed\b|\bfeed’s\b/i, /brings power from the board/, 'The cable that brings the power in.'),
+  w('join-and-loop', 'sleeve', /\bsleev(e|es|ed|ing)\b/i, /a bit of coloured tube/, 'A short coloured tube that says what a wire is really for.'),
+
   w('one-way', 'junction box', /junction box/i, /a place where cables meet/, 'A box where cables meet.'),
-  w('one-way', 'feed', /\bthe feed\b|\bfeed’s\b/i, /brings power from the board/, 'The cable that brings the power in.'),
-  w('one-way', 'Loop', /(?<!^|[.!?] |\*\*)\bLoop\b/, /live all the time, light on or off/, 'The terminal in a ceiling rose that’s live all the time.'),
   w('one-way', 'COM', /\bCOMs?\b/, /COM is the way in/, 'The way in, on a switch.'),
   w('one-way', 'L1', /\bL1\b/, /L1 is the way out/, 'The way out, on a switch.'),
-  w('one-way', 'switched live', /switched live/i, /only live when the switch is on/, 'The live after the switch: only live when it’s on.'),
-  w('one-way', 'sleeve', /\bsleev(e|es|ed|ing)\b/i, /a bit of coloured tube/, 'A short coloured tube that says what a wire is really for.'),
+  w('no-neutral', 'smart switch', /smart switch/i, /has a tiny computer inside/, 'A switch with a tiny computer in it, so it needs power of its own.'),
 
   w('stairs', 'two-way switch', /\btwo-ways?\b/i, /Each switch chooses a road/, 'A switch that picks one road or the other. It has no off.'),
   w('stairs', 'L2', /\bL2\b/, /L1 and L2 are the roads/, 'The second road out of a two-way switch.'),
   w('stairs', 'strapper', /\bstrappers?\b/i, /the two wires that make them are called strappers/, 'One of the two wires that link a pair of two-way switches.'),
-  w('stairs', 'connector', /\bconnectors?\b/i, /just a joint/, 'A joint: everything in it is joined together.'),
-  w('stairs', 'three-core', /\bthree-core\b/i, /brown, black and grey, plus the bare earth/, 'A cable with brown, black and grey wires, plus a bare earth.'),
   w('long-hall', 'intermediate', /\bintermediates?\b/i, /two wires in and two out/, 'A middle switch that swaps two wires over.'),
 
   w('ring-main', 'ring', /\b(a|the|full|new|complete) ring\b/i, /visits every socket and comes home again/, 'A cable that visits every socket and comes home to the board.'),
@@ -80,9 +89,10 @@ export const words: Word[] = [
   w('wet-zones', 'zone', /\bzones?\b/i, /The closer to the water, the tougher the rules/, 'How close to the water you are.'),
   w('wet-zones', 'IPX4', /\bIPX?\d/, /shrug off splashes/, 'Splashproof. A higher number is tougher.'),
   w('wet-zones', 'transformer', /\btransformers?\b/i, /inside that keeps it apart|turns 230 volts into 12/, 'A box that changes the voltage, and keeps you apart from the mains.'),
-  w('nail-in-the-wall', 'insulation tester', /insulation test/i, /something’s got through the coat/, 'Finds power leaking through the plastic coat.'),
-  w('nail-in-the-wall', 'megohm', /\bmegohms?\b/i, /a million ohms/, 'A million ohms.'),
-  w('nail-in-the-wall', 'continuity', /\bcontinuity\b/i, /joined up all the way/, 'Whether a wire is joined up all the way.'),
+
+  w('dead-meters', 'continuity', /\bcontinuity\b/i, /is this wire joined up, all the way along/, 'Whether a wire is joined up all the way.'),
+  w('dead-meters', 'insulation tester', /insulation test/i, /watches for power getting through the coat/, 'Finds power leaking through the plastic coat.'),
+  w('dead-meters', 'megohm', /\bmegohms?\b|MΩ/i, /a million ohms/, 'A million ohms.'),
 ];
 
 /** Fine on a Sparkopedia page, never in a job. */
