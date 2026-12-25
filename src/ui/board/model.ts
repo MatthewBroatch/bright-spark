@@ -99,7 +99,7 @@ export function buildModel(level: WiringLevel, inst: Installation, rest: Map<End
 export interface View { cx: number; cy: number; k: number }
 export function clampView(v: View, w: number, h: number, bw: number, bh: number): View {
   const fit = Math.min(w / bw, h / bh), k = Math.min(3, Math.max(fit * 0.92, v.k)), hw = w / k / 2, hh = h / k / 2, m = 40;
-  const ax = (c: number, half: number, size: number) => Math.min(Math.max(size + m - half, size * 0.8), Math.max(Math.min(half - m, size * 0.2), c));
+  const ax = (c: number, half: number, size: number) => Math.min(Math.max(size + m - half, size * 0.95), Math.max(Math.min(half - m, size * 0.05), c));
   return { k, cx: ax(v.cx, hw, bw), cy: ax(v.cy, hh, bh) };
 }
 export interface Box { x0: number; y0: number; x1: number; y1: number }

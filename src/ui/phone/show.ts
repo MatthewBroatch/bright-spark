@@ -3,7 +3,8 @@ import type { GoalResult, Installation, SimEvent, WiringLevel } from '../../shar
 import { engine } from '../engine';
 import { sound } from '../audio/sound';
 import { reducedMotion } from '../state/game';
-import { board, stage, useBoard } from '../board/boardStore';
+import { board, dangerIn, stage, useBoard } from '../board/boardStore';
+import { dangerBox } from '../board/Danger';
 import { applyStep, energised, goalDevices, setDevice } from '../board/edit';
 import { around, blend, fit, rig, type Inset } from '../board/camera';
 import { splitRef, type Pt } from '../board/layout';
@@ -31,7 +32,7 @@ const near = () => { const s = rig.now!.size(); return clamp(Math.min(s.w, s.h) 
 export const show = {
   skip() { if (get().scene === 'tour' || get().scene === 'run') skip = true; },
   /** Leave without finishing, for example if the phone becomes a big window. */
-  cancel() { const s = get(); if (!s.scene) return; stage.begin(); set({ scene: null, trace: null, caption: null, mark: null, held: null }); if (s.phase === 'sequence') { set({ phase: 'wiring' }); board.powerOff(); } },
+  cancel() { const s = get(); if (!s.scene) return; stage.begin(); set({ scene: null, trace: null, caption: null, mark: null, danger: null, held: null }); if (s.phase === 'sequence') { set({ phase: 'wiring' }); board.powerOff(); } },
 
   /** Source, switch, load, then settle where the work is. */
   async tour(level: WiringLevel) {
@@ -58,7 +59,7 @@ export const show = {
   async run(replay = false): Promise<'ok' | 'held' | 'cancelled'> {
     const s = get(), level = s.level, calm = reducedMotion(), me = stage.begin(), before = replay && s.before ? s.before : s.inst, gone = () => !stage.live(me) || !rig.now; skip = false;
     if (!replay) { stage.log({ t: 'power-on' }); stage.tryOut(); }
-    set({ phase: 'sequence', scene: 'run', before, inst: before, sol: null, results: null, shown: 0, picked: null, wireSel: null, said: null, guest: null, peek: 0, dim: true, powered: true, instrument: null, flow: false, warm: new Set(), fx: [], trace: null, mark: null, held: null, caption: null });
+    set({ phase: 'sequence', scene: 'run', before, inst: before, sol: null, results: null, shown: 0, picked: null, wireSel: null, said: null, guest: null, peek: 0, dim: true, powered: true, instrument: null, flow: false, warm: new Set(), fx: [], trace: null, mark: null, danger: null, held: null, caption: null });
     if (!replay) stage.coach();
     const rest = restingPlaces(level), plan = planRun(level, before, i => buildModel(level, i, rest)), tr = plan.trace, circuit = [...tr.runs.flatMap(r => r.pts), ...tr.loads.map(l => rig.now?.find(l.device, true)).filter((p): p is Pt => !!p)], whole = (rows: number) => fit(circuit.length > 2 ? around(circuit, 92) : rig.now!.all(), rig.now!.size(), under(rows), 1.2, 6);
     await frame(); await frame(); if (gone()) return 'cancelled';
@@ -97,7 +98,9 @@ export const show = {
 
     const results = replay ? [] : engine.checkGoals(level, energised(before), get().log), opt = new Set(level.goals.filter(g => g.optional).map(g => g.id)), ok = replay || results.every(r => r.pass || opt.has(r.id));
     const dead = [...goalDevices(level)].some(x => !plan.sol.devices[x]?.working);
-    if (!ok && dead && tr.stops.length) {
+    // Only a job with nothing on at all can be said to have stopped somewhere: a dim bulb has power, just not enough of it.
+    const glows = Object.values(plan.sol.devices).some(x => x.level > 0.03);
+    if (!ok && dead && tr.stops.length && !glows) {
       const p = tr.stops[0], dev = p.ref ? plan.on.devices[splitRef(p.ref)[0]].spec : null;
       const text = p.loose ? 'Power gets this far, to a wire that isn’t connected, and stops.' : p.t === 0 && dev ? `Power gets to ${called(dev)} and never leaves it.` : dev ? `Power gets as far as ${called(dev)}, then has nowhere to go.` : 'Power stops here.';
       return await rests(me, results, p.at, text);
@@ -116,28 +119,21 @@ export const show = {
     d = tr.end + 1; step(0);
     if (ok) { await hold(me, calm ? 500 : 800, step); return settle(me); }
     const said = plan.soft.length ? moOnEvents(plan.soft, now)?.text : undefined, bad = results.find(r => !r.pass && !opt.has(r.id))!, ref = goalRef(level.goals.find(g => g.id === bad.id)!, plan.on), at = plan.soft.length ? stage.eventAt(now, plan.soft[0]) : (bad.at && rig.now!.find(bad.at)) || (ref ? rig.now!.find(ref) : null);
-    return await rests(me, results, at, said ?? moOnResults(results, opt, false, { lit: Object.values(plan.sol.devices).some(x => x.level > 0.03), tries: get().tries }).text);
+    return await rests(me, results, at, said ?? moOnResults(results, opt, false, { lit: glows, tries: get().tries, danger: !!dangerIn(level, energised(before), results) }).text);
   },
 
   /** Off, and straight back to the bit that needs another look. */
   async back() {
-    const at = get().mark, me = stage.begin(); board.powerOff(); board.hush(); set({ scene: null, trace: null, mark: null, held: null, results: null, shown: 0 });
-    await frame(); await frame(); await frame(); const r = rig.now; if (!r || !stageSame(me)) return;
-    const home = r.home(), to = at ? { ...home, ...close(at, Math.max(home.k, 0.62)) } : home; await glideFree(() => to, 420); r.commit();
+    // The ring stays on what needs another look, and the board glides back to a size to work at, with that in the open.
+    board.powerOff(); set({ scene: null, trace: null, held: null, results: null, shown: 0 });
+    await frame(); await frame(); await frame(); if (!get().scene) rig.now?.work();
   },
 };
-/** powerOff takes over the running token, so a trip back to the bench only gives way to a new scene. */
-const stageSame = (_: number) => !get().scene;
 
 async function glide(me: number, to: () => View, ms: number, step?: (dt: number) => void) {
   const from = rig.now?.view(); if (!from) return; let t = 0;
   while (t < ms && !skip) { const dt = await frame(); if (!stage.live(me) || !rig.now) return; t += dt; step?.(dt); rig.now.paint(blend(from, to(), ease(Math.min(1, t / ms)))); }
   if (stage.live(me)) rig.now?.paint(to());
-}
-async function glideFree(to: () => View, ms: number) {
-  const from = rig.now?.view(); if (!from) return; let t = reducedMotion() ? ms : 0;
-  while (t < ms) { t += await frame(); if (!rig.now || get().scene) return; rig.now.paint(blend(from, to(), ease(Math.min(1, t / ms)))); }
-  rig.now?.paint(to());
 }
 /** Stay put for a moment. False if it was skipped or called off. */
 async function hold(me: number, ms: number, step?: (dt: number) => void) { let t = 0; while (t < ms && !skip) { const dt = await frame(); if (!stage.live(me)) return false; t += dt; step?.(dt); } return !skip; }
@@ -178,10 +174,14 @@ async function bang(me: number, events: SimEvent[], replay: boolean): Promise<'h
 }
 /** Hold on the spot that matters, then say why. */
 async function rests(me: number, results: GoalResult[], at: Pt | null, text: string, drama = false): Promise<'held' | 'cancelled'> {
-  const { level } = get(), opt = new Set(level.goals.filter(g => g.optional).map(g => g.id)), need = results.filter(r => !opt.has(r.id)), bad = need.find(r => !r.pass), goal = bad && level.goals.find(g => g.id === bad.id), done = need.filter(r => r.pass).length;
-  set({ mark: at }); const to = () => (at ? close(at, near() * 0.95, card()) : fit(rig.now!.all(), rig.now!.size(), card()));
-  if (reducedMotion()) rig.now!.paint(to()); else await glide(me, to, 620); await hold(me, drama ? 300 : 900);
+  const { level } = get(), opt = new Set(level.goals.filter(g => g.optional).map(g => g.id)); let bad = results.find(r => !r.pass && !opt.has(r.id)); const need = results.filter(r => !opt.has(r.id)), done = need.filter(r => r.pass).length;
+  // Something that would hurt somebody outranks everything else on the card, and Mo puts his tester on it.
+  const danger = dangerIn(level, energised(get().before!), results), lit = Object.values(get().sol?.devices ?? {}).some(x => x.level > 0.03), grave = !!danger && !drama && (lit || danger.live || done >= need.length - 1);
+  if (grave && danger) { at = danger.at; bad = need.find(r => !r.pass && level.goals.find(g => g.id === r.id)?.kind === 'safe') ?? bad; text = moOnResults(results, opt, false, { lit, danger: true }).text; }
+  const goal = bad && level.goals.find(g => g.id === bad!.id);
+  set({ mark: at }); const to = (): View => (grave && at ? fit(around([at, ...dangerBox(at, level.board.w)], 90), rig.now!.size(), card(), near() * 0.95) : at ? close(at, near() * 0.95, card()) : fit(rig.now!.all(), rig.now!.size(), card()));
+  if (reducedMotion()) rig.now!.paint(to()); else await glide(me, to, 620); if (grave && stage.live(me)) { set({ danger }); snd(sound.beep); } await hold(me, drama ? 300 : grave ? 1500 : 900);
   if (!stage.live(me) || !rig.now) return 'cancelled'; rig.now.paint(to()); rig.now.commit(); snd(sound.tickBad); sound.loop('hum', false);
-  set({ scene: 'hold', phase: 'results', results, shown: results.length, held: { title: drama ? 'That’s not it' : done && done >= need.length - 1 ? 'Nearly' : 'Not yet', text, goal: goal?.text, hint: bad?.hint ?? goal?.hint, done, total: need.length, mood: drama ? 'shocked' : 'thinking' } });
+  set({ scene: 'hold', phase: 'results', results, shown: results.length, held: { title: drama ? 'That’s not it' : grave ? 'That’s dangerous' : done && done >= need.length - 1 ? 'Nearly' : 'Not yet', text, goal: goal?.text, hint: bad?.hint ?? goal?.hint, done, total: need.length, mood: drama ? 'shocked' : grave ? 'worried' : 'thinking' } });
   return 'held';
 }

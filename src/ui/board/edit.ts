@@ -70,20 +70,33 @@ export function energised(inst: Installation): Installation { return energiseSte
 
 export const isBang = (e: SimEvent) => e.kind === 'bang' || e.kind === 'main-fuse-blown' || e.kind === 'fuse-blown' || e.kind === 'bulb-blown' || (e.kind === 'mcb-trip' && e.reason === 'short-circuit');
 
-export function coachMet(u: CoachUntil, inst: Installation, log: Action[], switched: ReadonlySet<string>, goals: () => GoalResult[], isolation: () => IsolationReport): boolean {
+type CoachStep = { point?: string; until: CoachUntil };
+const leg = (t: string) => { const id = splitRef(t)[1], i = id.lastIndexOf('.'), last = id.slice(i + 1); return { part: id.slice(0, Math.max(0, i)), role: last === 'N' || last === 'E' ? last : 'L' }; };
+/** Is `now` as good as the screw Mo named? The two sides of a switch or a bulb are; live, neutral and earth are not, nor is somebody else's breaker. */
+export function rightScrew(now: string | null | undefined, want: string): boolean {
+  if (!now) return false; if (now === want) return true; if (splitRef(now)[0] !== splitRef(want)[0]) return false;
+  const a = leg(now), b = leg(want); return a.role === b.role && (a.role === 'E' || a.part === b.part);
+}
+/** What was done since the power last went on. Breakers switched off and locked before that are on again. */
+const sinceOn = (log: Action[]) => log.slice(log.map(a => a.t).lastIndexOf('power-on') + 1);
+export function coachMet({ until: u, point }: CoachStep, inst: Installation, log: Action[], switched: ReadonlySet<string>, goals: () => GoalResult[], isolation: () => IsolationReport): boolean {
   if (u === 'tap') return false;
-  if ('landed' in u) return !!inst.landings[u.landed];
+  if ('landed' in u) { const on = inst.landings[u.landed]; return !!on && (!point?.includes('.') || rightScrew(on, point)); }
   if ('land' in u) return !nextToLand(u, inst);
   if ('atLeast' in u) return (inst.cables[u.atLeast[0]]?.csa ?? 0) >= u.atLeast[1];
   if ('wired' in u) { const [a, b] = u.wired, is = (t: string, want: string) => t === want || t.startsWith(`${want}.`); return Object.values(inst.wires).some(w => (is(w.from, a) && is(w.to, b)) || (is(w.from, b) && is(w.to, a))); }
-  if ('action' in u) return log.some(a => a.t === u.action);
+  if ('action' in u) return (u.action === 'way' || u.action === 'lock' ? sinceOn(log) : log).some(a => a.t === u.action);
   if ('switched' in u) return switched.has(u.switched);
   if ('isolation' in u) return !!isolation().steps.find(s => s.id === u.isolation)?.done;
   return goals().some(g => g.id === u.goal && g.pass);
 }
 
-/** The first wire of the step that isn't on its device yet. Which screw is left to the goals to judge. */
-const nextToLand = (u: { land: Array<[string, string]> }, inst: Installation) => u.land.find(([end, t]) => splitRef(inst.landings[end] ?? '')[0] !== splitRef(t)[0]);
+/** The first wire of the step that isn't on its screw yet. */
+export const nextToLand = (u: { land: Array<[string, string]> }, inst: Installation) => u.land.find(([end, t]) => !rightScrew(inst.landings[end], t));
+/** The screw a step wants this wire on, if it's one of the step's own. */
+export const wantedScrew = (c: CoachStep | null | undefined, end: string): string | undefined => { const u = c?.until; return !u || u === 'tap' ? undefined : 'landed' in u ? (u.landed === end ? c!.point : undefined) : 'land' in u ? u.land.find(([e]) => e === end)?.[1] : undefined; };
+/** Steps about breakers and testing, which switching back on undoes. */
+export const isIsolating = (u: CoachUntil) => typeof u === 'object' && ('isolation' in u || ('action' in u && (u.action === 'way' || u.action === 'lock')));
 /** Where Mo is pointing right now. */
 export const coachPoint = (c: { point?: string; until: CoachUntil } | undefined, inst: Installation) => (c && typeof c.until === 'object' && 'land' in c.until ? nextToLand(c.until, inst)?.[1] : undefined) ?? c?.point;
 /** Steps about joining things up: these can be done another way round and still be right. */

@@ -10,6 +10,7 @@ export interface Rig {
   /** Where a player starts work. */ home(): View;
   /** Everything worth seeing. */ all(): Box;
   /** Glide out to the whole job, or back in if it's already showing. */ overview(): void;
+  /** Glide back to where work starts, with whatever needs doing in the open. */ work(): void;
   model(): BoardModel;
   /** A terminal, core end, device or cable, or the thing a socket feeds. */ find(ref: string, load?: boolean): Pt | null;
 }

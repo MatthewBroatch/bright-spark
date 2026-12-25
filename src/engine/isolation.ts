@@ -78,11 +78,20 @@ export function isolationStory(level: WiringLevel, log: Action[]): { report: Iso
     return wire && (fed.get(ownerOf(wire.from)) ?? fed.get(ownerOf(wire.to)));
   };
 
+  const wiredAtStart = new Set([...Object.values(start.landings), ...Object.values(start.wires).flatMap(w => [w.from, w.to])]);
+  const passive = build(inst, { powered: false, originLinked: false, loads: false });
+  const joined = passive.net.groups(5);
+  const earthed = (ref: string) => { const n = passive.net.index.get(ref); return n !== undefined && passive.earths.some(e => joined[e] === joined[n]); };
+
   const ways = Object.values(start.devices).flatMap(d => (d.spec.props?.ways ?? []).filter(w => w.kind !== 'spare').map(w => `${d.spec.id}.${w.id}`));
 
   const judge = (key: string | null): { done: Set<StepId>; slipped: boolean } => {
     const done = new Set<StepId>();
     let slipped = false;
+    /** Which kinds of core on this circuit have been moved. The log doesn't say where they went. */
+    const moved = new Set<string>();
+    /** A terminal that began empty can only have a wire in it if one has been moved. (`measure` answers null for one that has been emptied.) */
+    const hasWire = (ref: string) => ref.includes(':') || wiredAtStart.has(ref) || moved.has(role(ref, inst));
     const [device, way] = key ? [key.slice(0, key.indexOf('.')), key.slice(key.indexOf('.') + 1)] : ['', ''];
     const state = start.devices[device]?.state;
     let mainOff = state ? !state.on : false;
@@ -99,6 +108,7 @@ export function isolationStory(level: WiringLevel, log: Action[]): { report: Iso
       if (a.t === 'touch' || a.t === 'shock') {
         const circuits = circuitOf(a.t === 'touch' ? a.ref : a.at);
         if (key && circuits && !circuits.has(key)) continue;
+        if (a.t === 'touch') moved.add(role(a.ref, inst));
         if (complete) break;
         slipped = true;
         for (const s of ORDER) if (s !== 'off' && s !== 'lock') done.delete(s);
@@ -120,8 +130,11 @@ export function isolationStory(level: WiringLevel, log: Action[]): { report: Iso
         // With the main switch off the board is dead as a whole, so any of its terminals will do.
         // Any earth that is part of the installation is a fair place for the earth probe.
         const counts = (ref: string) => {
-          const on = circuitOf(ref); if (on?.has(key!)) return true;
-          return ownerOf(ref) === device ? mainOff || (!on && role(ref, inst) === 'E') : !on && start.devices[ownerOf(ref)]?.spec.type === 'met';
+          const on = circuitOf(ref), atBoard = ownerOf(ref) === device;
+          if (atBoard && role(ref, inst) === 'E' && (!on || on.has(key!) || mainOff)) return true;
+          if (!hasWire(ref)) return false;
+          if (on?.has(key!) || (atBoard && mainOff)) return true;
+          return !on && !atBoard && (earthed(ref) || start.devices[ownerOf(ref)]?.spec.type === 'met' || !wiredAtStart.has(ref) && !ref.includes(':'));
         };
         if (key && ![a.a, a.b].every(counts)) continue;
         const pair = [role(a.a, inst), role(a.b, inst)].sort().join('');

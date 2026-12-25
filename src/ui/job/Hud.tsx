@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Instrument } from '../../shared/types';
+import type { Instrument, WiringLevel } from '../../shared/types';
 import { engine } from '../engine';
 import { boss, hasUpgrade } from '../state/game';
-import { board, useBoard } from '../board/boardStore';
+import { board, tipNow, useBoard } from '../board/boardStore';
+import { MO_ASK } from '../board/moSays';
 import { Whole } from '../board/Board';
 import { rig } from '../board/camera';
+import { clearView } from '../board/clear';
 import { WIRE } from '../board/bits';
 import { sound } from '../audio/sound';
 import { Portrait } from '../portraits/Portrait';
@@ -15,12 +17,14 @@ import { isolationNow } from './isolationNow';
 import { STEP, wantsIsolation } from './isolationTalk';
 
 export function MoBubble() {
-  const { said, level, coach, phase, shocks, toast } = useBoard(), step = level.coach?.[coach], show = phase === 'sequence' ? said : said ?? (step ? { text: step.text, mood: 'happy' as const } : null);
+  const s = useBoard(), { said, level, coach, quiet, log, ask, phase, shocks, toast } = s, step = useMemo(() => tipNow({ level, log, coach, quiet }), [level, log, coach, quiet]), hushed = !step && !!level.coach?.[coach] && !said && !ask && phase !== 'sequence' && phase !== 'results';
+  const show = ask ? { text: MO_ASK, mood: 'worried' as const } : phase === 'sequence' ? said : said ?? (step ? { text: step.text, mood: 'happy' as const } : null);
   const serious = said && shocks > 0 && said.mood === 'shocked' && said.text.startsWith('Stop.');
   return <>
     {show && <div className="mo" key={show.text} role="status"><div className="face"><Portrait who={boss} mood={show.mood} /></div><div className={`bubble${serious ? ' serious' : ''}`} data-ui>{show.text}
-      {said ? phase !== 'sequence' && <div className="row"><button className="btn small" onClick={() => board.hush()}>Got it</button></div> : step && <div className="row">{step.until === 'tap' && <button className="btn small go" onClick={() => board.coachNext()}>Next</button>}<button className="btn small ghost" onClick={() => board.coachSkip()}>I’ve got this</button></div>}
+      {ask ? <div className="row"><button className="btn small go" onClick={() => board.stay()}>Leave it locked</button><button className="btn small ghost" onClick={() => void board.powerOn(true)}>Switch on anyway</button></div> : said ? phase !== 'sequence' && <div className="row"><button className="btn small" onClick={() => board.hush()}>Got it</button></div> : step && <div className="row">{step.until === 'tap' && <button className="btn small go" onClick={() => board.coachNext()}>Next</button>}<button className="btn small ghost" onClick={() => board.coachSkip()}>I’ve got this</button></div>}
     </div></div>}
+    {hushed && <button className="moask" data-ui onClick={() => board.coachAsk()}><span className="face"><Portrait who={boss} mood="happy" /></span>Ask Mo</button>}
     {toast && <div className="toast" key={toast.n} role="status">{toast.text}</div>}
   </>;
 }
@@ -83,13 +87,16 @@ export function Isolation() {
   return <div className="iso"><b>{again && !r.complete ? 'It’s been switched on since. Isolate it again before you touch it.' : 'Safe isolation'}</b><ol>{r.steps.map(s => <li key={s.id} className={s.done ? 'done' : ''}><i>{s.done ? '✓' : ''}</i>{ISO[s.id]}</li>)}</ol></div>;
 }
 /** On a big screen the meter goes to whichever corner covers the fewest terminals, and stays there while it's out. */
-function useCorner(instrument: Instrument | null) {
+function useCorner(instrument: Instrument | null, level: WiringLevel) {
   const [corner, setCorner] = useState('');
   useLayoutEffect(() => {
     const r = rig.now, side = isPhone(); if (!instrument || !r || (side ? r.size().w < r.size().h : r.size().w < 700)) { setCorner(''); return; }
     const { w, h } = r.size(), v = r.view(), at = r.model().terms.map(t => ({ x: (t.at.x - v.cx) * v.k + w / 2, y: (t.at.y - v.cy) * v.k + h / 2 })), W = side ? 250 : 292, iso = instrument === 'voltage-indicator', H = side ? (iso ? 262 : 212) : 300;
     const spots: Array<[string, number, number]> = [['', w - W, 0], ['low', w - W - (side ? 0 : 54), h - H], ['left low', 0, h - H], ['left', 0, 0]];
-    setCorner(spots.map(([name, x, y], i) => ({ name, n: at.filter(p => p.x > x && p.x < x + W && p.y > y && p.y < y + H).length + i * 0.1 + (name === 'left' ? 0.9 : 0) })).reduce((a, b) => (b.n < a.n ? b : a)).name);
+    // On a big screen the board makes room for the tester, so take the corner that needs the smallest move.
+    const all = r.model().terms.filter(t => level.devices.find(d => d.id === t.ref.split('.')[0])?.type !== 'supply').map(t => t.at);
+    const shift = (x: number, y: number) => { if (side) return 0; const c = clearView(v, all, { w, h }, [{ x, y, w: W, h: H }], level.board, Math.max(0.3, v.k * 0.8), 18); return c ? (1 - c.k / v.k) * 100 + Math.hypot(c.cx - v.cx, c.cy - v.cy) / 1000 : 100; };
+    setCorner(spots.map(([name, x, y], i) => ({ name, n: shift(x, y) + at.filter(p => p.x > x && p.x < x + W && p.y > y && p.y < y + H).length + i * 0.1 + (name === 'left' ? 0.9 : 0) })).reduce((a, b) => (b.n < a.n ? b : a)).name);
   }, [instrument]);
   return corner;
 }
@@ -102,7 +109,7 @@ const ProvingUnit = () => <svg className="punit" viewBox="0 0 220 104" aria-hidd
   <g transform="translate(78 82)"><rect width={26} height={12} rx={2.5} fill="#fff" stroke="#0a1228" strokeWidth="2" /><path d="M29 4v4" stroke="#0a1228" strokeWidth="3" /><path d="M5 6h5M7.500 3.500v5M17 6h5" stroke="#0a1228" strokeWidth="2" /></g><circle className="plamp" cx={132} cy={88} r={6} fill="#ff4a2e" stroke="#0a1228" strokeWidth="2" />
 </svg>;
 export function Tester() {
-  const { instrument, reading, proved, probes, powered, note, level, log } = useBoard(), corner = useCorner(instrument);
+  const { instrument, reading, proved, probes, powered, note, level, log } = useBoard(), corner = useCorner(instrument, level);
   const iso = useMemo(() => instrument === 'voltage-indicator' && wantsIsolation(level) ? isolationNow(level, log).report : null, [instrument, level, log]); if (!instrument) return null;
   const next = iso?.steps.find(x => !x.done)?.id, prove = next === 'prove-before' || next === 'prove-after';
   const single = instrument === 'clamp' || instrument === 'socket-tester', leds = proved ? [true, true, true, true, true] : reading?.lamps ?? (instrument === 'voltage-indicator' ? [false, false, false, false, false] : instrument === 'socket-tester' ? [false, false, false] : null);
@@ -116,7 +123,7 @@ export function Tester() {
   </div>;
 }
 export function JobSheet({ open, close, finish, phone }: { phone?: boolean; open: boolean; close: () => void; finish: () => void }) {
-  const { level, log, results, shown, phase, hints, showedMe, animating } = useBoard(), [sure, setSure] = useState(false), [strip, setStrip] = useState(false), [why, setWhy] = useState<string[]>([]);
+  const { level, log, results, shown, phase, hints, showedMe, animating, danger } = useBoard(), [sure, setSure] = useState(false), [strip, setStrip] = useState(false), [why, setWhy] = useState<string[]>([]);
   useEffect(() => setWhy([]), [results]);
   const opt = new Set(level.goals.filter(g => g.optional).map(g => g.id)), done = phase === 'results' && results && shown >= results.length, ok = done && results.every(r => r.pass || opt.has(r.id));
   // One thing at a time: only the first job not done yet explains itself, the rest wait to be asked.
@@ -124,7 +131,7 @@ export function JobSheet({ open, close, finish, phone }: { phone?: boolean; open
   const free = hasUpgrade('flask'), left = level.hints.length - hints;
   return <aside className="sheet" data-open={open} aria-label="Job sheet">
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><h2>Job sheet</h2><button className="btn small sheetchip" onClick={close}>Close</button></div><p className="learn">{level.learn}</p>
-    <ul className="goals">{level.goals.map((g, i) => { const r = results && i < shown ? results.find(x => x.id === g.id) : null; return <li key={g.id} className={r ? (r.pass ? 'pass' : 'fail') : ''}><span className="box">{r && (r.pass ? <Tick /> : <i className="notyet" />)}</span><div>{g.text}{g.optional && <em> (neat extra)</em>}{r?.pass && <span className="sr"> Passed</span>}{r && !r.pass && <span className="yet"><b>Not yet</b>{g.id !== first && !why.includes(g.id) && <button onClick={() => { sound.tick(); setWhy([...why, g.id]); if (r.at) board.point(r.at); }}>Why?<span className="sr"> {g.text}</span></button>}</span>}{r && !r.pass && (g.id === first || why.includes(g.id)) && <p className="hint">{g.kind === 'isolated-first' && !log.some(a => a.t === 'touch') && engine.isolation(level, log).complete ? 'It’s safely dead, well done. Now switch off again and do the work.' : r.hint ?? g.hint}</p>}</div></li>; })}</ul>
+    <ul className="goals">{level.goals.map((g, i) => { const r = results && i < shown ? results.find(x => x.id === g.id) : null; return <li key={g.id} className={r ? (r.pass ? 'pass' : 'fail') : ''}><span className="box">{r && (r.pass ? <Tick /> : <i className="notyet" />)}</span><div>{g.text}{g.optional && <em> (neat extra)</em>}{r?.pass && <span className="sr"> Passed</span>}{r && !r.pass && <span className="yet"><b className={g.kind === 'safe' && danger ? 'grave' : undefined}>{g.kind === 'safe' && danger ? 'Dangerous' : 'Not yet'}</b>{g.id !== first && !why.includes(g.id) && <button onClick={() => { sound.tick(); setWhy([...why, g.id]); if (r.at) board.point(r.at); }}>Why?<span className="sr"> {g.text}</span></button>}</span>}{r && !r.pass && (g.id === first || why.includes(g.id)) && <p className="hint">{g.kind === 'isolated-first' && !log.some(a => a.t === 'touch') && engine.isolation(level, log).complete ? 'It’s safely dead, well done. Now switch off again and do the work.' : r.hint ?? g.hint}</p>}</div></li>; })}</ul>
     {done && <div className="actions">{ok && <button className="btn go" autoFocus onClick={finish}>Finish the job</button>}<button className="btn" onClick={() => { close(); board.powerOff(); }}>{ok ? 'Tidy it up some more' : level.startsLive ? 'Back to it' : 'Switch off and fix it'}</button></div>}
     <Isolation />
     {phase !== 'sequence' && !ok && <div className="hints"><h3>Stuck?</h3>{level.hints.slice(0, hints).map((h, i) => <p key={i} className="note">{h}</p>)}

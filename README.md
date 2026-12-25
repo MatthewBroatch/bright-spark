@@ -17,9 +17,7 @@ How it is designed: [docs/GAME.md](docs/GAME.md). How the electrics are modelled
 
 ## Where it stands (24 December 2026)
 
-Early version, still being built. The first full playtest is done: see [docs/QA.md](docs/QA.md).
-
-**Known problem, being fixed now:** a few unsafe ways of wiring still pass Mo's inspection, such as meter tails on a breaker instead of the main switch. Don't take a pass here as proof that wiring is safe.
+Early version, still being built. Two full playtests are done: see [docs/QA.md](docs/QA.md).
 
 ## Please note
 

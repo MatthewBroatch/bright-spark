@@ -47,6 +47,6 @@
   body .job.shed .tray .sizer { order: 0; grid-template-columns: auto 1fr; align-items: center; gap: 6px; } body .job.shed .sizer select { width: 100%; }
   body .job.cinema { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 0; } body .job.cinema > .bar, body .job.cinema > .tray { left: auto; width: 186px; transform: translateX(110%); } body .job.cinema > .board { grid-row: 1; }
   body .job .tester { display: block; width: 236px; top: 8px; bottom: auto; right: 8px; left: auto; padding: 8px; } body .job .tester.low { top: auto; bottom: 8px; } body .job .tester.left { right: auto; left: 8px; } body .job .tester p { min-height: 2.5em; margin: 5px 2px 6px; font-size: 14px; } body .job .tester .row { flex-direction: row; gap: 6px; } body .job .tester .row .btn { flex: 1; padding: 4px 6px; } body .job .tester .lcd { min-height: 36px; padding: 4px 9px; }
-  body .job .board:has(.tester.left:not(.low)) .mo { left: 252px; } body .job .board:has(.tester) .toast { bottom: 14px; }
+  body .job .board:has(.tester.left:not(.low)) :is(.mo, .moask) { left: 252px; } body .job .board:has(.tester) .toast { bottom: 14px; }
   body .job.shed > .bar .sheetchip svg { display: none; }
 }

@@ -22,6 +22,14 @@ const MAINS = 230;
 
 const nowhere: Reading = { value: null, display: '---', meaning: 'The probes are not touching anything.' };
 
+/** A terminal whose wires have been taken out. A screw that never had one is the level's business, not ours. */
+function emptied(inst: Installation, ref: TerminalRef): boolean {
+  const had = Object.values(inst.cables).some(({ spec }) => spec.ends.some(e => Object.values(e.landed ?? {}).includes(ref)));
+  const has = Object.values(inst.landings).includes(ref) || Object.values(inst.wires).some(w => w.from === ref || w.to === ref);
+  // Every earth screw at the board is the same bar, so it is never empty.
+  return had && !has && !(ref.endsWith('.E') && inst.devices[ref.split('.')[0]]?.spec.type === 'consumer-unit');
+}
+
 function voltage(inst: Installation, a: TerminalRef, b: TerminalRef): Reading {
   const { circuit: { net } } = settle(inst);
   const [na, nb] = [net.index.get(a), net.index.get(b)];
@@ -31,6 +39,10 @@ function voltage(inst: Installation, a: TerminalRef, b: TerminalRef): Reading {
   const volts = Math.abs(v[na] - v[nb]);
   const value = round(volts, volts < 25 ? 1 : 0);
   const lamps = LED_STEPS.map(s => volts >= 0.85 * s);
+  // Dark because there is nothing there to light it: that is no reading at all, so it proves nothing.
+  if (volts < LED_STEPS[0] && (emptied(inst, a) || emptied(inst, b))) {
+    return { value: null, display: '---', lamps, meaning: 'Dark, but there’s no wire in that terminal any more. Test where the wires are, even if the ends are loose.' };
+  }
   const meaning =
     volts > 200 ? 'Live. Full mains between these two.'
     : volts > 50 ? 'Live, but not a full mains reading. Something odd is feeding this.'

@@ -1,11 +1,12 @@
 /** Judges what the wiring DOES. Nothing here ever looks at the level's reference answer. */
 import type { Action, CoreEndRef, DeviceSpec, Goal, GoalResult, Installation, WiringLevel } from '../shared/types';
 import { build, earthTerminal, isMultiway, isSwitch, poles, switchedTerminals } from './circuit';
-import { findIssues, reversed } from './inspect';
+import { findIssues } from './inspect';
 import { isolationStory } from './isolation';
 import { GOOD_JOINT, Judge, UNPOWERED } from './judge';
 import { capital, nameOf } from './names';
 import { terminalsOf } from '../shared/devices';
+import { swappedAt } from './routes';
 import { deviceResults } from './solve';
 import { capacityFor } from './tables';
 
@@ -56,7 +57,8 @@ function polarity(j: Judge, spec: DeviceSpec): boolean {
 function swapped(j: Judge, spec?: DeviceSpec): { why?: string; at?: string } {
   const p = spec && poles(spec);
   if (!spec || !p || spec.type === 'bulb-lv' || spec.type === 'resistor') return {};
-  return reversed(j, spec) ? { why: `Live and neutral are swapped at ${nameOf(spec)}. It may still work, but things can look off and still give you a shock.`, at: `${spec.id}.${p.line[0]}` } : {};
+  const at = swappedAt(j, spec);
+  return at ? { why: `Live and neutral are swapped at ${nameOf(j.inst.devices[at.split('.')[0]].spec)}. It may still work, but things can look off and still give you a shock.`, at } : {};
 }
 
 function switchInLine(j: Judge, spec: DeviceSpec): boolean {
@@ -318,6 +320,15 @@ function isolatedFirst(j: Judge): Verdict {
   return { pass: j.log.some(a => a.t === 'touch'), late: slipped || undefined };
 }
 
+/** Mo's inspection. A swap that a polarity goal is already explaining isn't explained twice. */
+function safe(j: Judge): Verdict {
+  const issues = findIssues(j);
+  const said = new Set(j.level.goals.flatMap(g => (g.kind === 'polarity' && !g.optional && j.inst.devices[g.device] ? swapped(j, j.inst.devices[g.device].spec).at ?? [] : [])));
+  const worst = issues.find(i => i.kind !== 'swapped' || !said.has(i.at));
+  if (worst) return { pass: false, why: worst.hint, only: true, at: worst.at };
+  return issues.length ? { pass: false, why: 'Put live and neutral the right way round first, then Mo will come round again with the tester.', only: true, at: issues[0].at } : { pass: true };
+}
+
 function judgeGoal(j: Judge, g: Goal): Verdict {
   const device = (id: string) => j.inst.devices[id]?.spec;
   const withDevice = (id: string, f: (s: DeviceSpec) => boolean) => { const s = device(id); return { pass: !!s && f(s) }; };
@@ -342,10 +353,7 @@ function judgeGoal(j: Judge, g: Goal): Verdict {
       const [spec, by] = [device(g.device), device(g.switch)];
       return spec && by ? isolatedBy(j, spec, by) : { pass: false };
     }
-    case 'safe': {
-      const worst = findIssues(j)[0];
-      return worst ? { pass: false, why: worst.hint, only: true, at: worst.at } : { pass: true };
-    }
+    case 'safe': return safe(j);
   }
 }
 

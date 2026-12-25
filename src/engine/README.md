@@ -8,12 +8,13 @@ Works out what the player's wiring would really do. Pure TypeScript, no DOM, nev
 | `net.ts` | Solves the network. |
 | `solve.ts` | Protection, events, device results, `isLive`. |
 | `goals.ts` | Judges goals by behaviour. Never looks at the reference answer. |
-| `inspect.ts` | Mo's walk round: live metal, bare live ends, missing earths. |
+| `inspect.ts` | Mo's walk round: live metal, bare live ends, missing earths, then everything in `routes.ts`. Worst first. |
+| `routes.ts` | Which way the power comes and goes: past the main switch or a breaker, back to front, home down the earth. |
 | `judge.ts` | One installation under judgement. Solves each switch position once and shares it. |
 | `names.ts` | Plain names for things, for sentences the player reads. |
 | `isolation.ts`, `instruments.ts`, `installation.ts`, `tables.ts` | Safe isolation, testers, building state and applying answers, cable data. |
 
-Tests are in `tests/`. `kit.ts` has builders for a one-line job. `attack.test.ts` takes every mains job, makes each possible one-wire mistake, and checks that nothing dangerous can pass. It works out "dangerous" for itself. New jobs are picked up automatically.
+Tests are in `tests/`. `kit.ts` has builders for a one-line job. `attack.test.ts` takes every mains job, moves its wires, and checks that nothing dangerous can pass. It works out "dangerous" for itself, without `inspect`. Every run tries each single wrong wire and a sample of the pairs. `FUZZ=1 npx vitest run src/engine/tests/attack.test.ts` tries every pair and takes a few minutes: run it after changing a safety rule or adding a job. New jobs are picked up automatically.
 
 ## The model
 
@@ -68,9 +69,18 @@ Reg: say so where it matters.
 - Put `safe` on every mains job. It passes when `inspect` finds nothing, and fails with the worst issue's own sentence and place, not your `hint`.
 - `inspect` tries every mix of up to six switches. Past that, it tries the mixes of the first six two-way switches, then each switch by itself. Breakers are on. If something trips, it looks at what a reset would bring back.
 - An earth must reach the main earth without help from a switch or a breaker. Double insulated appliances and lights are excused; their socket or switch is not. A fitting with nothing on its L or N (a socket taken out of use) is ignored.
+- By the copper alone, `inspect` also finds:
+  - `always-live`: live past the board with the main switch off, or with every breaker off. Neutral has to go through the main switch too.
+  - `earth-return`: load current going home down an earth, or neutral and earth joined anywhere past the origin.
+  - `borrowed-earth`: the board's main earth only gets there through an accessory. Any screw on the earth bar is fine.
+  - `swapped`: live and neutral back to front at any light, socket, spur or appliance. One issue for each place they were swapped, pointing at that place. If a failing `polarity` goal already says so, `safe` doesn't say it again.
+  - `half-fed`: live arrives and has no way home, so it looks dead.
+  - `wrong-breaker`: a circuit moved off the breaker that fed it when the job began, or fed by two. **It trusts the wiring you start with**, so a job where the player must move a circuit to another breaker needs a change here first.
+  - `loose-neutral`: a bare end, or a damaged cable, left joined to neutral.
+- It passes anything safe but unusual: an earth picked up from another circuit's accessory, live and neutral of one circuit taking different routes, a dead core tied to earth, supply and load neutrals crossed at a spur. If neatness matters, add a goal.
 - `inspect` can be clean on arrival: a board that only trips, or isn't finished, may have nothing dangerous on it. So `safe` is never the only goal.
 - `isolated-by` needs a switch that breaks both poles (FCU, DP or cooker switch, or the main switch). A light switch can never pass it. Swapping supply and load still isolates, so it passes. Use `joined` if the side matters.
-- `isolated-first` needs at least one `touch`. Each circuit touched is judged by itself, and only tests on that circuit count. With the main switch off, any terminal on the board will do.
+- `isolated-first` needs at least one `touch`. Each circuit touched is judged by itself, and only tests on that circuit count. With the main switch off, any terminal on the board will do, if it has a wire in it. A terminal whose wires were taken out gives no reading (`measure` answers null); test the loose cores instead.
 - Touching a wire (or getting a shock) before the circuit is proved dead is a slip. The breaker and padlock still count, but the proving and testing start again. A full isolation after that passes with `late: true`.
 
 **Faults**

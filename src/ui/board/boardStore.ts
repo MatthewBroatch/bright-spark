@@ -4,11 +4,13 @@ import { SWITCH_TYPES } from '../../shared/devices';
 import type { Action, Csa, Line, GoalResult, Installation, Instrument, Reading, SimEvent, Solution, TerminalRef, WireColour, WiringLevel } from '../../shared/types';
 import { sound } from '../audio/sound';
 import { reducedMotion, useGame } from '../state/game';
-import { addWire, answerSteps, applyStep, coachMet, endAt, isJoining, endLocked, energised, energiseSteps, goalDevices, isBang, isOrigin, isWireEnd, landEnd, otherEnd, parseWireEnd, restoreWiring, roomAt, setDevice, setWay, switchSteps } from './edit';
-import { MO_DEAD, MO_POINT, moOnEvents, moOnResults, moOnShock, moOnSlip, type Said } from './moSays';
+import { addWire, answerSteps, applyStep, coachMet, endAt, isIsolating, isJoining, rightScrew, wantedScrew, endLocked, energised, energiseSteps, goalDevices, isBang, isOrigin, isWireEnd, landEnd, otherEnd, parseWireEnd, restoreWiring, roomAt, setDevice, setWay, switchSteps } from './edit';
+import { MO_DEAD, MO_POINT, MO_RELIVE, moOnEvents, moOnResults, moOnScrew, moOnShock, moOnSlip, type Said } from './moSays';
 import { isolationNow } from '../job/isolationNow';
 import { wantsIsolation, whyNot } from '../job/isolationTalk';
 import type { Trace } from './trace';
+import { screwName } from './termWords';
+import type { Tip } from './clear';
 import { WIRE } from './bits';
 import { nearestT } from './pick';
 import { curvePath, parseEnd, sheathPoints, splitCurve, splitRef, terminalPos, wireCurve, type EndRef, type Pt } from './layout';
@@ -34,10 +36,12 @@ export interface BoardState {
   fx: Fx[]; jolt: number; flash: number; flow: boolean;
   instrument: Instrument | null; probes: { a: TerminalRef | null; b: TerminalRef | null }; reading: Reading | null; /** the tester is on its proving unit right now */ proved: boolean;
   /** Why the last dark reading didn't count, for the tester's own screen. */ note: string | null;
-  coach: number; switched: Set<string>; animating: boolean; warm: Set<string>;
+  coach: number; /** Tips up to this one have been waved away. Mo speaks up again at the next. */ quiet: number; /** Asking first: switching on now would undo the making safe. */ ask: boolean;
+  switched: Set<string>; animating: boolean; warm: Set<string>;
   /** Phones only: a scene the camera is running, and what it needs on the board. */
-  scene: 'tour' | 'run' | 'hold' | null; trace: Trace | null; caption: string | null; mark: Pt | null; held: Held | null;
+  scene: 'tour' | 'run' | 'hold' | null; trace: Trace | null; caption: string | null; mark: Pt | null; /** What the inspection found, with Mo's tester on it. */ danger: Danger | null; held: Held | null;
 }
+export interface Danger { at: Pt; reads: string; live: boolean }
 /** Why the power run ended early, in Mo's words. */
 export interface Held { title: string; text: string; goal?: string; hint?: string; done: number; total: number; mood: Said['mood'] }
 const nullLevel = { id: '', kind: 'wiring', chapter: '', title: '', address: '', learn: '', intro: [], debrief: '', unlocks: [], pay: 0, board: { w: 1200, h: 760, scene: 'bench' }, devices: [], cables: [], goals: [], hints: [], solution: {} } as unknown as WiringLevel;
@@ -47,8 +51,8 @@ const init = (level: WiringLevel, sandbox: boolean, inst?: Installation): BoardS
   level, sandbox, inst: inst ?? (level.id ? engine.createInstallation(level) : empty), before: null, sol: null, powered: false, phase: 'wiring', dim: false,
   log: [], undo: [], redo: [], tool: level.wirePalette?.length && !level.cables.length ? { t: 'reel', i: 0 } : { t: 'hand' }, picked: null, wireSel: null,
   results: null, shown: 0, guest: null, peek: 0, said: null, toast: null, bangs: 0, shocks: 0, hints: 0, showedMe: false, tries: 0, told: new Set(), fx: [], jolt: 0, flash: 0, flow: false,
-  instrument: null, probes: { a: null, b: null }, reading: null, proved: false, note: null, coach: 0, switched: new Set(), animating: false, warm: new Set(),
-  scene: null, trace: null, caption: null, mark: null, held: null,
+  instrument: null, probes: { a: null, b: null }, reading: null, proved: false, note: null, coach: 0, quiet: -1, ask: false, switched: new Set(), animating: false, warm: new Set(),
+  scene: null, trace: null, caption: null, mark: null, danger: null, held: null,
 });
 
 export const useBoard = create<BoardState>(() => init(nullLevel, false));
@@ -126,10 +130,10 @@ async function resolve(me = run): Promise<void> {
 function edit(next: Installation, touched?: string, join = false) {
   const s = get();
   if (next === s.inst) return;
-  set({ inst: next, undo: join ? s.undo : [...s.undo.slice(-60), s.inst], redo: [], mark: null, results: null });
+  set({ inst: next, undo: join ? s.undo : [...s.undo.slice(-60), s.inst], redo: [], mark: null, danger: null, results: null, ...(s.said && s.said === nag ? { said: null } : {}) });
   if (touched) { logIt({ t: 'touch', ref: touched }); slip(); }
   if (s.powered) void resolve();
-  advanceCoach();
+  advanceCoach(s.inst);
 }
 /** Say one thing once. */
 const tell = (key: string, what: Said) => { const s = get(); if (s.told.has(key)) return; set({ told: new Set([...s.told, key]), said: what }); };
@@ -142,27 +146,65 @@ const isoDone = () => { const { level, log } = get(); return wantsIsolation(leve
 let nag: Said | null = null;
 /** Something was tested or proved. Tick it off out loud, or say why it didn't count. `was`: steps done before. */
 function isolated(was: number) {
-  const { level, inst, log, said, coach } = get(); if (!wantsIsolation(level)) return;
+  const { level, inst, log, said } = get(); if (!wantsIsolation(level)) return;
   const now = isoDone(), all = now === 7, why = now === was ? whyNot(level, inst, log) : null;
   if (why) { set({ note: why.short }); const before = get().said; tell(`why-${why.key}`, { text: why.mo, mood: 'thinking' }); if (get().said !== before) nag = get().said; return; }
   if (now <= was) return;
   if (said && said === nag) set({ said: null });
   if (!all) { sound.tickGood(); return; }
   // Mo's next line already says it's dead and what to do. If he has been told to pipe down, he says it anyway.
-  sound.success(); set({ said: level.coach?.[coach] ? null : MO_DEAD });
+  sound.success(); set({ said: tipNow(get()) ? null : MO_DEAD });
 }
-const goalsNow = () => engine.checkGoals(get().level, energised(get().inst), get().log);
-function advanceCoach() {
-  const s = get(), list = s.level.coach ?? []; let i = s.coach;
-  while (i < list.length && coachMet(list[i].until, s.inst, s.log, s.switched, goalsNow, () => isolationNow(s.level, s.log).report)) i++;
-  // Wired another way that works just as well? Then Mo has nothing left to say about it.
-  if (i < list.length && isJoining(list[i].until)) {
-    const opt = new Set(s.level.goals.filter(g => g.optional).map(g => g.id));
-    if (goalsNow().every(r => r.pass || opt.has(r.id))) { const last = list.length - 1; i = i <= last && JSON.stringify(list[last].until) === '{"action":"power-on"}' ? last : list.length; }
+const goalsFor = (inst: Installation) => engine.checkGoals(get().level, energised(inst), get().log);
+const allPass = (level: WiringLevel, rs: GoalResult[]) => { const opt = new Set(level.goals.filter(g => g.optional).map(g => g.id)); return rs.every(r => r.pass || opt.has(r.id)); };
+/** Moves Mo to the first thing still to do. `was`: the wiring before this change, so that what has just been undone can be told from what was never done. */
+function advanceCoach(was?: Installation) {
+  const s = get(), list = s.level.coach ?? []; if (!list.length) return; let i = s.coach, now: GoalResult[] | null = null, old: GoalResult[] | null = null;
+  const goals = () => (now ??= goalsFor(s.inst)), iso = () => isolationNow(s.level, s.log).report, met = (c: typeof list[number]) => coachMet(c, s.inst, s.log, s.switched, goals, iso);
+  // A wire came off, or was undone: back to the first step that was done and now isn't. Steps left for later are left alone.
+  if (was && i > 0) {
+    const before = () => (old ??= goalsFor(was)), wiring = (c: typeof list[number]) => typeof c.until === 'object' && !isIsolating(c.until) && !('action' in c.until) && !('switched' in c.until);
+    const undone = list.findIndex((c, k) => k < i && wiring(c) && !met(c) && coachMet(c, was, s.log, s.switched, before, iso));
+    // A job done some other good way skipped Mo's steps. Break it, and he picks up at the first one missing.
+    const skipped = undone < 0 ? list.findIndex((c, k) => k < i && isJoining(c.until) && !met(c)) : -1;
+    if (undone >= 0) i = undone; else if (skipped >= 0 && allPass(s.level, before()) && !allPass(s.level, goals())) i = skipped;
   }
-  // Hands in too early, or switched back on, undoes the testing: go back to the first step that needs doing again.
-  if (i < list.length) { const back = list.findIndex((c, k) => k < i && typeof c.until === 'object' && 'isolation' in c.until && !coachMet(c.until, s.inst, s.log, s.switched, goalsNow, () => isolationNow(s.level, s.log).report)); if (back >= 0) i = back; }
-  if (i !== s.coach) { set({ coach: i }); }
+  while (i < list.length && met(list[i])) i++;
+  // Wired another way that works just as well? Then Mo has nothing left to say about it.
+  if (i < list.length && isJoining(list[i].until) && allPass(s.level, goals())) { const last = list.length - 1; i = i <= last && JSON.stringify(list[last].until) === '{"action":"power-on"}' ? last : list.length; }
+  // Hands in too early, or switched back on with work still to do, undoes the making safe: go back to the first step that needs doing again.
+  const relit = !!s.level.startsLive && s.log.some(a => a.t === 'power-on');
+  if (i < list.length || (relit && !allPass(s.level, goals()))) { const back = list.findIndex((c, k) => k < i && (relit ? isIsolating(c.until) : typeof c.until === 'object' && 'isolation' in c.until) && !met(c)); if (back >= 0) i = back; }
+  if (i !== s.coach) set({ coach: i });
+}
+const breakerStep = (t: Tip) => typeof t.until === 'object' && (('action' in t.until && (t.until.action === 'way' || t.until.action === 'lock')) || ('isolation' in t.until && (t.until.isolation === 'off' || t.until.isolation === 'lock')));
+/** What Mo is asking for right now, if he hasn't been waved away. */
+export function tipNow(s: Pick<BoardState, 'level' | 'log' | 'coach' | 'quiet'>): Tip | null {
+  const step = s.coach > s.quiet ? s.level.coach?.[s.coach] : undefined; if (!step) return null;
+  // Switched back on in the middle of a live job: making it safe comes before anything else he had to say.
+  if (s.level.startsLive && !breakerStep(step)) {
+    const { report, again } = isolationNow(s.level, s.log), done = (id: string) => report.steps.find(x => x.id === id)?.done;
+    if (again && !done('off')) return { text: 'It’s all live again. Switch off at the board first.', until: { isolation: 'off' } };
+    if (again && !done('lock')) return { text: 'Off. Now the padlock, so it stays off.', until: { isolation: 'lock' } };
+  }
+  return step;
+}
+/** On the right thing but the wrong screw: say so now, while the wire's still in mind. */
+function screwed(e: EndRef) {
+  const s = get(), want = wantedScrew(tipNow(s), e), on = endAt(s.inst, e); if (s.said || !want?.includes('.') || !on || rightScrew(on, want) || splitRef(on)[0] !== splitRef(want)[0]) return;
+  nag = moOnScrew(screwName(s.inst, on), screwName(s.inst, want)); sound.tickBad(); set({ said: nag });
+}
+/** Padlocked, and part way through: worth asking before it all comes off. */
+function halfway(): boolean {
+  const s = get(); if (!s.level.startsLive || s.sandbox || !Object.values(s.inst.devices).some(d => Object.values(d.state.ways).some(w => w.locked))) return false;
+  const step = s.level.coach?.[s.coach]; return !isolationNow(s.level, s.log).report.complete || (!!step && !(typeof step.until === 'object' && 'action' in step.until && step.until.action === 'power-on'));
+}
+/** What Mo's tester says when it isn't a voltage. Short, to fit its screen. */
+const READS: Record<string, string> = { 'live-metal': 'Live', 'live-end': 'Live', 'half-fed': 'Live', 'always-live': 'Still live', 'no-earth': 'No earth', swapped: 'Swapped' }, LIVE = ['live-metal', 'live-end', 'half-fed', 'always-live'];
+/** The inspection's worst find, for Mo to put the tester on. */
+export function dangerIn(level: WiringLevel, inst: Installation, results: GoalResult[]): Danger | null {
+  const bad = results.find(r => !r.pass && level.goals.find(g => g.id === r.id)?.kind === 'safe'), worst = bad && engine.inspect(level, inst)[0]; if (!worst) return null;
+  const volts = worst.volts ? Math.round(worst.volts) : 0; return { at: termAt(inst, bad.at ?? worst.at), reads: volts > 12 ? `${volts} V` : READS[worst.kind] ?? 'Unsafe', live: volts > 12 || LIVE.includes(worst.kind) };
 }
 
 /** Is it safe, and allowed, to handle this? Says why not. */
@@ -209,6 +251,9 @@ let director: (() => Promise<void>) | null = null;
 /** On a phone the switch-on is a scene of its own, and this is who runs it. */
 export const setDirector = (f: typeof director) => { director = f; };
 
+/** A tip that only waits for "Next" has done its job once the player gets on and chooses. */
+const pastTap = () => { const s = get(); if (s.level.coach?.[s.coach]?.until === 'tap') set({ coach: s.coach + 1 }); };
+
 export const board = {
   load(level: WiringLevel, sandbox = false, inst?: Installation) {
     run++; sound.loop('hum', false);
@@ -236,7 +281,7 @@ export const board = {
     const next = landEnd(s.inst, e, t);
     if (next === s.inst) { sound.drop(); return false; }
     if (t) { sound.nip(); addFx({ kind: 'spark', at: termAt(s.inst, t) }, 420); } else if (isWireEnd(e)) sound.snip(); else sound.drop();
-    set({ picked: null }); edit(next, e); return true;
+    set({ picked: null }); edit(next, e); if (t) screwed(e); return true;
   },
   wire(a: TerminalRef, b: TerminalRef): boolean {
     const s = get(), t = s.tool, pal = s.level.wirePalette ?? [];
@@ -269,9 +314,9 @@ export const board = {
     const sleeves = { ...s.inst.sleeves }; if (sleeves[e] === colour) { delete sleeves[e]; toast('Sleeve off again. Tap once more to put it back.'); } else { sleeves[e] = colour; toast(`Sleeved ${WIRE[colour].name}.`); }
     sound.sleeve(); edit({ ...s.inst, sleeves }, e);
   },
-  csa(cable: string, csa: Csa) { const s = get(), c = s.inst.cables[cable]; if (!c || !mayHandle([])) return; sound.snip(); edit({ ...s.inst, cables: { ...s.inst.cables, [cable]: { ...c, csa } } }); },
-  rating(dev: string, way: string, a: number) { const s = get(); if (!mayHandle([])) return; sound.relay(); edit(setDevice(s.inst, dev, { ratings: { ...s.inst.devices[dev].state.ratings, [way]: a } })); },
-  fuse(dev: string, a: number) { const s = get(); if (!mayHandle([])) return; sound.relay(); edit(setDevice(s.inst, dev, { fuse: a, blown: false })); },
+  csa(cable: string, csa: Csa) { const s = get(), c = s.inst.cables[cable]; if (!c || !mayHandle([])) return; sound.snip(); pastTap(); edit({ ...s.inst, cables: { ...s.inst.cables, [cable]: { ...c, csa } } }); },
+  rating(dev: string, way: string, a: number) { const s = get(); if (!mayHandle([])) return; sound.relay(); pastTap(); edit(setDevice(s.inst, dev, { ratings: { ...s.inst.devices[dev].state.ratings, [way]: a } })); },
+  fuse(dev: string, a: number) { const s = get(); if (!mayHandle([])) return; sound.relay(); pastTap(); edit(setDevice(s.inst, dev, { fuse: a, blown: false })); },
 
   /** Work a switch, main switch, RCD or breaker. */
   operate(dev: string, way?: string, what: 'switch' | 'main' | 'way' | 'rcd' = 'switch') {
@@ -299,8 +344,8 @@ export const board = {
     advanceCoach();
   },
 
-  undo() { const s = get(); if (!s.undo.length || !mayHandle([])) return; const p = s.undo[s.undo.length - 1]; sound.drop(); set({ undo: s.undo.slice(0, -1), redo: [...s.redo, s.inst], inst: restoreWiring(s.inst, p), picked: null, wireSel: null }); if (s.powered) void resolve(); },
-  redo() { const s = get(); if (!s.redo.length || !mayHandle([])) return; const p = s.redo[s.redo.length - 1]; sound.nip(); set({ redo: s.redo.slice(0, -1), undo: [...s.undo, s.inst], inst: restoreWiring(s.inst, p), picked: null, wireSel: null }); if (s.powered) void resolve(); },
+  undo() { const s = get(); if (!s.undo.length || !mayHandle([])) return; const p = s.undo[s.undo.length - 1]; sound.drop(); set({ undo: s.undo.slice(0, -1), redo: [...s.redo, s.inst], inst: restoreWiring(s.inst, p), picked: null, wireSel: null, mark: null, danger: null, results: null, ...(s.said && s.said === nag ? { said: null } : {}) }); if (s.powered) void resolve(); advanceCoach(s.inst); },
+  redo() { const s = get(); if (!s.redo.length || !mayHandle([])) return; const p = s.redo[s.redo.length - 1]; sound.nip(); set({ redo: s.redo.slice(0, -1), undo: [...s.undo, s.inst], inst: restoreWiring(s.inst, p), picked: null, wireSel: null, mark: null, danger: null, results: null }); if (s.powered) void resolve(); advanceCoach(s.inst); },
   /** Pull it all out and start again. Bangs and hints already taken still count. */
   reset() {
     const s = get(); if (s.phase === 'sequence') return; run++; sound.loop('hum', false); sound.snip();
@@ -310,12 +355,15 @@ export const board = {
   },
   hint() { const s = get(); if (s.hints < s.level.hints.length) { set({ hints: s.hints + 1 }); sound.tick(); } },
 
-  async powerOn() {
-    const s = get(); if (s.phase === 'sequence' || s.animating) return;
+  /** Pressing the big switch. `sure` skips the question. */
+  async powerOn(sure = false) {
+    if (get().phase === 'sequence' || get().animating) return;
+    if (!sure && halfway()) { sound.tickBad(); set({ ask: true, said: null, picked: null }); return; }
+    set({ ask: false }); const s = get();
     if (director && !s.sandbox) return director();
     const me = ++run, calm = reducedMotion();
     logIt({ t: 'power-on' }); stage.tryOut();
-    set({ mark: null, phase: 'sequence', before: get().inst, results: null, shown: 0, picked: null, wireSel: null, said: null, guest: null, peek: 0, dim: true, powered: true, instrument: null, warm: new Set() });
+    set({ mark: null, danger: null, phase: 'sequence', before: get().inst, results: null, shown: 0, picked: null, wireSel: null, said: null, guest: null, peek: 0, dim: true, powered: true, instrument: null, warm: new Set() });
     advanceCoach();
     sound.bigSwitch(); await wait(calm ? 200 : 620); if (run !== me) return;
     sound.loop('hum', true);
@@ -346,26 +394,30 @@ export const board = {
     for (let i = 1; i <= results.length; i++) { await wait(calm ? 90 : 360); if (run !== me) return; set({ shown: i }); if (results[i - 1].pass) sound.tickGood(); else sound.tickBad(); }
     const opt = new Set(s.level.goals.filter(g => g.optional).map(g => g.id)), ok = results.every(r => r.pass || opt.has(r.id));
     const c = get(), drama = !ok && c.said && c.bangs > s.bangs;
-    if (!ok) board.point(results.find(r => !r.pass && !opt.has(r.id))?.at);
+    const danger = ok ? null : dangerIn(s.level, energised(get().before!), results);
+    if (!ok) { board.point(results.find(r => !r.pass && !opt.has(r.id))?.at); if (danger) { sound.beep(); set({ danger, mark: danger.at }); } }
     if (ok) {
       await wait(200); if (run !== me) return;
       sound.success();
       for (const d of goalDevices(s.level)) if (get().sol?.devices[d]?.working) addFx({ kind: 'cheer', at: devAt(get().inst, d) }, 1800);
       await react('works', me); if (run !== me) return;
     }
-    if (!drama && !(c.said && !ok)) say(moOnResults(results, opt, c.bangs + c.shocks + c.hints === 0 && !c.showedMe, { lit: Object.values(c.sol?.devices ?? {}).some(d => d.level > 0.03), bangs: c.bangs, tries: c.tries }));
+    if (!drama && !(c.said && !ok)) say(moOnResults(results, opt, c.bangs + c.shocks + c.hints === 0 && !c.showedMe, { lit: Object.values(c.sol?.devices ?? {}).some(d => d.level > 0.03), bangs: c.bangs, tries: c.tries, danger: !!danger }));
   },
   /** Ring the spot a goal is unhappy about. */
   point(ref?: string) { set({ mark: ref ? termAt(get().inst, ref) : null }); },
   /** Back to the wiring, with fresh fuses and the breakers where they were. What went wrong stays on the sheet until something is changed. */
   powerOff() {
     const s = get(); run++; sound.loop('hum', false); sound.clunk();
-    if (s.level.startsLive) { let i = s.inst; for (const [id, d] of Object.entries(i.devices)) if (d.state.blown) i = setDevice(i, id, { blown: false }); set({ inst: i, sol: engine.solve(i), phase: 'live', guest: null, peek: 0, dim: false, said: null, fx: [] }); return; }
-    set({ powered: false, phase: 'wiring', guest: null, peek: 0, dim: false, inst: s.sandbox ? rest(s.inst) : s.before ?? s.inst, sol: null, said: null, flow: false, fx: [], warm: new Set() });
+    if (s.level.startsLive) { let i = s.inst; for (const [id, d] of Object.entries(i.devices)) if (d.state.blown) i = setDevice(i, id, { blown: false }); set({ inst: i, sol: engine.solve(i), phase: 'live', guest: null, peek: 0, dim: false, danger: null, said: s.phase === 'results' && s.results && !allPass(s.level, s.results) ? MO_RELIVE : null, toast: null, fx: [] }); advanceCoach(); return; }
+    set({ powered: false, phase: 'wiring', guest: null, peek: 0, dim: false, inst: s.sandbox ? rest(s.inst) : s.before ?? s.inst, sol: null, said: null, toast: null, danger: null, flow: false, fx: [], warm: new Set() });
   },
   toggleFlow() { sound.tick(); set(s => ({ flow: !s.flow })); },
   coachNext() { sound.tick(); set(s => ({ coach: s.coach + 1 })); advanceCoach(); },
-  coachSkip() { set(s => ({ coach: (s.level.coach ?? []).length })); },
+  /** Wave this tip away. He'll be back for the next one, or when he's asked. */
+  coachSkip() { sound.tick(); set(s => ({ quiet: s.coach })); },
+  coachAsk() { sound.tick(); set(s => ({ quiet: Math.min(s.quiet, s.coach - 1) })); },
+  /** Leave it locked, thanks. */ stay() { sound.tick(); set({ ask: false }); },
 
   async showMe() {
     const s = get(); if (s.phase === 'sequence' || s.animating) return;

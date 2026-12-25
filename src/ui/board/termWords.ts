@@ -48,3 +48,10 @@ export function termWords(inst: Installation, ref: TerminalRef): TermWords {
   const d = dev.spec, info = terminalsOf(d).find(x => x.id === t), [name, text] = (d.type === 'consumer-unit' ? unitWords(d, dev.state, t) : WORDS[d.type][t]) ?? [info?.label ?? '', info?.tip ?? ''];
   return { name, text, where: d.label ?? '' };
 }
+/** The same screw as it sounds in a sentence: "the earth bar", "L on the Sockets breaker", "COM". */
+export function screwName(inst: Installation, ref: TerminalRef): string {
+  const [id, t] = splitRef(ref), dev = inst.devices[id], short = termWords(inst, ref).name.split(':')[0];
+  if (dev?.spec.type !== 'consumer-unit') return short;
+  const i = t.lastIndexOf('.'), part = t.slice(0, i), way = dev.spec.props?.ways?.find(w => w.id === part);
+  return t.endsWith('.E') ? 'the earth bar' : way ? `${t.slice(i + 1)} on the ${way.label} breaker` : `${t.slice(i + 1)} on the main switch`;
+}

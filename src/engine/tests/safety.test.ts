@@ -193,7 +193,7 @@ describe('only the circuit being worked on counts (S7)', () => {
     expect(done('dead-certain', [...offAndLock('W1'), { t: 'prove' }, ...tests('cu.W1')])).toHaveLength(6);
   });
   it('with the main switch off, the board is dead as a whole', () =>
-    expect(done('dead-certain', [{ t: 'main', device: 'cu', on: false }, { t: 'lock', device: 'cu', way: 'main' }, { t: 'prove' }, ...tests('cu.W2')])).toHaveLength(6));
+    expect(done('switch-on', [{ t: 'main', device: 'cu', on: false }, { t: 'lock', device: 'cu', way: 'main' }, { t: 'prove' }, ...tests('cu.W2')])).toHaveLength(6));
   it('the main switch covers every circuit', () =>
     expect(done('dead-certain', [{ t: 'main', device: 'cu', on: false }, { t: 'lock', device: 'cu', way: 'main' }])).toEqual(['off', 'lock']));
 });

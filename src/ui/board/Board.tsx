@@ -8,11 +8,15 @@ import { hasUpgrade, useGame, useReducedMotion } from '../state/game';
 import { sound } from '../audio/sound';
 import { ApplianceArt } from './appliances';
 import { coreWidth, Screw, sheathWidth, Text, WIRE } from './bits';
-import { board, useBoard } from './boardStore';
+import { board, tipNow, useBoard } from './boardStore';
+import { clearBest, clearView, needsOf, overlays, placeCard } from './clear';
+import { DangerArt, dangerBox } from './Danger';
+import { wantsIsolation } from '../job/isolationTalk';
+import { isolationNow } from '../job/isolationNow';
 import { markOf, markSize } from './marks';
 import { termWords } from './termWords';
 import { DeviceArt, DeviceLabel } from './devices';
-import { coachPoint, isWireEnd, parseWireEnd, roomAt } from './edit';
+import { coachPoint, isWireEnd, nextToLand, parseWireEnd, roomAt } from './edit';
 import { Arcs, FxLayer } from './FxLayer';
 import { layoutOf, loadSpot, offsetPoints, polar, roundedPath, splitCurve, splitRef, terminalPos, wireCurve, type EndRef, type Pt } from './layout';
 import { engine } from '../engine';
@@ -70,16 +74,18 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
   }, []);
   const spots = useMemo(() => { const ds = level.devices, ends = level.cables.flatMap(c => c.ends.map(e => ({ x: e.x, y: e.y }))), m = new Map<string, Pt>(); for (const d of Object.values(inst.devices)) if (d.spec.props?.load && d.spec.type !== 'appliance') m.set(d.spec.id, loadSpot(level.board, ds.length ? ds : Object.values(inst.devices).map(x => x.spec), ends, ds.find(x => x.id === d.spec.id) ?? d.spec)); return m; }, [level, inst.devices]);
   const plates = useMemo(() => Object.values(inst.devices).flatMap(({ spec: d }) => { const l = d.props?.load, p = spots.get(d.id); return !l ? [] : d.type === 'appliance' ? [{ id: d.id, load: l, x: d.x + 62, y: d.y + 78, box: [d.x - 108, d.y - 40, d.x + 118, d.y + 130] }] : p ? [{ id: d.id, load: l, x: p.x + 34, y: p.y + 62, box: [p.x - 78, p.y - 76, p.x + 92, p.y + 92] }] : []; }), [inst.devices, spots]);
-  const framed = useRef('');
+  const framed = useRef(''), fresh = useRef(true);
+  /** What Mo is asking for, unless he's been waved away. */
+  const mo = useMemo(() => tipNow(s), [s.level, s.log, s.coach, s.quiet]); // eslint-disable-line
   /** On a phone held sideways Mo talks down the left, so the work sits to the right of it. */
-  const beside = () => (phone && size.w > size.h && level.coach && s.coach < level.coach.length ? 290 : 0);
+  const beside = () => (phone && size.w > size.h && mo ? 290 : 0);
   /** Where work starts: as much of the job as fingers allow. On a tall phone it comes in closer, so a wide job isn't a thin strip. */
   const opening = () => {
     if (!phone) { const v = whole(); if (v.k >= FINGER_K) return v; }
     const b = boundsOf(level, inst, model, spots), side = beside(), head = !level.coach?.length || side ? 0 : size.w < 620 ? 150 : 112;
     // A job that nearly fits is better whole, even a touch smaller than fingers would like.
     const across = (size.w - 28) / (b.x1 - b.x0), tall = phone && size.h > size.w, low = Math.min(across, (size.h - 24) / (b.y1 - b.y0)), floor = !tall ? (phone && !side ? (low >= 0.41 ? Math.min(low, FINGER_K) : 0.45) : undefined) : across > FINGER_K * 0.86 ? Math.min(across, FINGER_K) : Math.max(FINGER_K, Math.min(0.62, (size.h - head - 40) / (b.y1 - b.y0)));
-    const v = frameFor(b, { w: size.w - side, h: size.h }, coachAt ?? pieces(level, inst, model), false, head, floor); return { ...v, cx: v.cx - side / 2 / v.k };
+    const v = frameFor(b, { w: size.w - side, h: size.h }, s.mark ?? coachAt ?? pieces(level, inst, model), false, head, floor); return { ...v, cx: v.cx - side / 2 / v.k };
   };
   /** On a big screen the zoom buttons take the bottom right corner. If a wire end, screw or plate would sit under them, make room. */
   const whole = (at = size): View => {
@@ -96,39 +102,55 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
     const x0 = Math.min(...b.map(q => q[0])), y0 = Math.min(...b.map(q => q[1])), x1 = Math.max(...b.map(q => q[2])), y1 = Math.max(...b.map(q => q[3]));
     return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, k: Math.min(0.95, Math.max(0.27, Math.min(size.w / (x1 - x0 + 120), size.h / (y1 - y0 + 100)))) };
   };
-  const coachRef = coachPoint(level.coach?.[s.coach], inst), coachAt = useMemo(() => pointOf(coachRef, model, inst.devices), [coachRef, model, inst.devices]);
+  const coachRef = coachPoint(mo ?? undefined, inst), coachAt = useMemo(() => pointOf(coachRef, model, inst.devices), [coachRef, model, inst.devices]);
+  /** The wire Mo wants next. Two can go to the same screw, so the pointer alone doesn't tell them apart. */
+  const nextWire = mo && typeof mo.until === 'object' && 'land' in mo.until ? nextToLand(mo.until, inst)?.[0] : undefined;
   useLayoutEffect(() => {
     // Not measured yet: a view worked out now would be for the wrong size, and would stick.
     const el = box.current!; if (Math.abs(size.w - el.clientWidth) > 1 && el.clientWidth >= 80) return;
     const key = `${level.id}:${size.w > size.h}`;
     if (staged) { setViewRaw({ ...viewRef.current }); return; }
     if (framed.current === key) { setView(viewRef.current); return; }
-    framed.current = key;
+    framed.current = key; fresh.current = true; far.current = false;
     setView(s.sandbox ? bench() : opening());
   }, [size, level]); // eslint-disable-line
   // Step back to watch the switch-on, so the thing that lights up is never off screen, then go back to where the player was working.
-  const glide = useRef(0), was = useRef<View | null>(null), live = useRef({ setView, size }); live.current = { setView, size };
+  const glide = useRef(0), was = useRef<View | null>(null), heading = useRef<View | null>(null), live = useRef({ setView, size }); live.current = { setView, size };
   const glideTo = (to: () => View) => {
-    const me = ++glide.current, from = viewRef.current, t0 = performance.now(); if (calm) { live.current.setView(to()); return; }
-    const step = (t: number) => { if (glide.current !== me) return; const f = Math.min(1, Math.max(0, (t - t0) / 420)), e = 1 - (1 - f) ** 3, b = to(); live.current.setView({ cx: from.cx + (b.cx - from.cx) * e, cy: from.cy + (b.cy - from.cy) * e, k: from.k * (b.k / from.k) ** e }); if (f < 1) requestAnimationFrame(step); };
+    const me = ++glide.current, from = viewRef.current, t0 = performance.now(); heading.current = to(); if (calm) { heading.current = null; live.current.setView(to()); return; }
+    const step = (t: number) => { if (glide.current !== me) return; const f = Math.min(1, Math.max(0, (t - t0) / 420)), e = 1 - (1 - f) ** 3, b = to(); live.current.setView({ cx: from.cx + (b.cx - from.cx) * e, cy: from.cy + (b.cy - from.cy) * e, k: from.k * (b.k / from.k) ** e }); if (f < 1) requestAnimationFrame(step); else heading.current = null; };
     requestAnimationFrame(step);
   };
-  const steer = () => { glide.current++; was.current = null; };
+  const steer = () => { glide.current++; was.current = heading.current = null; };
   useEffect(() => {
-    if (s.sandbox || s.scene) return;
-    if (s.phase === 'sequence') {
-      const all = () => frameFor(boundsOf(level, inst, model, spots), live.current.size, null, true), v = viewRef.current; if (all().k > v.k * 0.98) return;
-      was.current ??= v; glideTo(all);
-    } else if (s.phase === 'wiring' && was.current) { const back = was.current; was.current = null; glideTo(() => (s.mark ? showing(back, s.mark) : back)); }
+    if (s.sandbox || s.scene || s.phase !== 'sequence') return;
+    const all = () => frameFor(boundsOf(level, inst, model, spots), live.current.size, null, true), v = viewRef.current; if (all().k > v.k * 0.98) return;
+    was.current ??= v; glideTo(all);
   }, [s.phase]); // eslint-disable-line
-  // Bring the coach's pointer on screen when it moves.
-  useEffect(() => { if (coachAt && !s.scene) reveal(coachAt); }, [s.coach, coachRef]); // eslint-disable-line
+  /** What the player has to get at now: where something went wrong, then what Mo is asking for. */
+  const wanted = (): Pt[] => [...(s.mark ? [s.mark] : []), ...(s.danger ? dangerBox(s.danger.at, level.board.w) : []), ...needsOf(mo, coachAt, inst, model)];
+  /** This view, or the nearest one where nothing is lying on top of what's wanted. */
+  const inTheOpen = (v: View): View => {
+    const el = box.current; if (!el) return v; const over = overlays(el), ps = wanted(), low = phone ? Math.min(v.k, 0.4) : Math.max(0.3, v.k * 0.7);
+    // Testing on a big screen can mean any screw on the job, so move the lot out from under the meter if they'll go.
+    if (s.instrument && !phone && !s.sandbox) { const all = clearView(v, [...ps, ...model.terms.filter(t => inst.devices[splitRef(t.ref)[0]]?.spec.type !== 'supply').map(t => t.at)], size, over, level.board, Math.max(0.3, v.k * 0.8), 18); if (all) return all; }
+    return clearBest(v, ps, size, over, level.board, low);
+  };
+  // Whenever Mo's pointer moves, or something new pops up, make sure it isn't on top of what's needed. Otherwise the player's view is theirs.
+  useEffect(() => {
+    if (s.scene || s.phase === 'sequence' || (phone && s.phase === 'results') || !['none', 'press', 'dead'].includes(P.current.mode)) return;
+    // The tester picks its corner as it opens, so look once it has settled there.
+    let on = true; queueMicrotask(() => {
+      if (!on) return; const back = s.phase !== 'results' ? was.current : null; if (back) was.current = null;
+      const now = back ?? heading.current ?? viewRef.current, to = inTheOpen(now), first = fresh.current; fresh.current = false;
+      if (to === viewRef.current || (to === heading.current && !back)) return; if (first) setView(to); else glideTo(() => to);
+    });
+    return () => { on = false; };
+  }, [s.coach, coachRef, nextWire, s.quiet, s.said, s.ask, s.instrument, s.note, s.proved, s.phase, s.scene, s.mark, size, level]); // eslint-disable-line
   useEffect(() => { setTip(null); }, [s.phase, s.scene, s.tool, level]);
-  // Ring round what a goal is unhappy about: make sure it's in the picture, now and after going back to the wiring.
-  useEffect(() => { if (s.mark && !s.scene && !phone) reveal(s.mark); }, [s.mark]); // eslint-disable-line
-  const reveal = (p: Pt) => { const c = showing(viewRef.current, p); if (c !== viewRef.current) setView(c); };
-  const showing = (v: View, p: Pt): View => { const sx = beside() / 2 / v.k, sy = phone && size.h > size.w && coachAt ? 75 / v.k : 0, hw = size.w / v.k / 2 - 70 - sx, hh = size.h / v.k / 2 - 60 - sy; // A phone brings it to the middle. A big screen moves only as far as it has to.
-    const to = (at: number, c: number, half: number) => (Math.abs(at - c) <= half ? c : phone ? at : at - Math.sign(at - c) * half), cx = to(p.x - sx, v.cx, Math.max(0, hw)), cy = to(p.y - sy, v.cy, Math.max(0, hh)); return cx !== v.cx || cy !== v.cy ? { ...v, cx, cy } : v; };
+  const reveal = (p: Pt) => { const c = clearBest(viewRef.current, [p], size, box.current ? overlays(box.current) : [], level.board, viewRef.current.k); if (c !== viewRef.current) setView(c); };
+  // Looking at the whole job on a phone, the screws are too small to pick between. A tap there goes in closer instead.
+  const far = useRef(false), isFar = () => far.current && phone && viewRef.current.k < FINGER_K * 0.9;
   useEffect(() => { const d = selectedDevice && inst.devices[selectedDevice]; if (d) reveal({ x: d.spec.x, y: d.spec.y }); }, [selectedDevice]); // eslint-disable-line
   useEffect(() => {
     if (!s.jolt) return; strands.kick(420); if (calm) return;
@@ -141,7 +163,8 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
       size: () => ({ w: Math.max(80, box.current!.clientWidth), h: Math.max(80, box.current!.clientHeight) }), view: () => viewRef.current, commit: () => setViewRaw({ ...viewRef.current }), home: opening, all: () => boundsOf(level, inst, model, spots), model: () => modelRef.current,
       paint: v => { const { w, h } = rig.now!.size(); viewRef.current = v; svg.current?.setAttribute('viewBox', `${v.cx - w / v.k / 2} ${v.cy - h / v.k / 2} ${w / v.k} ${h / v.k}`); },
       find: (ref, load) => { const d = inst.devices[ref]?.spec, p = d && load ? spots.get(ref) : null; return p ? { x: (d!.x + p.x) / 2, y: (d!.y + p.y) / 2 } : d ? { x: d.x, y: d.y + (load && d.type === 'ceiling-rose' ? 95 : 0) } : pointOf(ref, model, inst.devices); },
-      overview: () => { steer(); const all = frameFor(boundsOf(level, inst, model, spots), size, null, true), out = viewRef.current.k <= all.k * 1.04; glideTo(() => (out ? opening() : all)); },
+      overview: () => { steer(); const all = frameFor(boundsOf(level, inst, model, spots), size, null, true), out = viewRef.current.k <= all.k * 1.04; far.current = !out; if (!out && phone && all.k < FINGER_K * 0.9) board.toast('Tap where you want to work.'); const to = out ? inTheOpen(opening()) : all; glideTo(() => to); },
+      work: () => { steer(); far.current = false; const to = inTheOpen(opening()); glideTo(() => to); },
     };
   });
   useEffect(() => () => { rig.now = null; }, []);
@@ -164,6 +187,7 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
   const snipping = tool.t === 'snips' && s.phase !== 'sequence' && (!s.powered || !!level.startsLive);
   const wireReach = (touch: boolean) => (touch ? 28 : 18) / viewRef.current.k + 8;
   const hit = (p: Pt, touch: boolean): Hit => {
+    if (isFar()) return null;
     const k = viewRef.current.k, m = modelRef.current, reach = Math.min(70, (touch ? 30 : 17) / k + 5);
     if (s.instrument && s.instrument !== 'proving-unit' && !s.proved) for (const w of single ? ['a'] as const : ['a', 'b'] as const) { const q = probePos(w), c = { x: q.x + (w === 'a' ? -26 : 26) * probeScale, y: q.y + 74 * probeScale }; if (Math.abs(p.x - c.x) < 34 * probeScale && Math.abs(p.y - c.y) < 88 * probeScale) return { k: 'probe', which: w }; }
     const ctl = m.controls.find(c => inBox(c, p)) ?? m.controls.find(c => inBox(c, p, 12 / k));
@@ -242,11 +266,23 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
   /** Tap to place: first one probe, then the other, then start a fresh pair. */
   const tapProbe = (p: Pt, touch: boolean) => {
     const n = nearest(probeSpots(modelRef.current, s.instrument, inst.devices), p, s.instrument === 'socket-tester' ? 150 : 40 / viewRef.current.k); if (!n) return;
-    const { a, b } = s.probes, ref = n.t.ref; if (touch) setTip(model.terms.some(t => t.ref === ref) ? { ref, said: true } : null);
+    const { a, b } = s.probes, ref = n.t.ref;
+    // "Move the other probe to earth": both are on this thing already, so one stays put and the other moves.
+    if (!single && a && b && ref !== a && ref !== b) {
+      const of = (r: string) => { const [d, t] = splitRef(r), i = t.lastIndexOf('.'); return `${d}.${t.slice(0, Math.max(0, i))}`; };
+      if ([a, b, ref].every(r => !r.includes(':')) && of(a) === of(ref) && of(b) === of(ref)) {
+        const last = (r: string) => r.slice(r.lastIndexOf('.') + 1), pair = (r: string) => ({ LN: 'dead-ln', EL: 'dead-le', EN: 'dead-ne' } as Record<string, string>)[[last(r), last(ref)].sort().join('')];
+        const todo = new Set(s.instrument === 'voltage-indicator' && wantsIsolation(level) ? isolationNow(level, s.log).report.steps.filter(x => !x.done).map(x => x.id as string) : []);
+        const stay = [a, b].sort((x, y) => Number(todo.has(pair(y))) - Number(todo.has(pair(x))) || Number(last(y) === 'L') - Number(last(x) === 'L'))[0];
+        if (touch) setTip(null); board.probe(stay === a ? 'b' : 'a', ref); return;
+      }
+    }
+    if (touch) setTip(model.terms.some(t => t.ref === ref) ? { ref, said: true } : null);
     if (single || !a) board.probe('a', ref); else if (!b) { if (ref !== a) board.probe('b', ref); } else { board.probe('b', null); board.probe('a', ref); }
   };
   const tap = (h: Hit, at: Pt = P.current.at, touch = false) => {
     setPop(null); setPlate(null); const picked = s.picked;
+    if (isFar()) { steer(); far.current = false; sound.tick(); const k = Math.max(0.62, opening().k), to = clampView({ k, cx: at.x, cy: at.y }, size.w, size.h, level.board.w, level.board.h); glideTo(() => to); return; }
     if (s.instrument && s.instrument !== 'proving-unit' && h?.k !== 'control') { /* a probe lying over the next screw along isn't what a tap is for */ if (h?.k !== 'probe' || nearest(probeSpots(model, s.instrument, inst.devices), at, (touch ? 28 : 16) / viewRef.current.k + 5)) tapProbe(at, touch); return; }
     if (h?.k === 'plate') { sound.relay(); setTip(null); setPlate(h.id === plate ? null : h.id); return; }
     // There is no hovering with a finger, so with nothing in hand the first tap on a screw says what it is. A wire already in it takes a second tap.
@@ -433,6 +469,7 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
         {coachAt && !s.mark && s.phase !== 'sequence' && !s.scene && !drag && <g transform={`translate(${coachAt.x} ${coachAt.y})`} className="coachring" pointerEvents="none"><circle r={36} /><circle r={36} /></g>}
         <g pointerEvents="none">{model.terms.map(t => { const [id, end] = splitRef(t.ref), m = markOf(inst.devices[id].spec, end, phone || big > 1 ? markSize(view.k) : undefined); return m && <text key={t.ref} x={t.at.x + m.x} y={t.at.y + m.y + m.size * 0.37} fontSize={m.size} fontWeight={800} textAnchor="middle" className="tlabel" fill={m.dark ? '#fff' : INK} stroke={m.dark ? '#1d222c' : '#f6f2e9'} strokeWidth="5" paintOrder="stroke">{m.text}</text>; })}</g>
         <FxLayer fx={s.fx} />
+        {s.danger && <DangerArt d={s.danger} boardW={level.board.w} />}
         <path ref={trail} className="slash" />
         {s.instrument && s.instrument !== 'proving-unit' && !s.proved && (single ? ['a'] as const : ['b', 'a'] as const).map(w => <Probe key={w} which={w} at={probePos(w)} k={probeScale} kind={s.instrument!} on={!!s.probes[w]} base={{ x: view.cx, y: view.cy + size.h / view.k / 2 + 30 }} />)}
         <g className="kbs">
@@ -443,10 +480,10 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
         </g>
       </svg>
       {s.flash > 0 && !calm && <div key={s.flash} className="flash" aria-hidden="true" />}
-      {tip && tipT && !drag && !candT && <div className="tip" role="tooltip" data-ui style={place(toScreen(tipT.at), size, tip.said)}><b>{tipT.name}</b><span>{tipT.text}{tipT.where && ` (${tipT.where})`}</span>{tip.more && <em>{tip.more}</em>}</div>}
+      {tip && tipT && !drag && !candT && <Card className="tip" role="tooltip" at={toScreen(tipT.at)} size={size} finger={tip.said} keep={() => wanted().map(toScreen)}><b>{tipT.name}</b><span>{tipT.text}{tipT.where && ` (${tipT.where})`}</span>{tip.more && <em>{tip.more}</em>}</Card>}
       <div className="sr" role="status">{candT && inHand ? `${candT.name}. ${candFull ? 'No room left.' : candT.text}` : tip?.said && tipT ? `${tipT.name}. ${tipT.text} ${tip.more ?? ''}` : ''}</div>
       {wordOf && !(inHand && candT) && <div className="coreword" ref={el => { word.current = el; if (el && !drag) putWord(el, toScreen(wordOf.at), size, wordOut); }} data-ui><i style={{ background: WIRE[wordOf.colour].stripe ? `linear-gradient(135deg, ${WIRE[wordOf.colour].base} 50%, ${WIRE[wordOf.colour].stripe} 50%)` : WIRE[wordOf.colour].base }} />{wordOf.text}</div>}
-      {inHand && candT && <div className={`tip snap${candFull ? ' full' : ''}`} style={place(toScreen(candT.at), size, finger)}>{wordOf && <em>{wordOf.text}</em>}<b>{candT.name}</b><span>{candFull ? 'No room left in this one.' : candT.text}</span></div>}
+      {inHand && candT && <Card className={`tip snap${candFull ? ' full' : ''}`} at={toScreen(candT.at)} size={size} finger={finger} keep={() => []}>{wordOf && <em>{wordOf.text}</em>}<b>{candT.name}</b><span>{candFull ? 'No room left in this one.' : candT.text}</span></Card>}
       {shownPlate && !pop && <div className="platecard" data-ui role="dialog" aria-label={`Rating plate: ${shownPlate.load.name}`} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setPlate(null); } }}><RatingPlate load={shownPlate.load} /><button className="btn" autoFocus onClick={() => { sound.tick(); setPlate(null); }}>Got it</button></div>}
       {pop && <Popover at={toScreen(pop.at)} size={size} title={pop.title} choices={pop.choices} close={() => setPop(null)} />}
       {wsel && !drag && (() => { const c = curveOf(wsel), p = toScreen(splitCurve(c, 0.5)[0].d); return <button className="btn small snip" data-ui style={{ left: Math.max(60, Math.min(size.w - 60, p.x)), top: Math.max(40, p.y - 14) }} onClick={() => board.snip(wsel.id)}>Snip it out</button>; })()}
@@ -463,11 +500,12 @@ const putWord = (el: HTMLElement, p: Pt, s: { w: number; h: number }, out?: Pt) 
   if (out) { x = p.x + out.x * (hw + 16); y = p.y + out.y * (h / 2 + 18) - h / 2; if (x - hw < 6 || x + hw > s.w - 6) { x = p.x; y = out.y < 0 ? p.y - h - 18 : p.y + 18; } }
   el.style.transform = `translate(${Math.max(hw + 6, Math.min(s.w - hw - 6, x))}px, ${Math.max(6, Math.min(s.h - h - 6, y))}px) translateX(-50%)`;
 };
-/** Beside the terminal, and always clear of the finger: above it, or alongside when there's no room above. */
-const place = (p: Pt, s: { w: number; h: number }, finger = false) => {
-  if (finger && p.y < 150) { const right = s.w - p.x > p.x, w = Math.min(240, Math.max(120, (right ? s.w - p.x : p.x) - 52)); return { left: right ? p.x + 46 : p.x - 46 - w, width: w, top: Math.max(8, p.y - 56) }; }
-  const up = p.y > 120, x = Math.max(8, Math.min(s.w - 248, p.x - 120)), gap = finger ? 42 : 34; return { left: x, top: up ? undefined : p.y + 34, bottom: up ? s.h - p.y + gap : undefined };
-};
+/** What a screw is, on a small card beside it: measured first, then put wherever it covers nothing that matters. */
+function Card({ at, size, finger, keep, children, ...rest }: { at: Pt; size: { w: number; h: number }; finger?: boolean; keep: () => Pt[]; children: ReactNode; className: string; role?: string }) {
+  const el = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { const e = el.current!, b = e.closest<HTMLElement>('.board')!, p = placeCard(at, { w: e.offsetWidth, h: e.offsetHeight }, size, overlays(b), keep(), !!finger); e.style.left = `${p.x}px`; e.style.top = `${p.y}px`; });
+  return <div ref={el} data-ui {...rest}>{children}</div>;
+}
 /** A coach mark can point at a terminal, a core end, a device or a cable. */
 export function pointOf(ref: string | undefined, m: BoardModel, devices: Record<string, { spec: DeviceSpec }>): Pt | null {
   if (!ref) return null;

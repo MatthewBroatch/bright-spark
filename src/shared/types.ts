@@ -258,7 +258,13 @@ export interface SafetyIssue {
     | 'live-metal'      // metalwork or an earth terminal at a dangerous voltage, in any switch position
     | 'no-earth'        // an accessory, metal plate or Class I load whose earth doesn't reach the main earth
     | 'live-end'        // a bare core end that is, or can become, live
-    | 'swapped';        // a light fed backwards: it works, but the wrong parts of the bulb holder are live
+    | 'swapped'         // live and neutral the wrong way round at a light, socket or appliance: it works, but off isn't off
+    | 'always-live'     // reached by the supply without the main switch, or without a breaker, in the way
+    | 'earth-return'    // load current goes home down an earth, or neutral and earth are joined past the origin
+    | 'borrowed-earth'  // the board's own main earth only gets there through an accessory
+    | 'half-fed'        // live arrives but there is no way home: it looks dead and isn't
+    | 'wrong-breaker'   // moved off the breaker that fed it when the job began, or fed by two
+    | 'loose-neutral';  // a bare end, or a damaged cable, left joined to neutral
   at: TerminalRef | CoreEndRef;
   volts?: number;
   /** One plain sentence: what is wrong and who it would hurt. */
