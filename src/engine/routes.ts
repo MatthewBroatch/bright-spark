@@ -6,6 +6,7 @@ import type { DeviceSpec, Installation, Positions, SafetyIssue, TerminalRef } fr
 import { terminalsOf } from '../shared/devices';
 import { earthTerminal, isSmart, poles } from './circuit';
 import { createInstallation } from './installation';
+import { soundVersion } from './trouble';
 import { GOOD_JOINT, Judge } from './judge';
 import { capital, nameOf, nameOfEnd } from './names';
 import { isEarthColour } from './tables';
@@ -231,7 +232,7 @@ function feeders(j: Judge): Map<string, Set<string>> {
 
 /** A breaker turns off what its label says, and nothing has two. The job as we found it says which circuit is which. */
 export function wrongBreaker(j: Judge): SafetyIssue[] {
-  const before = feeders(new Judge(j.level, createInstallation(j.level), [])), now = feeders(j);
+  const before = feeders(new Judge(j.level, createInstallation(soundVersion(j.level)), [])), now = feeders(j);
   const out = new Map<string, SafetyIssue>();
   for (const spec of specs(j.inst)) {
     const [was, is] = [[...(before.get(spec.id) ?? [])], [...(now.get(spec.id) ?? [])]];

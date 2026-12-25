@@ -10,3 +10,4 @@ import { cableCapacity, voltDrop } from './tables';
 export const engine: EngineApi = {
   createInstallation, solve, measure, isLive, checkGoals, inspect, isolation, applySolution, cableCapacity, voltDrop,
 };
+export { callouts } from './callouts';

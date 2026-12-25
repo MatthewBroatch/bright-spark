@@ -6,7 +6,7 @@ import { labelPlaces, layoutOf, leaning, looseTips, splitCurve, tagSpot, wireCur
 import type { StrandTarget } from './strands';
 import { WIRE } from './bits';
 
-export interface StrandModel extends StrandTarget { id: string; colour: WireColour; csa: number; end0?: EndRef; end1: EndRef; loose1?: boolean; /** where its letters sit */ at?: number; sleeve0?: WireColour; sleeve1?: WireColour; flowKey: string; flowSign: 1 | -1 }
+export interface StrandModel extends StrandTarget { id: string; colour: WireColour; csa: number; end0?: EndRef; end1: EndRef; loose1?: boolean; /** on a call-out: it was off its screw when you got there, so nothing lights it up */ fell?: boolean; /** where its letters sit */ at?: number; sleeve0?: WireColour; sleeve1?: WireColour; flowKey: string; flowSign: 1 | -1 }
 export interface EndTarget { ref: EndRef; at: Pt; landed: TerminalRef | null; locked: boolean; name: string; word: string }
 export interface TermTarget { ref: TerminalRef; at: Pt; /** said about it */ name: string; text: string; where: string; a: number }
 export interface ControlTarget extends Control { device?: string; cable?: string; what: Control['kind'] | 'csa'; at: Pt; name: string }
@@ -22,6 +22,9 @@ export function restingPlaces(level: WiringLevel): Map<EndRef, Pt> {
     const mine = `${c.id}:${i}:`, taken = [...out].filter(([ref]) => !ref.startsWith(mine)).map(([, p]) => p);
     for (const [core, p] of Object.entries(looseTips(level, level.devices, end, c.cores.map(x => x.id), taken, runs.filter((_, q) => q !== k)))) out.set(mine + core, p);
   }));
+  // On a call-out a wire that has dropped out hangs right by its own screw. It's there to be found, but not by a glance from the door.
+  const sound = level.callOut?.call.circuit, stand = { devices: Object.fromEntries(level.devices.map(d => [d.id, { spec: d }])) } as unknown as Installation;
+  sound?.cables.forEach((c, k) => c.ends.forEach((end, i) => { for (const [core, t] of Object.entries(end.landed ?? {})) { const p = level.cables[k]?.ends[i].landed?.[core] ? null : terminalPos(stand, t); if (p) out.set(`${c.id}:${i}:${core}`, polar(p, p.a, 25)); } }));
   return out;
 }
 /** A job with a battery in it: wires are plus and minus, not line and neutral. */
@@ -35,6 +38,11 @@ export function coreWord(c: WireColour, o: { kind?: string; sleeve?: WireColour;
   return job[c] ? `${cap(name)}: ${job[c]}` : cap(name);
 }
 export interface TagModel { key: string; text: string; x: number; y: number; w: number; hook: Pt }
+/** So far along a cable from its end, corners and all, and which way it's going there. */
+const walk = (pts: Pt[]) => (back: number): Pt & { angle: number } => {
+  let left = back; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], L = Math.hypot(b.x - a.x, b.y - a.y), angle = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI; if (left <= L || i === pts.length - 1) { const t = L ? Math.min(1, left / L) : 0; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, angle }; } left -= L; }
+  return { ...pts[0], angle: 0 };
+};
 /** Paper tags, placed once per job around the cores as they first lie. */
 export function tagPlaces(level: WiringLevel, m: BoardModel, scale = 1): { tags: TagModel[]; labels: Map<string, Pt & { w: number }> } {
   const busy: Pt[] = [], out: TagModel[] = [];
@@ -42,7 +50,7 @@ export function tagPlaces(level: WiringLevel, m: BoardModel, scale = 1): { tags:
   for (const c of m.cables) for (let i = 1; i < c.pts.length; i++) for (let k = 0; k <= 6; k++) busy.push({ x: c.pts[i - 1].x + (c.pts[i].x - c.pts[i - 1].x) * k / 6, y: c.pts[i - 1].y + (c.pts[i].y - c.pts[i - 1].y) * k / 6 });
   const labels = labelPlaces(level.devices, busy, level.board), strips = level.devices.flatMap(d => { const p = labels.get(d.id); return p ? [{ x0: d.x + p.x - p.w / 2, x1: d.x + p.x + p.w / 2, y0: d.y + p.y, y1: d.y + p.y + 27 }] : []; });
   for (const c of level.cables) c.ends.forEach((e, i) => { if (!e.tag) return;
-    const spot = tagSpot(e, e.tag, level.board, busy, level.devices, out, scale, strips);
+    const run = level.callOut && m.cables.find(x => x.id === c.id)?.pts, spot = tagSpot(e, e.tag, level.board, busy, level.devices, out, scale, strips, run ? walk(i ? [...run].reverse() : run) : undefined);
     // An end that is already made off can go without its tag sooner than cover somebody's terminals.
     if (spot.cost < 120 || m.ends.some(x => !x.landed && x.ref.startsWith(`${c.id}:${i}:`))) out.push({ key: `${c.id}${i}`, text: e.tag, ...spot });
   });
@@ -71,7 +79,7 @@ export function buildModel(level: WiringLevel, inst: Installation, rest: Map<End
       spec.cores.forEach((core, ci) => {
         const ref = `${spec.id}:${ei}:${core.id}`, t = inst.landings[ref] ?? null, s = t ? slot(t, ref, end) : null;
         const p = polar(end, end.angle + 90, (ci - (n - 1) / 2) * 7), q = s?.at ?? rest.get(ref) ?? polar(end, end.angle, 60);
-        strands.push({ id: ref, colour: core.colour, csa, p, pa: s ? end.angle : leaning(end, q), q, qa: s ? s.a : null, droop: s ? 0.55 : 0, end1: ref, loose1: !t, at: t ? undefined : 0.7, sleeve1: inst.sleeves[ref], flowKey: `${spec.id}:${core.id}`, flowSign: ei === 0 ? -1 : 1 });
+        strands.push({ id: ref, colour: core.colour, csa, p, pa: s ? end.angle : leaning(end, q), q, qa: s ? s.a : null, droop: s ? 0.55 : 0, end1: ref, loose1: !t, fell: !t && !!level.callOut && !end.landed?.[core.id], at: t ? undefined : 0.7, sleeve1: inst.sleeves[ref], flowKey: `${spec.id}:${core.id}`, flowSign: ei === 0 ? -1 : 1 });
         ends.push({ ref, at: s ? polar(s.at, s.a, 24) : q, landed: t, locked: !!end.locked, name: `${coreWord(core.colour, { kind: spec.kind, sleeve: inst.sleeves[ref], bench: isBench(inst), switching })}${end.tag ? `, ${end.tag}` : ''}` , word: coreWord(core.colour, { kind: spec.kind, sleeve: inst.sleeves[ref], bench: isBench(inst), switching }) });
       });
     });

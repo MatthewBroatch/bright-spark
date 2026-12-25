@@ -6,7 +6,7 @@ import { BackBox, Plate, Rocker, Screw, Shadow, Text, wrapText } from './bits';
 import { CU, cuColumns, labelSpots, labelWidth } from './layout';
 import { PadlockArt } from './tools';
 
-export interface ArtProps { spec: DeviceSpec; state: DeviceState; res?: DeviceResult; /** the supply is on */ hot?: boolean }
+export interface ArtProps { spec: DeviceSpec; state: DeviceState; res?: DeviceResult; /** the supply is on. Left out = draw it without its little light, for jobs where a light that only guesses would tell a lie */ hot?: boolean }
 const INK = '#1b2233';
 
 /** A light bulb hanging or standing at 0,0 (glass centre). */
@@ -137,8 +137,8 @@ const draw: Record<DeviceSpec['type'], (p: ArtProps) => ReactNode> = {
     </>; },
   'fcu': p => { const f = p.state.fuse || 13; return <Isolator {...p}><Rocker x={-48} y={46} w={44} h={62} on={p.state.on} mark />
     <g transform="translate(58 42)"><rect x={-38} y={-27} width={76} height={56} rx={6} fill="#c9c1af" /><rect x={-34} y={-24} width={68} height={48} rx={4} fill="url(#ivory)" stroke="#a89f8c" strokeWidth="1.5" /><rect x={-24} y={-8} width={48} height={18} rx={5} fill={f <= 3 ? '#d4342c' : f <= 5 ? '#3d3f46' : '#8a5a34'} /><Text x={0} y={6.5} size={16}>{p.state.blown ? 'gone' : `${f}A`}</Text><Text x={0} y={-12} size={13} fill="#6f6755">FUSE</Text></g>
-    <rect x={-8} y={92} width={16} height={9} rx={3} fill={p.hot && p.state.on && !p.state.blown ? '#ff5a36' : '#6b2a1f'} className={p.hot && p.state.on ? 'neon' : ''} /></Isolator>; },
-  'dp-switch': p => <Isolator {...p}><Rocker x={0} y={46} w={66} h={76} on={p.state.on} mark neon={!!(p.hot && p.state.on)} /><Screw x={-104} y={54} r={7} /><Screw x={104} y={54} r={7} rot={80} /></Isolator>,
+    {p.hot !== undefined && <rect x={-8} y={92} width={16} height={9} rx={3} fill={p.hot && p.state.on && !p.state.blown ? '#ff5a36' : '#6b2a1f'} className={p.hot && p.state.on ? 'neon' : ''} />}</Isolator>; },
+  'dp-switch': p => <Isolator {...p}><Rocker x={0} y={46} w={66} h={76} on={p.state.on} mark neon={p.hot === undefined ? undefined : !!(p.hot && p.state.on)} /><Screw x={-104} y={54} r={7} /><Screw x={104} y={54} r={7} rot={80} /></Isolator>,
   'cooker-switch': p => <Isolator {...p}><Rocker x={-4} y={52} w={84} h={66} on={p.state.on} fill="url(#red)" /><Text x={-4} y={10} size={15} fill={INK}>COOKER 45A</Text><circle cx={86} cy={52} r={9} fill={p.hot && p.state.on ? '#ff5a36' : '#6b2a1f'} className={p.hot && p.state.on ? 'neon' : ''} /></Isolator>,
   'connector': () => <>
     <Shadow x={-74} y={-40} w={148} h={80} r={8} /><rect x={-74} y={-40} width={148} height={80} rx={8} fill="#e6eaee" stroke="#8d94a0" strokeWidth="2.5" opacity=".96" /><rect x={-66} y={-20} width={132} height={14} rx={3} fill="url(#copperV)" opacity=".8" />{[-50, -25, 0, 25, 50].map(x => <g key={x}><rect x={x - 10} y={2} width={20} height={32} rx={4} fill="#f08a1c" stroke="#8f4a05" strokeWidth="1.5" /><path d={`M${x - 5} 10h10`} stroke="#fff" strokeWidth="3" opacity=".6" strokeLinecap="round" /></g>)}

@@ -11,10 +11,15 @@ Works out what the player's wiring would really do. Pure TypeScript, no DOM, nev
 | `inspect.ts` | Mo's walk round: live metal, bare live ends, missing earths, then everything in `routes.ts`. Worst first. |
 | `routes.ts` | Which way the power comes and goes: past the main switch or a breaker, back to front, home down the earth. |
 | `judge.ts` | One installation under judgement. Solves each switch position once and shares it. |
+| `callouts.ts` | Call-outs: the job each cause leaves behind, mending, who a reading clears, and the best next test. |
+| `trouble.ts` | A call-out's sound circuit, and whether its trouble is still there. |
+| `check-callout.ts` | Is a call-out fair? For tests only. |
 | `names.ts` | Plain names for things, for sentences the player reads. |
 | `isolation.ts`, `instruments.ts`, `installation.ts`, `tables.ts` | Safe isolation, testers, building state and applying answers, cable data. |
 
 Tests are in `tests/`. `kit.ts` has builders for a one-line job. `attack.test.ts` takes every mains job, moves its wires, and checks that nothing dangerous can pass. It works out "dangerous" for itself, without `inspect`. Every run tries each single wrong wire and a sample of the pairs. `FUZZ=1 npx vitest run src/engine/tests/attack.test.ts` tries every pair and takes a few minutes: run it after changing a safety rule or adding a job. New jobs are picked up automatically. `smart.ts` is a stand-in job for the smart switch, hunted along with the rest.
+
+`callouts.test.ts` does the same for call-outs. It plays random moves on a guilty job, then the same moves on the job where a cleared suspect really did it, and the reading must differ there. It also makes a mess and checks that the hints still get to the end. `FUZZ=1` does 25 times as many. `cases.ts` has four stand-in cases.
 
 ## The model
 
@@ -37,6 +42,23 @@ Tests are in `tests/`. `kit.ts` has builders for a one-line job. `attack.test.ts
 - Switches start asleep and wake a round at a time. Protection acts before one can doze off, so closing onto a short bangs. One that cuts its own supply by switching on stays asleep, so it never flaps.
 - When only the copper is being read (`inspect`, `isolation`), it counts as an ordinary switch that could close.
 
+## Call-outs
+
+`callouts` in `index.ts`. One circuit, several suspects, one guilty. Every answer comes from the same question: if it had been that one, with everything else as it stands, what would the player be seeing?
+
+- `level` gives an ordinary job. It adds `isolated-first`, `mended`, `safe` and `no-waste` unless the case has its own. `callOut` on the level, and `culprit` on the installation, say who did it: keep both when copying, and never show them.
+- **`mended`** is what stops a player going round the fault: it fails while the damaged cable, loose screw, dud appliance or dead fuse is still in there, however well things work. A wire put back by hand counts as mended. Nothing else is judged by the answer.
+- **`no-waste`** goes by the first `accuse`. With none, it passes once the trouble is put right by hand.
+- `accuse` counts as putting hands in, so mending on a live circuit is a slip, like touching a wire.
+- Isolation and `wrong-breaker` go by the sound circuit, so a socket past a broken wire still belongs to its breaker.
+- `mend` makes that one part as it should be. A shorted boiler blows its spur's fuse: mending the boiler brings a new fuse, but a new fuse alone goes again.
+- **Readings are compared as a person would.** Volts: dark, some or full. Continuity: joined (under 2 Ω), poor (under 10), through something, or open. Insulation: over 1 MΩ or not. Clamp: flowing or not. Two readings either side of a line but close together count as the same. A test on a live circuit, or on an emptied terminal, clears nobody.
+- `clearedByLooking` uses what runs and which breakers have dropped. Not bangs, and not a dimmer lamp, unless it is hardly glowing. A breaker that is down counts only while it would drop again if reset.
+- Fuses can't be seen. If a suspect would have blown one, it is cleared only if the reading rules it out with the fuse whole and with it blown.
+- `nextTest` tries things as they are, power on and off, then the main switch, then other switches, then wires. `set` and `land` on the clue say what to move first. It always counts the guilty one among those left, so wrongly crossing it off can't strand anybody. It is null once the trouble is put right.
+- `par` counts tests only. Looking and flicking switches is free.
+- Speed on a desktop: up to 14 ms for `checkGoals`, 2 ms to clear, 9 ms for `nextTest`, 38 ms for `par`. When a wire has to come off, `nextTest` takes about 35 ms and `par` 50. Reckon on several times that on a phone.
+
 ## Simpler than real life
 
 Reg: say so where it matters.
@@ -49,6 +71,8 @@ Reg: say so where it matters.
 - **Copper stays at 20 °C.** Hot cables really have about a fifth more resistance.
 - **Cable capacity is clipped direct** (Reference Method C). No grouping, insulation or heat derating.
 - **RCBOs and MCBs switch the line only.** The main switch, board RCD, FCU, DP and cooker switches cut both poles. Sockets cut the line.
+- **Call-outs have one fault.** Real ones can have two, and some come and go. Ours are always there when you test.
+- **A cable is mended whole.** No joints, no hunting along its length for the nail.
 - **A bang is reported, not simulated.** No damage beyond the blown fuse or bulb.
 
 ## For level authors
@@ -95,6 +119,7 @@ Reg: say so where it matters.
 
 **Faults**
 - A bad core or nail sits half way along its cable.
+- `device` with `line-to-earth` is bare metal and bangs. Give it `ohms: 2000` for a damp element, which only drops an RCD.
 - `core-to-core` below about 0.5 Ω bangs on any circuit. From about 10 Ω to 7 kΩ, line to earth trips an RCD quietly. Above that only an insulation test finds it.
 - A neutral to earth fault trips an RCBO only while current is flowing.
 - An earth core on a live terminal bangs or trips only if its other end finds a way back to earth or neutral. If it only meets a case or a switch box, no current flows, nothing trips, and the metal sits at 230 V. That is what real life does, and why `inspect` exists.

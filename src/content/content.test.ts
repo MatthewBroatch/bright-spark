@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '.';
-import { engine } from '../engine';
+import { callouts, engine } from '../engine';
 import { TERMINALS, terminalsOf } from '../shared/devices';
 import { bookWords, words } from './words';
 import { CARRIES, MAINS, benchRead, ampsFrom, ampsThrough, fuseHolds, rightFuse, ringAmps, sizeUp, staysDry, wattsFrom } from '../shared/lab';
@@ -12,6 +12,9 @@ import spotSheet from '../ui/scenes/HOTSPOTS.md?raw';
 const wiring = content.levels.filter((l): l is WiringLevel => l.kind === 'wiring');
 const level = (id: string) => wiring.find(l => l.id === id)!;
 const byId = wiring.map(l => [l.id, l] as const);
+/** Call-outs as jobs, one for each suspect. They follow the same rules on room, manners and words. */
+const calls = content.callouts!.cases.flatMap(c => c.causes.map(x => callouts.level(c, x.id))), extras: Level[] = [content.callouts!.bench, ...calls];
+const callById = content.callouts!.cases.map(c => [c.id, callouts.level(c, c.causes[0].id)] as const);
 const dupes = (ids: string[]) => ids.filter((x, i) => ids.indexOf(x) !== i);
 
 // ── Playing a job ───────────────────────────────────────────
@@ -203,7 +206,7 @@ describe('other right answers pass too', () => {
 
 // ── Mo's shed: hands-on lessons ─────────────────────────────
 
-const labs = content.levels.filter((l): l is LabLevel => l.kind === 'lab');
+const labs = [...content.levels.filter((l): l is LabLevel => l.kind === 'lab'), content.callouts!.bench];
 /** Every position a knob can stop at; just the start if it is locked. */
 const stops = (r: LabRange, locked = false) => { if (locked) return [r.start]; const n = r.step ? Math.round((r.max - r.min) / r.step) : 100; return Array.from({ length: n + 1 }, (_, i) => r.min + (r.max - r.min) * i / n); };
 describe('lab jobs', () => {
@@ -343,7 +346,7 @@ describe('references', () => {
     for (const c of content.chapters) for (const id of c.levels) expect(content.levels.find(l => l.id === id)!.chapter).toBe(c.id);
     expect(content.levels).toHaveLength(25);
   });
-  it.each(content.levels.map(l => [l.id, l] as const))('%s: people, pages and address exist', (_, l) => {
+  it.each([...content.levels, ...extras].map(l => [l.id, l] as const))('%s: people, pages and address exist', (_, l) => {
     const lines = [...l.intro, ...(l.outro ?? []), ...Object.values(l.reactions ?? {}).flatMap(x => x ?? [])];
     for (const x of lines) expect(people).toContain(x.who);
     if (l.client) expect(people).toContain(l.client);
@@ -397,7 +400,7 @@ describe('references', () => {
     }
   });
   it('every Sparkopedia page is stamped by some job or reachable from one that is', () => {
-    const seen = new Set(content.levels.flatMap(l => l.unlocks));
+    const seen = new Set([...content.levels, content.callouts!.bench].flatMap(l => l.unlocks));
     for (const id of seen) for (const r of content.codex.find(c => c.id === id)?.related ?? []) seen.add(r); // a Set visits what is added on the way
     expect(codexIds.filter(id => !seen.has(id))).toEqual([]);
   });
@@ -412,7 +415,7 @@ const box = (d: DeviceSpec) => {
   return { id: d.id, x0: d.x - l, x1: d.x + r, y0: d.y - u, y1: d.y + b };
 };
 describe('layout', () => {
-  it.each(byId)('%s: nothing overlaps', (_, l) => {
+  it.each([...byId, ...callById])('%s: nothing overlaps', (_, l) => {
     const all = l.devices.map(box), GAP = 14;
     for (const a of all) {
       expect(a.x0 >= 10 && a.x1 <= l.board.w - 10 && a.y0 >= 10 && a.y1 <= l.board.h - 10, `${a.id} fits on the board`).toBe(true);
@@ -428,7 +431,7 @@ describe('layout', () => {
     ends.forEach((a, i) => ends.slice(i + 1).forEach(b => expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.at} on ${b.at}`).toBeGreaterThan(45)));
     loose.forEach((a, i) => loose.slice(i + 1).forEach(b => expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.at} crowds ${b.at}`).toBeGreaterThanOrEqual(200)));
   });
-  it.each(byId)('%s: no cable runs behind an accessory', (_, l) => {
+  it.each([...byId, ...callById])('%s: no cable runs behind an accessory', (_, l) => {
     const all = l.devices.map(box);
     for (const c of l.cables) {
       const pts = [c.ends[0], ...(c.path ?? []).map(([x, y]) => ({ x, y })), c.ends[1]];
@@ -451,18 +454,18 @@ describe('words', () => {
   it('no em dashes, straight quotes or emoji', () => { expect(find(/—|–/)).toEqual([]); expect(find(/['"]/)).toEqual([]); expect(find(/\p{Extended_Pictographic}/u)).toEqual([]); });
   it('British spelling', () => expect(find(/\b(color|colors|center|gray|ampere?s? meter|outlet box|aluminum|neutralize|license plate)\b/i)).toEqual([]));
   it('speech is short enough for a bubble', () => {
-    for (const l of content.levels) for (const x of [...l.intro, ...(l.outro ?? [])]) expect(x.text.length, `${l.id}: ${x.text}`).toBeLessThanOrEqual(260);
+    for (const l of [...content.levels, ...extras]) for (const x of [...l.intro, ...(l.outro ?? [])]) expect(x.text.length, `${l.id}: ${x.text}`).toBeLessThanOrEqual(260);
     for (const l of wiring) { for (const c of l.coach ?? []) expect(c.text.length, c.text).toBeLessThanOrEqual(200); for (const h of l.hints) expect(h.length, h).toBeLessThanOrEqual(260); }
   });
   it('someone has something to say, whatever happens', () => {
-    for (const l of wiring) {
+    for (const l of [...wiring, ...calls]) {
       const breakers = l.devices.some(d => d.type === 'consumer-unit');
       for (const k of ['bang', 'works', ...(breakers ? ['trip'] as const : [])] as const) expect(l.reactions?.[k]?.length ?? 0, `${l.id}.${k}`).toBeGreaterThanOrEqual(2);
       for (const x of Object.values(l.reactions ?? {}).flat()) expect(x.text.length, x.text).toBeLessThanOrEqual(110);
     }
   });
   it('the first line of the lesson is short, and stands alone', () => {
-    for (const l of content.levels) { const first = /^[\s\S]+?[.!?](?:\*\*)?(?=\s|$)/.exec(l.debrief)![0]; expect(first.replace(/\*\*/g, '').length, `${l.id}: ${first}`).toBeLessThanOrEqual(95); expect(first.split('**').length % 2, first).toBe(1); }
+    for (const l of [...content.levels, ...extras]) { const first = /^[\s\S]+?[.!?](?:\*\*)?(?=\s|$)/.exec(l.debrief)![0]; expect(first.replace(/\*\*/g, '').length, `${l.id}: ${first}`).toBeLessThanOrEqual(95); expect(first.split('**').length % 2, first).toBe(1); }
   });
   it('bold marks are balanced', () => expect(strings.filter(([, s]) => (s.split('**').length - 1) % 2).map(x => x[0])).toEqual([]));
 });
@@ -572,12 +575,12 @@ describe('trade words', () => {
   it.each(words.map(w => [w.word, w] as const))('%s: explained the first time it comes up', (_, w) => {
     const first = reading(content.levels[at(w.job)]).find(t => w.uses.test(t)); expect(first, `${w.job} never says it`).toBeTruthy(); expect(first).toMatch(w.taught);
   });
-  it('book words stay in the book', () => expect(content.levels.flatMap(l => using([...signs(l), ...reading(l)], bookWords).map(t => `${l.id}: ${t}`))).toEqual([]));
+  it('book words stay in the book', () => expect([...content.levels, ...extras].flatMap(l => using([...signs(l), ...reading(l)], bookWords).map(t => `${l.id}: ${t}`))).toEqual([]));
   it('the quiz only asks in words the player has met', () => {
     expect(content.quiz.flatMap(q => words.filter(w => at(w.job) > at(q.after!) && w.uses.test(`${q.q} ${q.options[q.answer]}`)).map(w => `${q.id} (after ${q.after}) says “${w.word}”, taught in ${w.job}`))).toEqual([]);
   });
   it('a hint for something not done yet says enough, and not too much', () => {
-    for (const l of wiring) for (const g of l.goals) { expect(g.hint.length, `${l.id}.${g.id}`).toBeLessThanOrEqual(260); expect(g.hint.length, `${l.id}.${g.id}`).toBeGreaterThanOrEqual(80); }
+    for (const l of [...wiring, ...content.callouts!.cases.map(c => ({ ...c, goals: c.circuit.goals }))]) for (const g of l.goals) { expect(g.hint.length, `${l.id}.${g.id}`).toBeLessThanOrEqual(260); expect(g.hint.length, `${l.id}.${g.id}`).toBeGreaterThanOrEqual(80); }
   });
 });
 

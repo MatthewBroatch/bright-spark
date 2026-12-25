@@ -14,6 +14,8 @@ import { SettingsScreen } from './settings/Settings';
 import { SpotJob } from './scenes/SpotJob';
 import { PlaceJob } from './scenes/PlaceJob';
 import { LabJob } from './lab/LabJob';
+import { CaseJob } from './callouts/CaseJob';
+import { Casebook } from './callouts/Casebook';
 
 /** If a screen breaks, say so and offer the street. Progress is already saved. */
 class Net extends Component<{ children: ReactNode; screen: string }, { broke: boolean }> {
@@ -28,6 +30,8 @@ export function App() {
   useEffect(() => { document.documentElement.classList.toggle('calm', calm); }, [calm]);
   const outside = s.at === 'street' || s.at === 'title' || s.at === 'finale' || s.at === 'van';
   useEffect(() => { sound.loop('street', outside && ambience); }, [outside, ambience]);
+  // The address #callouts goes straight to them, for anyone, without touching the campaign.
+  useEffect(() => { const f = () => { if (location.hash !== '#callouts') return; useGame.setState({ early: true, screen: { at: 'casebook' } }); }; f(); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
   let view: React.ReactNode;
   switch (s.at) {
     case 'title': view = <Title />; break;
@@ -38,6 +42,8 @@ export function App() {
     case 'shed': view = <ShedScreen />; break;
     case 'van': view = <VanScreen />; break;
     case 'settings': view = <SettingsScreen back={s.back} />; break;
+    case 'casebook': view = <Casebook />; break;
+    case 'case': view = <CaseJob key={s.key} call={s.call} guilty={s.guilty} />; break;
     case 'job': view = s.level.kind === 'wiring' ? <WiringJob key={s.key} level={s.level} /> : s.level.kind === 'spot' ? <SpotJob key={s.key} level={s.level} /> : s.level.kind === 'place' ? <PlaceJob key={s.key} level={s.level} /> : <LabJob key={s.key} level={s.level} />;
   }
   return <><Defs /><Net screen={s.at}>{view}</Net></>;

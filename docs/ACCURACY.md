@@ -44,6 +44,8 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 | Some breakers go right to off when they trip, and don't stop partway | Hager UK instructions [13] |
 | Wet skin lowers the body's resistance, so a shock in a bathroom can be worse. No hairdryers, heaters or radios in there | ESF, bathroom safety page [19] |
 | Ring circuits: planned during the war, adopted after it, to save copper | IET *Wiring Matters*, May 2020 [8] |
+| A trip switch that keeps going usually means a faulty appliance or a fault in the wiring. Don't keep resetting it. Burn marks, buzzing or crackling, blowing fuses and tripping breakers want checking soon | ESF, common questions page [20] |
+| A boiler that keeps blowing its fuse can have a bad part behind it: pump, fan, circuit board, transformer or a control | Worcester Bosch [21] |
 
 ## Agreed by several secondary sources, not seen in an official one
 
@@ -62,6 +64,10 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 - IPX7 and IPX8 promise nothing about jets, up to 6 each number covers the ones below it, and something that passes both shows both. From a Schneider Electric FAQ (FAQ000208326) as quoted in search results, since the page itself wouldn't open, and Wikipedia's IP code page. We have not read IEC 60529.
 - An isolator's supply side stays live when it's off. Same reasoning as the fused spur above.
 - A bath light's transformer goes outside the zones. The supply being outside is in [3]; "transformer" is our word for the safety supply.
+- A nail joining neutral to earth trips an RCD only once something is switched on, because only then does current share the two ways home. From a DIY wiki and electricians' forums. It also follows from how an RCD works, and our engine does it by itself.
+- A 20 A breaker with 2.5 mm² cable for a single row of sockets, up to 50 m². From TLC's design guide and Voltimum.
+- Old kettles and other things that heat water often leak to earth and trip the RCD. Unplug the lot, then add one at a time. From electricians' own guides; [20] gives the first half.
+- Loose screws in shower switches overheat, and hot electrical plastic can smell fishy. Electricians' forums only.
 - EICR codes C1, C2, C3 and FI, main bonding, IP digit meanings: common trade knowledge, not looked up one by one.
 
 ## Could not confirm, so the game does not say it
@@ -75,6 +81,8 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 - Any figure for the resistance of wet or dry skin. None is quoted.
 - How often to press an RCD test button. We say follow its label.
 - The year BS 1363 was first published. Left out.
+- What to do about a tingle, in a UK source. We found only Australian advice (Queensland's safety office, Ausgrid): treat it as a warning, don't touch it again, get it checked. *The Other Blue Room Is Dark* says the same in our own words, and never calls it harmless. **Worth asking a UK electrician to read that one.**
+- What parts cost. Call-out prices are our guess at a fair price for the part alone. Nobody is quoted.
 
 ## Where the game simplifies on purpose
 
@@ -115,6 +123,19 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 - "Building control has to know" is our short version of notifiable. In England and Wales a registered electrician usually tells them through their own scheme.
 - "Two fat wires", "upside-down Christmas tree" and similar are ours, for people who have never held a screwdriver. `src/content/words.ts` lists every trade word the jobs use and the job that explains it, and a test holds the jobs to it.
 
+### Call-outs
+
+- One thing is wrong at a time. Real jobs can have two, and one can hide the other.
+- *Second Half Cancelled*: a gap in a ring leaves every socket working, so the upstairs sockets are a single row. A ring with a gap is still dangerous, because one side carries it all. *There and Back* teaches that.
+- A loose screw reads a steady 45,000 ohms. A real one wanders, may read fine until it's loaded, and may well not show on a meter at all. That is why they're hard to find.
+- A cable with a broken wire is always replaced whole. In life you might cut out the bad bit and joint it, if the joint can be reached.
+- A leaking kettle or toaster is a steady 2,000 ohms from live to earth. Real leaks change with heat and wet, and may only trip after a minute or two.
+- With the kitchen's neutral on the freezer's breaker, only the kitchen's breaker drops. In life both see the mismatch, and either or both may go.
+- A dead test with things still switched on can read a few hundred ohms through a kettle, not OL. The game does this as life does. The bench, the Sparkopedia and the call-outs all say to switch things off first.
+- The shorted boiler blows its fuse the moment the job starts. In the story it went earlier.
+- The boiler's mend is a phone call to a Gas Safe engineer. Nobody opens the case.
+- Every reading that a story says gave the fault away is taken for real in `src/content/callouts.test.ts`.
+
 ## Sources
 
 1. https://select.org.uk/common/uploaded%20files/Technical/FreeDownloads/2026_Amendment_4_Whats_New.pdf
@@ -136,3 +157,5 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 17. https://www.etigroup.eu/pdf-catalogs/catalog/miniature-circuit-breakers-mcb
 18. https://www.mkcircuitprotection.co.uk/wp-content/uploads/2025/03/MCB_Technical_v6-9.pdf
 19. https://www.electricalsafetyfirst.org.uk/safety-advice/home-and-people/bathroom/
+20. https://www.electricalsafetyfirst.org.uk/safety-advice/your-questions-answered/
+21. https://www.worcester-bosch.co.uk/professional/support/troubleshooting/faqs/gas-boiler-faqs/why-is-the-boiler-blowing-fuses

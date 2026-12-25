@@ -45,3 +45,11 @@ export function cleanLine(steps: LabStep[], misses: number): string {
   const what = sums && hands ? 'Everything right first time' : sums ? 'Sums and fuses right first time' : 'Right first time, every time';
   return misses ? `${what} (${misses} went wrong)` : what;
 }
+
+/** Hunting a break along a run of joints: lit up to `lo`, dark from `hi`. */
+export interface Hunt { lo: number; hi: number; tests: number; /** the last one touched */ at: number | null }
+/** The break goes after this joint, and never in the same place twice running. */
+export function hide(joints: number, last: number, rand: () => number = Math.random): number {
+  const spots = Array.from({ length: joints - 1 }, (_, i) => i + 1).filter(i => i !== last); return spots[Math.min(spots.length - 1, Math.floor(rand() * spots.length))];
+}
+export const testJoint = (h: Hunt, gap: number, i: number): Hunt => i <= gap ? { ...h, lo: Math.max(h.lo, i), tests: h.tests + 1, at: i } : { ...h, hi: Math.min(h.hi, i), tests: h.tests + 1, at: i };

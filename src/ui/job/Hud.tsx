@@ -19,7 +19,7 @@ import { isolationNow } from './isolationNow';
 import { STEP, wantsIsolation } from './isolationTalk';
 
 export function MoBubble() {
-  const s = useBoard(), { said, level, coach, quiet, log, ask, phase, shocks, toast } = s, step = useMemo(() => tipNow({ level, log, coach, quiet }), [level, log, coach, quiet]), hushed = !step && !!level.coach?.[coach] && !said && !ask && phase !== 'sequence' && phase !== 'results';
+  const s = useBoard(), { said, level, coach, quiet, guide, log, ask, phase, shocks, toast } = s, step = useMemo(() => tipNow({ level, log, coach, quiet, guide }), [level, log, coach, quiet, guide]), hushed = !step && !!level.coach?.[coach] && !said && !ask && phase !== 'sequence' && phase !== 'results';
   const show = ask ? { text: MO_ASK, mood: 'worried' as const } : phase === 'sequence' ? said : said ?? (step ? { text: step.text, mood: 'happy' as const } : null);
   const serious = said && shocks > 0 && said.mood === 'shocked' && said.text.startsWith('Stop.');
   return <>
@@ -52,9 +52,9 @@ export const TOOL_NAMES: Record<Instrument, string> = { 'voltage-indicator': 'Vo
 const Gauge = ({ k }: { k: Instrument }) => <svg viewBox="0 0 34 30" aria-hidden="true"><rect x="8" y="2" width="18" height="26" rx="4" fill={k === 'voltage-indicator' ? '#dc3127' : '#f5ea0a'} stroke="#0a1228" strokeWidth="1.500" /><rect x="11" y="5" width="12" height="8" rx="1.500" fill="#cfd8c6" stroke="#0a1228" /><text x="17" y="24" fontSize="10" fontWeight="800" textAnchor="middle" fill="#0a1228">{({ 'voltage-indicator': 'V', continuity: 'Ω', insulation: 'MΩ', clamp: 'A', 'socket-tester': '3P', 'proving-unit': '✓' } as const)[k]}</text></svg>;
 
 export function Tools({ sandbox }: { sandbox?: boolean }) {
-  const { level, tool, instrument, powered, phase, flow, inst, told, log, coach, quiet } = useBoard(), asked = useMemo(() => toolFor(tipNow({ level, log, coach, quiet })?.until), [level, log, coach, quiet]);
+  const { level, tool, instrument, powered, phase, flow, inst, told, log, coach, quiet, guide } = useBoard(), asked = useMemo(() => guide ? guide.tool ?? toolFor(guide.until) : toolFor(tipNow({ level, log, coach, quiet, guide })?.until), [level, log, coach, quiet, guide]);
   const reels = level.wirePalette ?? [], sleeves = level.sleevePalette ?? [], ins = (level.instruments ?? []).filter(i => i !== 'proving-unit'), live = !!level.startsLive, off = phase === 'sequence' || (powered && !live);
-  const T = ({ on, name, pick, children, dis, tip, nudge, first }: { on: boolean; name: string; pick: () => void; children: React.ReactNode; dis?: boolean; tip?: string; nudge?: boolean; first?: boolean }) => <button data-name={name} className={`tool${nudge || (more && name === asked && name !== 'Hand' && !on) ? ' beckon' : ''}${name === 'Show current' ? ' showflow' : ''}${first ? ' firston' : ''}`} title={tip} aria-pressed={on} disabled={dis} onClick={pick}>{children}{name}</button>;
+  const T = ({ on, name, pick, children, dis, tip, nudge, first }: { on: boolean; name: string; pick: () => void; children: React.ReactNode; dis?: boolean; tip?: string; nudge?: boolean; first?: boolean }) => <button data-name={name} className={`tool${nudge || ((more || guide) && name === asked && name !== 'Hand' && !on) ? ' beckon' : ''}${name === 'Show current' ? ' showflow' : ''}${first ? ' firston' : ''}`} title={tip} aria-pressed={on} disabled={dis} onClick={pick}>{children}{name}</button>;
   const lockable = level.instruments?.length && Object.values(inst.devices).some(d => d.spec.type === 'consumer-unit');
   // More tools than room: fade the end that has more, so it's plain there's something to slide to.
   const strip = useRef<HTMLDivElement>(null), [more, setMore] = useState('');
@@ -72,19 +72,20 @@ export function Tools({ sandbox }: { sandbox?: boolean }) {
     {ins.length > 0 && <span className="sep" />}
     {ins.map(i => <T key={i} dis={phase === 'sequence'} on={instrument === i} name={TOOL_NAMES[i]} pick={() => { if (tool.t !== 'hand') board.setTool({ t: 'hand' }); board.instrument(instrument === i ? null : i); }}><Gauge k={i} /></T>)}
     {lockable ? <T on={tool.t === 'lock'} name="Padlock" dis={phase === 'sequence'} pick={() => { board.instrument(null); board.setTool(tool.t === 'lock' ? { t: 'hand' } : { t: 'lock' }); }}><Lock /></T> : null}
-    {level.faults?.length ? <T on={tool.t === 'accuse'} name="That’s it!" nudge={told.has('point') && !log.some(a => a.t === 'accuse')} dis={phase === 'sequence'} pick={() => { board.instrument(null); board.setTool(tool.t === 'accuse' ? { t: 'hand' } : { t: 'accuse' }); if (tool.t !== 'accuse') board.toast('Now tap the cable, or the thing, you think is bad.'); }}><Point /></T> : null}
-    {powered && phase !== 'sequence' && <T on={flow} name="Show current" first={!live} pick={() => board.toggleFlow()}><Flow /></T>}
+    {level.faults?.length || level.callOut ? <T on={tool.t === 'accuse'} name="That’s it!" nudge={!level.callOut && told.has('point') && !log.some(a => a.t === 'accuse')} dis={phase === 'sequence'} pick={() => { board.instrument(null); board.setTool(tool.t === 'accuse' ? { t: 'hand' } : { t: 'accuse' }); if (tool.t !== 'accuse') board.toast(level.callOut ? 'Now tap the one you blame. A cable, a switch, anything on the list.' : 'Now tap the cable, or the thing, you think is bad.'); }}><Point /></T> : null}
+    {/* On a call-out it would draw the fault for you. */}
+    {powered && phase !== 'sequence' && !level.callOut && <T on={flow} name="Show current" first={!live} pick={() => board.toggleFlow()}><Flow /></T>}
   </div>;
 }
 export function EditButtons({ phone }: { phone?: boolean }) {
   const { undo, redo, phase, powered, level, animating } = useBoard(), off = phase === 'sequence' || animating || (powered && !level.startsLive), [sure, setSure] = useState(false);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 2600); return () => clearTimeout(t); }, [sure]);
   return <div className="traybtns"><button className="icon" aria-label="Undo" disabled={off || !undo.length} style={{ opacity: off || !undo.length ? 0.4 : 1 }} onClick={() => board.undo()}><Undo /></button><button className="icon" aria-label="Redo" disabled={off || !redo.length} style={{ opacity: off || !redo.length ? 0.4 : 1 }} onClick={() => board.redo()}><Redo /></button>
-    {phone ? <button className="icon" aria-label="See the whole job" onClick={() => { sound.tick(); rig.now?.overview(); }}><Whole /></button> : sure ? <button className="btn small go" autoFocus onClick={() => { setSure(false); board.reset(); }}>Strip it all out?</button> : <button className="icon" aria-label="Start this job again" onClick={() => setSure(true)}><Reset /></button>}</div>;
+    {phone ? <button className="icon" aria-label="See the whole job" onClick={() => { sound.tick(); rig.now?.overview(); }}><Whole /></button> : level.callOut ? null : sure ? <button className="btn small go" autoFocus onClick={() => { setSure(false); board.reset(); }}>Strip it all out?</button> : <button className="icon" aria-label="Start this job again" onClick={() => setSure(true)}><Reset /></button>}</div>;
 }
 export function PowerButton() {
-  const { powered, phase, animating, level, inst } = useBoard(), bench = !Object.values(inst.devices).some(({ spec: d }) => d.type === 'consumer-unit' || d.type === 'supply'), plug = bench && Object.values(inst.devices).some(({ spec: d }) => d.type === 'plug-13a'), on = powered && (!level.startsLive || phase === 'results' || phase === 'sequence');
-  return <button className={`power${on ? ' off' : ''}`} disabled={phase === 'sequence' || animating} onClick={() => (on ? board.powerOff() : void board.powerOn())}><Lever on={on} />{on ? (level.startsLive ? 'Back to it' : plug ? 'Pull it out' : 'Switch off') : level.startsLive ? 'Switch on, test' : plug ? 'Plug it in' : bench ? 'Connect it' : 'Power on'}</button>;
+  const { powered, phase, animating, level, inst, guide } = useBoard(), bench = !Object.values(inst.devices).some(({ spec: d }) => d.type === 'consumer-unit' || d.type === 'supply'), plug = bench && Object.values(inst.devices).some(({ spec: d }) => d.type === 'plug-13a'), on = powered && (!level.startsLive || phase === 'results' || phase === 'sequence');
+  return <button className={`power${on ? ' off' : ''}${guide?.tool === 'power' ? ' beckon' : ''}`} disabled={phase === 'sequence' || animating} onClick={() => (on ? board.powerOff() : void board.powerOn())}><Lever on={on} />{on ? (level.startsLive ? 'Back to it' : plug ? 'Pull it out' : 'Switch off') : level.callOut ? 'Switch it on' : level.startsLive ? 'Switch on, test' : plug ? 'Plug it in' : bench ? 'Connect it' : 'Power on'}</button>;
 }
 const ISO: Record<string, string> = { off: 'Switch the circuit off', lock: 'Padlock and tag it', 'prove-before': 'Prove the tester works', 'dead-ln': 'Test live to neutral', 'dead-le': 'Test live to earth', 'dead-ne': 'Test neutral to earth', 'prove-after': 'Prove the tester again' };
 export function Isolation() {
@@ -109,7 +110,7 @@ function useCorner(instrument: Instrument | null, level: WiringLevel) {
 const ProvingUnit = () => <svg className="punit" viewBox="0 0 220 104" aria-hidden="true"><ProvingArt probes /></svg>;
 export function Tester() {
   const { instrument, reading, proved, probes, powered, note, level, log } = useBoard(), corner = useCorner(instrument, level);
-  const iso = useMemo(() => instrument === 'voltage-indicator' && wantsIsolation(level) ? isolationNow(level, log).report : null, [instrument, level, log]); if (!instrument) return null;
+  const iso = useMemo(() => { const r = instrument === 'voltage-indicator' && wantsIsolation(level) ? isolationNow(level, log).report : null; return level.callOut && !r?.steps.find(x => x.id === 'off')?.done ? null : r; }, [instrument, level, log]); if (!instrument) return null;
   const next = iso?.steps.find(x => !x.done)?.id, prove = next === 'prove-before' || next === 'prove-after';
   const single = instrument === 'clamp' || instrument === 'socket-tester', leds = proved ? [true, true, true, true, true] : reading?.lamps ?? (instrument === 'voltage-indicator' ? [false, false, false, false, false] : instrument === 'socket-tester' ? [false, false, false] : null);
   const need = single ? (instrument === 'clamp' ? 'Tap a wire or cable, or drag the clamp on.' : 'Tap a socket to plug it in.') : !probes.a && !probes.b ? iso?.complete ? 'Put the tester away, then start work.' : 'Tap a terminal, or drag a probe to it.' : 'Now the other probe.';

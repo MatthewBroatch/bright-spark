@@ -77,7 +77,7 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
   const plates = useMemo(() => Object.values(inst.devices).flatMap(({ spec: d }) => { const l = d.props?.load, p = spots.get(d.id); return !l ? [] : d.type === 'appliance' ? [{ id: d.id, load: l, x: d.x + 62, y: d.y + 78, box: [d.x - 108, d.y - 40, d.x + 118, d.y + 130] }] : p ? [{ id: d.id, load: l, x: p.x + 34, y: p.y + 62, box: [p.x - 78, p.y - 76, p.x + 92, p.y + 92] }] : []; }), [inst.devices, spots]);
   const framed = useRef(''), fresh = useRef(true);
   /** What Mo is asking for, unless he's been waved away. */
-  const mo = useMemo(() => tipNow(s), [s.level, s.log, s.coach, s.quiet]); // eslint-disable-line
+  const mo = useMemo(() => tipNow(s), [s.level, s.log, s.coach, s.quiet, s.guide]); // eslint-disable-line
   /** On a phone held sideways Mo talks down the left, so the work sits to the right of it. */
   const beside = () => (phone && size.w > size.h && mo ? 290 : 0);
   /** Where work starts: as much of the job as fingers allow. On a tall phone it comes in closer, so a wide job isn't a thin strip. */
@@ -147,7 +147,7 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
       if (to === viewRef.current || (to === heading.current && !back)) return; if (first) setView(to); else glideTo(() => to);
     });
     return () => { on = false; };
-  }, [s.coach, coachRef, nextWire, s.quiet, s.said, s.ask, s.instrument, s.note, s.proved, s.phase, s.scene, s.mark, size, level]); // eslint-disable-line
+  }, [s.coach, s.guide, coachRef, nextWire, s.quiet, s.said, s.ask, s.instrument, s.note, s.proved, s.phase, s.scene, s.mark, size, level]); // eslint-disable-line
   useEffect(() => { setTip(null); }, [s.phase, s.scene, s.tool, s.proved, s.instrument, level]);
   const reveal = (p: Pt) => { const c = clearBest(viewRef.current, [p], size, box.current ? overlays(box.current) : [], level.board, viewRef.current.k); if (c !== viewRef.current) setView(c); };
   // Looking at the whole job on a phone, the screws are too small to pick between. A tap there goes in closer instead.
@@ -272,7 +272,7 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
     if (!single && a && b && ref !== a && ref !== b) {
       const of = (r: string) => { const [d, t] = splitRef(r), i = t.lastIndexOf('.'); return `${d}.${t.slice(0, Math.max(0, i))}`; };
       if ([a, b, ref].every(r => !r.includes(':')) && of(a) === of(ref) && of(b) === of(ref)) {
-        const last = (r: string) => r.slice(r.lastIndexOf('.') + 1), pair = (r: string) => ({ LN: 'dead-ln', EL: 'dead-le', EN: 'dead-ne' } as Record<string, string>)[[last(r), last(ref)].sort().join('')];
+        /* the Loop screw in a rose is live as well */ const last = (r: string) => { const t = r.slice(r.lastIndexOf('.') + 1); return level.callOut && t === 'LOOP' ? 'L' : t; }, pair = (r: string) => ({ LN: 'dead-ln', EL: 'dead-le', EN: 'dead-ne' } as Record<string, string>)[[last(r), last(ref)].sort().join('')];
         const todo = new Set(s.instrument === 'voltage-indicator' && wantsIsolation(level) ? isolationNow(level, s.log).report.steps.filter(x => !x.done).map(x => x.id as string) : []);
         const stay = [a, b].sort((x, y) => Number(todo.has(pair(y))) - Number(todo.has(pair(x))) || Number(last(y) === 'L') - Number(last(x) === 'L'))[0];
         if (touch) setTip(null); board.probe(stay === a ? 'b' : 'a', ref); return;
@@ -449,9 +449,9 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
           const res = s.sol?.devices[spec.id], spot = spots.get(spec.id), sel = selectedDevice === spec.id, l = layoutOf(spec);
           return <g key={spec.id} transform={`translate(${spec.x} ${spec.y})`} data-device={spec.id}>
             {sel && <rect x={l.x0 - 12} y={l.y0 - 12} width={l.x1 - l.x0 + 24} height={l.y1 - l.y0 + 24} rx={18} fill="none" stroke="#fff94a" strokeWidth="6" strokeDasharray="16 10" />}
-            {spot && <LoadArt spec={spec} at={{ x: spot.x - spec.x, y: spot.y - spec.y }} level={res?.level ?? 0} caseLive={res?.caseLive} />}
-            <DeviceArt spec={spec} state={state} res={res} hot={s.powered} /><DeviceLabel spec={spec} at={labels.get(spec.id)} />
-            {res?.caseLive && s.powered && !spot && <Arcs r={Math.min(130, (l.x1 - l.x0) / 2 + 10)} />}
+            {spot && <LoadArt spec={spec} at={{ x: spot.x - spec.x, y: spot.y - spec.y }} level={res?.level ?? 0} caseLive={res?.caseLive && !level.callOut} />}
+            <DeviceArt spec={spec} state={level.callOut && state.blown ? { ...state, blown: false } : state} res={res} hot={level.callOut ? undefined : s.powered} /><DeviceLabel spec={spec} at={labels.get(spec.id)} />
+            {res?.caseLive && s.powered && !spot && !level.callOut && <Arcs r={Math.min(130, (l.x1 - l.x0) / 2 + 10)} />}
           </g>;
         })}
         <g>{model.terms.map(t => <g key={t.ref} transform={`translate(${t.at.x} ${t.at.y})`}><circle r={17} fill="url(#brass)" stroke="#5b3f12" strokeWidth="2" /><circle r={11} fill="#33230a" /></g>)}</g>
@@ -459,13 +459,14 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
         <g pointerEvents="none">{plates.map(p => <PlateTag key={p.id} p={p} k={big} />)}</g>
         <g>{tags.map(t => <Tag key={t.key} t={t} k={big} />)}</g>
         <g>{model.cables.map(({ id }) => { const c = inst.cables[id]; return c.spec.ends.map((e, i) => <SheathEnd key={id + i} x={e.x} y={e.y} angle={e.angle} csa={c.csa} kind={c.spec.kind} />); })}</g>
-        {model.strands.map(x => <Strand key={x.id} id={x.id} colour={x.colour} csa={x.csa} p={x.p} pa={x.pa} q={x.q} qa={x.qa} droop={x.droop} sleeve1={x.sleeve1} bare1={x.loose1} picked={moving !== undefined && (moving === x.end1 || moving === x.end0) || s.wireSel === x.id || (torch && x.loose1)} hot={aimed?.id === x.id && !aimed.locked} amps={flowing ? amps(x.flowKey) * x.flowSign : undefined} letters={settings.wireLetters} at={spread?.get(x.id) ?? x.at} patterns={settings.wirePatterns} />)}
+        {model.strands.map(x => <Strand key={x.id} id={x.id} colour={x.colour} csa={x.csa} p={x.p} pa={x.pa} q={x.q} qa={x.qa} droop={x.droop} sleeve1={x.sleeve1} bare1={x.loose1 && !x.fell} picked={moving !== undefined && (moving === x.end1 || moving === x.end0) || s.wireSel === x.id || (torch && x.loose1 && !level.callOut)} hot={aimed?.id === x.id && !aimed.locked} amps={flowing ? amps(x.flowKey) * x.flowSign : undefined} letters={settings.wireLetters} at={spread?.get(x.id) ?? x.at} patterns={settings.wirePatterns} />)}
         {s.trace && <RunLayer trace={s.trace} />}
         {draft && pal && <Strand id="draft" colour={pal.colour} csa={pal.csa} p={draft} pa={draft.a} q={draft} qa={null} droop={1} bare1 />}
         <g pointerEvents="none">{model.terms.map(t => <g key={t.ref} transform={`translate(${t.at.x} ${t.at.y})`}><Screw x={0} y={0} r={10.5} rot={model.ends.filter(e => e.landed === t.ref).length * 110 + (t.at.x * 7) % 60} fill="url(#brass)" /></g>)}</g>
         <g>{model.controls.filter(c => c.what === 'csa' || c.what === 'rating' || c.what === 'fuse').map(c => <ChoicePill key={c.id + (c.device ?? '')} c={c} csa={c.cable ? inst.cables[c.cable].csa : undefined} />)}</g>
         {busy && <g pointerEvents="none">{model.terms.map(t => { const ok = t.ref !== fromTerm && roomAt(inst, t.ref, moving); return ok ? <circle key={t.ref} cx={t.at.x} cy={t.at.y} r={cand === t.ref ? 31 : 23} className={`halo${cand === t.ref ? ' on' : ''}`} /> : null; })}</g>}
         {s.picked?.kind === 'term' && (() => { const t = model.terms.find(x => x.ref === fromTerm); return t ? <circle cx={t.at.x} cy={t.at.y} r={28} className="halo on" /> : null; })()}
+        {s.mark?.cable && <path d={roundedPath(model.cables.find(c => c.id === s.mark!.cable)!.pts)} className="traced" pointerEvents="none" />}
         {s.mark && <g transform={`translate(${s.mark.x} ${s.mark.y})`} className="coachring" pointerEvents="none"><circle r={52} /><circle r={52} /></g>}
         {coachAt && !s.mark && s.phase !== 'sequence' && !s.scene && !drag && <g transform={`translate(${coachAt.x} ${coachAt.y})`} className="coachring" pointerEvents="none"><circle r={36} /><circle r={36} /></g>}
         <g pointerEvents="none">{model.terms.map(t => { const [id, end] = splitRef(t.ref), m = markOf(inst.devices[id].spec, end, phone || big > 1 ? markSize(view.k) : undefined); return m && <text key={t.ref} x={t.at.x + m.x} y={t.at.y + m.y + m.size * 0.37} fontSize={m.size} fontWeight={800} textAnchor="middle" className="tlabel" fill={m.dark ? '#fff' : INK} stroke={m.dark ? '#1d222c' : '#f6f2e9'} strokeWidth="5" paintOrder="stroke">{m.text}</text>; })}</g>
@@ -474,8 +475,8 @@ export function Board({ onDeviceMove, onDeviceTap, selectedDevice, children }: B
         <path ref={trail} className="slash" />
         {s.instrument && s.instrument !== 'proving-unit' && !s.proved && (single ? ['a'] as const : ['b', 'a'] as const).map(w => <Probe key={w} which={w} at={probePos(w)} k={probeScale} kind={s.instrument!} on={!!s.probes[w]} base={{ x: view.cx, y: view.cy + size.h / view.k / 2 + 30 }} />)}
         <g className="kbs">
-          {model.ends.filter(e => !e.locked).map(e => focusable(`e:${e.ref}`, e.at, `${e.name}, ${e.landed ? `in ${termWords(inst, e.landed).name}` : 'loose'}`, { k: 'end', t: e }))}
-          {model.terms.map(t => focusable(`t:${t.ref}`, t.at, `${t.name}, ${t.where || inst.devices[splitRef(t.ref)[0]].spec.type.replace(/-/g, ' ')}. ${t.text} ${(n => (n ? `${n} ${n > 1 ? 'wires' : 'wire'} in it.` : 'Empty.'))(model.ends.filter(e => e.landed === t.ref).length)}`, { k: 'term', t }))}
+          {model.ends.filter(e => !e.locked).map(e => focusable(`e:${e.ref}`, e.at, `${e.name}, ${e.landed ? `in ${termWords(inst, e.landed).name}` : level.callOut ? 'near its screw' : 'loose'}`, { k: 'end', t: e }))}
+          {model.terms.map(t => focusable(`t:${t.ref}`, t.at, `${t.name}, ${t.where || inst.devices[splitRef(t.ref)[0]].spec.type.replace(/-/g, ' ')}. ${t.text} ${level.callOut ? '' : (n => (n ? `${n} ${n > 1 ? 'wires' : 'wire'} in it.` : 'Empty.'))(model.ends.filter(e => e.landed === t.ref).length)}`, { k: 'term', t }))}
           {model.controls.map(c => focusable(`c:${c.device ?? c.cable}.${c.id}`, c.at, c.name, { k: 'control', t: c }, 40))}
           {plates.map(p => focusable(`p:${p.id}`, p, `Rating plate on the ${p.load.name}. Have a look`, { k: 'plate', id: p.id }, 40))}
         </g>

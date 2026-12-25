@@ -1,0 +1,185 @@
+/** Call-outs on socket circuits: half of them dead, a kitchen that trips, and a boiler that won't start. */
+import type { CallOut } from '../../shared/types';
+import { flex, on, say, twin, way } from '../kit';
+
+/** A screw that has shaken loose and burnt: still joined, but only just. Reads thousands of ohms, where a snapped wire reads OL. */
+export const LOOSE = 45_000;
+
+export const halfDead: CallOut = {
+  id: 'half-dead', title: 'Second Half Cancelled', address: 'No. 9', client: 'gethin',
+  learn: 'In a single row of sockets, the trouble is just before the first dead one, or just after the last good one.',
+  ring: [
+    say('gethin', 'We’ve moved upstairs at number nine, for the echo. The amplifier’s fine and so is the lamp. The kettle’s dead, and the telly’s dead.', 'worried'),
+    say('mo', 'That’s not the ring you wired. Upstairs is one single row: the board, two sockets, a fused spur, then two more. Nothing comes home. A gap in a ring leaves every socket working. A gap in a row kills everything past it.', 'thinking'),
+    say('gethin', 'Eleven trombones and no tea. I can’t hold them for long.', 'worried'),
+  ],
+  circuit: {
+    board: { w: 1500, h: 1120, scene: 'plaster-wall' },
+    devices: [
+      { id: 'cu', type: 'consumer-unit', x: 190, y: 830, props: { ways: [{ id: 'W1', label: 'Upstairs sockets', kind: 'rcbo', rating: 20, curve: 'B' }] } },
+      { id: 's1', type: 'socket', x: 480, y: 330, label: 'Socket 1', state: { on: true }, props: { load: { name: 'Amplifier', watts: 400, art: 'radio', fuse: 3 } } },
+      { id: 's2', type: 'socket', x: 830, y: 330, label: 'Socket 2', state: { on: true }, props: { load: { name: 'Lamp', watts: 40, art: 'lamp', fuse: 3 } } },
+      { id: 'fcu', type: 'fcu', x: 1210, y: 330, label: 'Fused spur', state: { on: true }, props: { fuse: 13 } },
+      { id: 's3', type: 'socket', x: 1210, y: 860, label: 'Socket 3', state: { on: true }, props: { load: { name: 'Kettle', watts: 2600, art: 'kettle', fuse: 13 } } },
+      { id: 's4', type: 'socket', x: 760, y: 860, label: 'Socket 4', state: { on: true }, props: { load: { name: 'Telly', watts: 120, art: 'telly', fuse: 3 } } },
+    ],
+    cables: [
+      { id: 'c1', kind: 'twin-earth', csa: 2.5, lengthM: 8, cores: twin, surface: false, path: [[190, 60], [440, 60]],
+        ends: [{ x: 190, y: 670, angle: 90, landed: way('W1') }, { x: 440, y: 170, angle: 90, tag: 'From the board', landed: on('s1') }] },
+      { id: 'c2', kind: 'twin-earth', csa: 2.5, lengthM: 4, cores: twin, surface: false, path: [[525, 60], [785, 60]],
+        ends: [{ x: 525, y: 170, angle: 90, tag: 'To socket 2', landed: on('s1') }, { x: 785, y: 170, angle: 90, tag: 'From socket 1', landed: on('s2') }] },
+      { id: 'c3', kind: 'twin-earth', csa: 2.5, lengthM: 5, cores: twin, surface: false, path: [[875, 60], [990, 60], [990, 230]],
+        ends: [{ x: 875, y: 170, angle: 90, tag: 'To the fused spur', landed: on('s2') }, { x: 1055, y: 230, angle: 0, tag: 'From socket 2', landed: on('fcu', 'IN.L', 'IN.N') }] },
+      { id: 'c4', kind: 'twin-earth', csa: 2.5, lengthM: 5, cores: twin, surface: false, path: [[1430, 230], [1430, 650], [1255, 650]],
+        ends: [{ x: 1365, y: 230, angle: 180, tag: 'To socket 3', landed: on('fcu', 'OUT.L', 'OUT.N') }, { x: 1255, y: 700, angle: 90, tag: 'From the fused spur', landed: on('s3') }] },
+      { id: 'c5', kind: 'twin-earth', csa: 2.5, lengthM: 4, cores: twin, surface: false, path: [[1165, 650], [805, 650]],
+        ends: [{ x: 1165, y: 700, angle: 90, tag: 'To socket 4', landed: on('s3') }, { x: 805, y: 700, angle: 90, tag: 'From socket 3', landed: on('s4') }] },
+    ],
+    goals: [
+      { id: 'kettle', text: 'The kettle works again', kind: 'works', device: 's3',
+        hint: 'Start where it’s still good. Socket 2 has power, so walk forwards from there with the tester: the spur’s supply side, its load side, then socket 3. The trouble is where the lights stop.' },
+      { id: 'telly', text: 'The telly works again', kind: 'works', device: 's4',
+        hint: 'Socket 4 is last in the row, so it can only work if everything before it does. Before you put the continuity tester on, switch the sockets off at the wall, or it’ll find its way round through the kettle.' },
+    ],
+  },
+  instruments: ['voltage-indicator', 'proving-unit', 'continuity', 'insulation'],
+  causes: [
+    { id: 'blue', name: 'The cable from socket 2 to the spur', at: 'c3', faults: [{ id: 'blue', kind: 'open-core', cable: 'c3', core: 'N' }], mend: 'Fit a new cable', cost: 35,
+      told: 'Snapped blue, on its way to the spur. L to earth lit up there, but L to N stayed dark. Power could get in. It couldn’t get home. So it looked dead, and it wasn’t.' },
+    { id: 'fuse', name: 'The fuse in the spur', at: 'fcu', state: { fcu: { blown: true } }, mend: 'Fit a new 13 amp fuse', cost: 1,
+      says: say('gethin', 'They had the iron on up there as well. For the uniforms. There was a little pop.', 'thinking'),
+      told: 'A blown fuse. The spur was live going in and dead coming out. With the power off and the sockets switched off, L to L across it read OL, but N to N was fine. A kettle and an iron together is over 21 amps, and that’s a 13. So tell them: one at a time, or it’ll only go again.' },
+    { id: 'switch', name: 'The switch in the spur', at: 'fcu', faults: [{ id: 'switch', kind: 'device', device: 'fcu', mode: 'open' }], mend: 'Fit a new spur', cost: 14,
+      told: 'A worn-out switch. A blown fuse only stops the live. This one read OL across L and across N, and the only thing in there that cuts both is the switch.' },
+    { id: 'brown', name: 'The cable from the spur to socket 3', at: 'c4', faults: [{ id: 'brown', kind: 'open-core', cable: 'c4', core: 'L' }], mend: 'Fit a new cable', cost: 35,
+      told: 'Snapped brown. Live left the spur and never got to socket 3, and with the sockets switched off, L to L between them read OL. But socket 3 to socket 4 was sound, so it was the cable and not the screw.' },
+    { id: 'screw', name: 'The L screw in socket 3', at: 's3.L', faults: [{ id: 'screw', kind: 'loose-terminal', terminal: 's3.L', ohms: LOOSE }], mend: 'Tighten the screw', cost: 0,
+      says: say('gethin', 'The kettle socket’s been crackling. I thought it was the percussion. We haven’t got any percussion.', 'worried'),
+      told: 'A loose screw. With the sockets switched off, socket 3 read thousands of ohms to the spur, and thousands to socket 4 as well. Two cables don’t go bad on the same day. What they share is that screw. Crackling means it’s sparking, so never leave one like that.' },
+  ],
+  reactions: {
+    bang: [say('gethin', 'That’s us moving back downstairs.', 'shocked'), say('gethin', 'Eleven trombones just hit the same note. First time ever.', 'shocked')],
+    trip: [say('gethin', 'Now it’s ALL the sockets. That’s not better.', 'worried'), say('gethin', 'The amplifier’s gone. I didn’t say you could have the amplifier.', 'worried')],
+    works: [say('gethin', 'She’s boiling! Second half’s back on!', 'proud'), say('gethin', 'Tea for eleven. Hold the encore.', 'happy')],
+  },
+  outro: [say('gethin', 'We’ve written you a little fanfare. It’s nine minutes long.', 'proud')],
+  realLife: 'Plenty of homes have both sorts: a ring downstairs, a single row upstairs. A socket that crackles, smells or gets warm isn’t one to watch: switch it off at the board and ring a registered electrician. You can safely check what’s dead, what still works, and whether a breaker has tripped. What’s behind the plate is their job.',
+  pay: 60,
+};
+
+export const kitchenTrips: CallOut = {
+  id: 'kitchen-trips', title: 'No Tea, No Toast', address: 'No. 1', client: 'nan',
+  learn: 'When a breaker trips, try one thing at a time before you blame the wiring.',
+  ring: [
+    say('nan', 'Kettle on, bread in, and out go the kitchen sockets. Every morning. I’ve been having my tea at the bus stop.', 'worried'),
+    say('mo', 'Two things at once, so don’t blame either of them yet. They’re switched off at the wall. Try one, then the other, and watch the board. The freezer’s got a breaker of its own.', 'thinking'),
+    say('nan', 'You may have a biscuit afterwards. There’s a tin for afterwards.', 'cheeky'),
+  ],
+  circuit: {
+    board: { w: 1360, h: 1090, scene: 'kitchen' },
+    devices: [
+      { id: 'cu', type: 'consumer-unit', x: 240, y: 740, props: { ways: [{ id: 'W1', label: 'Kitchen sockets', kind: 'rcbo', rating: 20, curve: 'B' }, { id: 'W2', label: 'Freezer', kind: 'rcbo', rating: 16, curve: 'B' }] } },
+      { id: 's1', type: 'socket', x: 640, y: 330, label: 'Toaster socket', state: { on: false }, props: { load: { name: 'Toaster', watts: 900, art: 'toaster', fuse: 13 } } },
+      { id: 's2', type: 'socket', x: 1080, y: 330, label: 'Kettle socket', state: { on: false }, props: { load: { name: 'Kettle', watts: 2600, art: 'kettle', fuse: 13 } } },
+      { id: 's3', type: 'socket', x: 860, y: 850, label: 'Freezer socket', state: { on: true }, props: { load: { name: 'Freezer', watts: 150, art: 'fridge', fuse: 13 } } },
+    ],
+    cables: [
+      { id: 'c1', kind: 'twin-earth', csa: 2.5, lengthM: 6, cores: twin, surface: false, path: [[205, 60], [595, 60]],
+        ends: [{ x: 205, y: 580, angle: 90, tag: 'To the toaster socket', landed: way('W1') }, { x: 595, y: 170, angle: 90, tag: 'From the board', landed: on('s1') }] },
+      { id: 'c2', kind: 'twin-earth', csa: 2.5, lengthM: 4, cores: twin, surface: false, path: [[685, 60], [1035, 60]],
+        ends: [{ x: 685, y: 170, angle: 90, tag: 'To the kettle socket', landed: on('s1') }, { x: 1035, y: 170, angle: 90, tag: 'From the toaster socket', landed: on('s2') }] },
+      { id: 'c3', kind: 'twin-earth', csa: 2.5, lengthM: 6, cores: twin, surface: false, path: [[295, 510], [450, 510], [450, 645], [860, 645]],
+        ends: [{ x: 295, y: 580, angle: 90, tag: 'To the freezer', landed: way('W2') }, { x: 860, y: 690, angle: 90, tag: 'From the board', landed: on('s3') }] },
+    ],
+    goals: [
+      { id: 'kettle', text: 'The kettle boils', kind: 'works', device: 's2',
+        hint: 'Switch the kettle on by itself, with the toaster off. If it trips, turn it off, reset the breaker and try the toaster by itself. What trips, and what doesn’t, tells you where to put your meter.' },
+      { id: 'toaster', text: 'The toaster works', kind: 'works', device: 's1',
+        hint: 'Try the toaster by itself, with the kettle off. If both trip the breaker, it’s hard to blame either one. Think about what they share: the cable, the board, the way home.' },
+      { id: 'quiet', text: 'Nothing trips with both of them on', kind: 'no-trip',
+        hint: 'Kettle and toaster together take about 15 amps, which a 20 amp breaker carries easily. So if it still trips, power is getting out somewhere it shouldn’t, or the breaker isn’t the one it ought to be.' },
+    ],
+  },
+  instruments: ['voltage-indicator', 'proving-unit', 'insulation', 'continuity'],
+  causes: [
+    { id: 'kettle', name: 'The kettle', at: 's2', faults: [{ id: 'kettle', kind: 'device', device: 's2', mode: 'line-to-earth', ohms: 2000 }], mend: 'Buy a new kettle', cost: 25,
+      told: 'A leaky kettle. The toaster ran happily by itself, and the kettle tripped the lot. Water had got at the bit that heats it, so power was slipping away down the earth. The breaker counted it out, counted it back, and came up short.' },
+    { id: 'toaster', name: 'The toaster', at: 's1', faults: [{ id: 'toaster', kind: 'device', device: 's1', mode: 'line-to-earth', ohms: 2000 }], mend: 'Buy a new toaster', cost: 22,
+      says: say('nan', 'A crumpet got wedged in the toaster on Sunday. It hasn’t been the same since.', 'thinking'),
+      told: 'It was the toaster all along. The kettle boiled happily by itself, and the toaster tripped the breaker without any help. Something in there was touching the metal, and power was going home down the earth.' },
+    { id: 'nail', name: 'The cable between the two sockets', at: 'c2', faults: [{ id: 'nail', kind: 'core-to-core', cable: 'c2', cores: ['N', 'E'], ohms: 1 }], mend: 'Fit a new cable', cost: 35,
+      says: say('nan', 'It started the day I put the spice rack up. It’s a very good spice rack.', 'thinking'),
+      told: 'A nail through the blue and the bare. With nothing switched on, there’s nothing for it to leak. Boil a kettle and some of the power goes home down the earth, so it trips. That’s why both of them did it. With the main switch off, N to earth read next to nothing.' },
+    { id: 'neutral', name: 'The N wire at the board', at: 'cu.W1.N', landings: { 'c1:0:N': 'cu.W2.N' }, mend: 'Put the blue back where it belongs', cost: 0,
+      says: say('nan', 'It started when the freezer got a breaker of its own. Such a tidy young man. He took his shoes off.', 'thinking'),
+      told: 'The kitchen’s blue was on the freezer’s breaker. So the power went out through one and came home through the other. The kitchen’s breaker counted it out, and it never came back. Off it went, whatever you switched on. Nothing was leaking: N to earth read a lovely big number.' },
+    { id: 'breaker', name: 'The kitchen breaker', at: 'cu', state: { cu: { ratings: { W1: 6 } } }, mend: 'Fit a 20 amp breaker', cost: 24,
+      says: say('nan', 'My nephew changed something in the fuse box. He said they’re all the same.', 'thinking'),
+      told: 'Wrong breaker. It says 6 on it, and that’s one for lights. The toaster takes about 4 amps, so that was fine. The kettle takes 11. Nothing was leaking. It was simply too small, and it did just what it was made to do.' },
+  ],
+  reactions: {
+    bang: [say('nan', 'That wasn’t the toast.', 'shocked'), say('nan', 'I’ve gone right off crumpets.', 'worried')],
+    trip: [say('nan', 'That’s it. That’s what it does.', 'thinking'), say('nan', 'Bus stop it is, then.', 'cheeky')],
+    works: [say('nan', 'Listen to that. A kettle AND a toaster. We’re living like kings.', 'proud'), say('nan', 'Sit down. You’re having toast.', 'happy')],
+  },
+  outro: [say('nan', 'That’s the afterwards tin. Take two.', 'proud')],
+  realLife: 'You can do the first half of this at home, and it’s safe. Unplug everything on the circuit, reset the breaker, then plug things back in one at a time. If it’s one appliance, stop using it. If it trips with nothing plugged in, or you can’t find which one it is, don’t keep pushing it back on. Ring a registered electrician.',
+  pay: 60,
+};
+
+export const coldBoiler: CallOut = {
+  id: 'cold-boiler', title: 'Page Ten', address: 'No. 10', client: 'nan',
+  learn: 'If a fuse has blown, ask why before you fit another one.',
+  ring: [
+    say('nan', 'My sister’s boiler won’t start. No light on it, no hum. She rings on Sundays, and she’ll ask to hear it.', 'worried'),
+    say('mo', 'The lamp in the ring socket still works, so the house is fine. That leaves the spur, the boiler, and whatever joins them up.', 'thinking'),
+    say('mo', 'We test where the flex goes in, and no further. Inside a boiler’s case is for a Gas Safe engineer. That’s not me, and it’s not you.', 'thinking'),
+  ],
+  circuit: {
+    board: { w: 1380, h: 860, scene: 'kitchen' },
+    devices: [
+      { id: 'cu', type: 'consumer-unit', x: 180, y: 640, props: { ways: [{ id: 'W1', label: 'Sockets', kind: 'rcbo', rating: 32, curve: 'B' }] } },
+      { id: 'sock', type: 'socket', x: 500, y: 330, label: 'Ring socket', state: { on: true }, props: { load: { name: 'Lamp', watts: 40, art: 'lamp', fuse: 3 } } },
+      { id: 'fcu', type: 'fcu', x: 1050, y: 330, label: 'Fused spur', state: { on: true }, props: { fuse: 3 } },
+      { id: 'boiler', type: 'appliance', x: 760, y: 660, label: 'Boiler, 120 W', props: { load: { name: 'Boiler', watts: 120, art: 'boiler' } } },
+    ],
+    cables: [
+      { id: 'r1', kind: 'twin-earth', csa: 2.5, lengthM: 8, cores: twin, surface: false, path: [[150, 100], [455, 100]],
+        ends: [{ x: 150, y: 480, angle: 90, landed: way('W1') }, { x: 455, y: 175, angle: 90, landed: on('sock') }] },
+      { id: 'r2', kind: 'twin-earth', csa: 2.5, lengthM: 14, cores: twin, surface: false, path: [[545, 50], [215, 50]],
+        ends: [{ x: 545, y: 175, angle: 90, landed: on('sock') }, { x: 215, y: 480, angle: 90, landed: way('W1') }] },
+      { id: 'spur', kind: 'twin-earth', csa: 2.5, lengthM: 3, cores: twin, surface: false, path: [],
+        ends: [{ x: 650, y: 230, angle: 180, tag: 'To the fused spur', landed: on('sock') }, { x: 895, y: 230, angle: 0, tag: 'From the ring socket', landed: on('fcu', 'IN.L', 'IN.N') }] },
+      { id: 'tail', kind: 'flex', csa: 0.75, lengthM: 1.5, cores: flex, surface: true, path: [[1290, 230], [1290, 490], [760, 490]],
+        ends: [{ x: 1205, y: 230, angle: 180, tag: 'To the boiler', landed: on('fcu', 'OUT.L', 'OUT.N') }, { x: 760, y: 505, angle: 90, landed: on('boiler') }] },
+    ],
+    goals: [
+      { id: 'boiler', text: 'The boiler runs', kind: 'works', device: 'boiler',
+        hint: 'Follow the power along: the ring socket, the spur’s supply side, its load side, then the boiler. Test L to N and L to earth at each one. The trouble is between the last good reading and the first bad one.' },
+    ],
+  },
+  instruments: ['voltage-indicator', 'proving-unit', 'continuity', 'insulation'],
+  causes: [
+    { id: 'fuse', name: 'The fuse in the spur, and nothing else', at: 'fcu', state: { fcu: { blown: true } }, mend: 'Fit a new 3 amp fuse', cost: 1,
+      says: say('nan', 'We had a power cut on Thursday. It came back on with quite a thump.', 'thinking'),
+      told: 'Only the fuse. Live going in, dead coming out. And you asked the right question: is there anything behind it that would blow the next one? L to N on the load side read a few hundred ohms, just as a boiler should. So it was only the thump.' },
+    { id: 'pump', name: 'The boiler itself', at: 'boiler', faults: [{ id: 'pump', kind: 'device', device: 'boiler', mode: 'short' }], mend: 'Ring the Gas Safe engineer', cost: 140,
+      says: say('nan', 'It was making a noise like a spoon in a blender. Then it stopped, and I was grateful.', 'worried'),
+      told: 'The fuse had blown, but the fuse wasn’t the trouble. L to N on the load side read next to no ohms: a dead short inside the boiler, and every new fuse would have gone the same way. The pump had packed up. The Gas Safe engineer fitted a new one, and only then did a new fuse stay whole.' },
+    { id: 'blue', name: 'The cable from the socket to the spur', at: 'spur', faults: [{ id: 'blue', kind: 'open-core', cable: 'spur', core: 'N' }], mend: 'Fit a new cable', cost: 30,
+      told: 'A snapped blue. On the supply side, L to earth lit up and L to N didn’t. The live was there, but it had no way home. Test only L to N and you’d have called it dead, with 230 volts sitting on it.' },
+    { id: 'screw', name: 'The supply L screw in the spur', at: 'fcu.IN.L', faults: [{ id: 'screw', kind: 'loose-terminal', terminal: 'fcu.IN.L', ohms: LOOSE }], mend: 'Tighten the screw', cost: 0,
+      says: say('nan', 'It used to come back on if I shut the cupboard hard enough.', 'cheeky'),
+      told: 'A loose screw. From the ring socket’s L to the spur’s supply L should be next to nothing, and it read thousands of ohms. Joined up, but only just. Shutting the cupboard was shaking it back into place.' },
+    { id: 'flex', name: 'The flex from the spur to the boiler', at: 'tail', faults: [{ id: 'flex', kind: 'open-core', cable: 'tail', core: 'L' }], mend: 'Fit a new flex', cost: 8,
+      told: 'The brown had snapped inside the flex. Live came out of the spur and never got to the boiler, and with the spur switched off, L to L along the flex read OL. The coat looked fine. The copper inside gives up first.' },
+  ],
+  reactions: {
+    bang: [say('nan', 'There is DEFINITELY no page for that.', 'shocked'), say('nan', 'I’ll say it was the cat. She hasn’t got a cat.', 'worried')],
+    trip: [say('nan', 'The lamp’s gone too. I shall have to write that down.', 'worried'), say('nan', 'It was only the one thing broken when I rang you.', 'thinking')],
+    works: [say('nan', 'It’s humming! I’ll hold the telephone up to it.', 'proud'), say('nan', 'Warm radiators, and nobody in Accra need ever know.', 'cheeky')],
+  },
+  outro: [say('nan', 'I’ve written her a page ten. It says “it’s fine”.', 'cheeky')],
+  realLife: 'If a fused spur blows once, a new fuse of the same size may be all it needs. If that one blows too, stop: something behind it is broken, and a bigger fuse only takes away the protection. Anything inside a boiler’s case is for a Gas Safe engineer, by law where it touches the gas. The wiring up to it is for a registered electrician.',
+  pay: 60,
+};

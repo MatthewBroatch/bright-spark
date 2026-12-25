@@ -75,6 +75,21 @@ export const testing: CodexEntry[] = [
     related: ['consumer-unit', 'sleeving', 'safe-isolation'],
   },
   {
+    id: 'fault-finding', title: 'Finding a fault', group: 'Testing',
+    oneLiner: 'Cross off what it can’t be. Mend what’s left.',
+    body: [
+      'Start with what still works. If next door’s light is on, the breaker and everything on the way to that light are doing their jobs. That’s half the list gone, and you haven’t picked up a meter.',
+      'Then **test in the middle**. If the middle’s good, the trouble is further on. If it’s bad, the trouble’s behind you. Keep halving what’s left. Sixteen suspects take four tests.',
+      'Each kind of fault leaves its own mark. A **break** reads **OL** on the continuity tester. A **loose screw** gets through, but reads far more ohms than it should. A **touch**, from a nail or damp, reads tiny on the insulation tester. A **broken neutral** lights a voltage tester from L to earth but not from L to N, so it looks dead when it isn’t.',
+      'One trap: anything still plugged in and switched on is a **way round**. A snapped wire can read a few hundred ohms, because the meter has gone the long way, through a kettle. Switch things off or unplug them before you trust a dead test.',
+      'If a breaker trips only when something’s switched on, **unplug the lot and add one thing at a time**. If one appliance does it, that’s your culprit. If everything does it, look at the wiring they share.',
+      'Then ask **why**. A fuse that blew because of the pump behind it will blow again. And don’t keep pushing a breaker back on: it’s telling you something.',
+    ],
+    facts: [{ k: 'Break', v: 'OL, end to end' }, { k: 'Loose screw', v: 'Too many ohms, end to end' }, { k: 'Touch', v: 'Tiny megohms, wire to wire' }, { k: 'Broken neutral', v: 'L to earth lit, L to N dark' }],
+    myth: { claim: 'If it’s dead, change the socket', truth: 'A dead socket is usually the messenger. The trouble is often in the one before it.' },
+    related: ['continuity', 'insulation-resistance', 'voltage-indicator', 'overloading', 'safe-isolation'],
+  },
+  {
     id: 'continuity', title: 'Continuity test', group: 'Testing',
     oneLiner: 'Is it really joined up all the way?',
     body: [

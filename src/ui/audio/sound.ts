@@ -123,6 +123,12 @@ export const sound = {
   }),
   star: (i: number) => { if (ready()) { const f = [659, 831, 1047][i] ?? 1047; tone({ f, t: 0.7, g: 0.24 }); tone({ f: f * 2, t: 0.5, g: 0.1, at: 0.03 }); noise({ t: 0.2, f: 8000, g: 0.08 }); } },
   coin: play(() => { tone({ f: 988, t: 0.07, type: 'square', g: 0.09 }); tone({ f: 1319, t: 0.3, type: 'square', g: 0.09, at: 0.07 }); }),
+  /** An old British phone: ring ring, then a wait. */
+  ring: play(() => { for (const at of [0, 0.6]) { for (const f of [400, 450]) tone({ f, t: 0.42, type: 'triangle', g: 0.16, at, a: 0.02 }); for (let i = 0; i < 9; i++) tone({ f: i % 2 ? 1480 : 1180, t: 0.09, g: 0.09, at: at + i * 0.045 }); } }),
+  /** Handset up, or down. */ handset: play(() => { noise({ t: 0.04, f: 1400, g: 0.5 }); tone({ f: 190, to: 120, t: 0.07, g: 0.3 }); noise({ t: 0.03, f: 2600, g: 0.3, at: 0.09 }); }),
+  /** Holding your breath. */ drum: play(() => { tone({ f: 74, to: 44, t: 0.26, g: 0.8 }); tone({ f: 66, to: 40, t: 0.24, g: 0.5, at: 0.24 }); }),
+  /** Something perfectly good going in a skip. */ skip: play(() => { noise({ t: 0.3, f: 500, to: 180, g: 0.7, type: 'lowpass' }); for (const [at, f] of [[0, 310], [0.07, 470], [0.16, 260], [0.27, 390]]) { tone({ f, to: f * 0.8, t: 0.22, type: 'square', g: 0.07, at }); noise({ t: 0.05, f: f * 6, g: 0.3, at }); } }),
+  sad: play(() => { [[311, 0], [294, 0.26], [277, 0.52], [233, 0.78]].forEach(([f, at], i) => tone({ f, to: i === 3 ? f * 0.86 : f, t: i === 3 ? 0.9 : 0.24, type: 'triangle', g: 0.24, at })); }),
   beep: play(() => tone({ f: 1760, t: 0.09, type: 'square', g: 0.09 })),
   door: play(() => { [0, 0.13, 0.3].forEach(at => { tone({ f: 170, to: 100, t: 0.08, g: 0.5, at }); noise({ t: 0.03, f: 1200, g: 0.25, at }); }); }),
   fairy: (i: number) => { if (ready()) tone({ f: [523, 587, 659, 784, 880, 1047, 1175, 1319][i % 8], t: 0.5, g: 0.09 }); },

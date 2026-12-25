@@ -1,5 +1,6 @@
 /** Everything the player reads or wires. Pure data. */
 import type { GameContent } from '../shared/types';
+import { callouts } from './callouts';
 import { chapters } from './chapters';
 import { characters } from './characters';
 import { codex } from './codex';
@@ -25,4 +26,5 @@ export const content: GameContent = {
   ],
   codex,
   quiz,
+  callouts,
 };

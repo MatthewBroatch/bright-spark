@@ -16,10 +16,11 @@ import { Test } from './testing';
 import { Join, LockOff } from './locking';
 import { BreakerBench, SizeUp } from './breaker';
 import { RingBench } from './ring';
+import { Halve } from './halve';
 import { Splash, Zones } from './wet';
 import { Compare, Dials, FuseOrFlex, PickFuse, WorkOut } from './steps';
 
-const HANDS = new Set<LabStep['kind']>(['strip', 'fetch', 'test', 'lock-off', 'join', 'tag', 'breaker', 'ring', 'size-up', 'splash', 'zones']);
+const HANDS = new Set<LabStep['kind']>(['strip', 'fetch', 'test', 'lock-off', 'join', 'tag', 'breaker', 'ring', 'size-up', 'splash', 'zones', 'halve']);
 /** Mo's bench: hands-on lessons, one idea at a time. */
 export function LabJob({ level }: { level: LabLevel }) {
   const go = useGame(g => g.go), [phase, setPhase] = useState<'chat' | 'work' | 'done'>(level.intro.length ? 'chat' : 'work');
@@ -39,7 +40,7 @@ export function LabJob({ level }: { level: LabLevel }) {
     <main className="bench" key={key}>
       {step.kind === 'dials' ? <Dials step={step} {...p} /> : step.kind === 'compare' ? <Compare step={step} {...p} /> : step.kind === 'work-out' ? <WorkOut step={step} {...p} /> : step.kind === 'fuse-or-flex' ? <FuseOrFlex step={step} {...p} /> : step.kind === 'pick-fuse' ? <PickFuse step={step} {...p} />
         : step.kind === 'strip' ? <Strip step={step} {...p} /> : step.kind === 'fetch' ? <Fetch step={step} {...p} /> : step.kind === 'test' ? <Test step={step} {...p} /> : step.kind === 'lock-off' ? <LockOff step={step} {...p} /> : step.kind === 'join' ? <Join step={step} {...p} /> : step.kind === 'tag' ? <Tag step={step} {...p} />
-        : step.kind === 'breaker' ? <BreakerBench step={step} {...p} /> : step.kind === 'ring' ? <RingBench step={step} {...p} /> : step.kind === 'size-up' ? <SizeUp step={step} {...p} /> : step.kind === 'splash' ? <Splash step={step} {...p} /> : <Zones step={step} {...p} />}
+        : step.kind === 'breaker' ? <BreakerBench step={step} {...p} /> : step.kind === 'ring' ? <RingBench step={step} {...p} /> : step.kind === 'size-up' ? <SizeUp step={step} {...p} /> : step.kind === 'halve' ? <Halve step={step} {...p} /> : step.kind === 'splash' ? <Splash step={step} {...p} /> : <Zones step={step} {...p} />}
     </main>
     {phase === 'chat' && <Intro level={level} end="To the bench" done={() => setPhase('work')} />}
     {phase === 'done' && <Debrief level={level} stars={labStars(hints, free, misses)} met={[true, hints <= free, misses === 0]} hints={Math.max(0, hints - free)} again={again} reasons={['Everything tried on the bench', 'No hints', cleanLine(level.steps, misses)]} />}

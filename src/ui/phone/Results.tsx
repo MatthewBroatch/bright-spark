@@ -3,7 +3,7 @@ import './phone.css';
 import { content } from '../../content';
 import type { Level } from '../../shared/types';
 import { sound } from '../audio/sound';
-import { boss, finalJob, reducedMotion, useGame } from '../state/game';
+import { boss, finalJob, isCallBench, recordOf, reducedMotion, useGame } from '../state/game';
 import { nextJob, payFor } from '../state/progress';
 import { Portrait } from '../portraits/Portrait';
 import { Star } from '../common/icons';
@@ -18,8 +18,8 @@ export interface ResultsProps {
 }
 /** After a job on a phone: stars, pay, what you learned, what's next. */
 export function Results({ level, stars, hints, reasons, met, again, replay, tidy }: ResultsProps) {
-  const { finish, go, play, save } = useGame(), calm = reducedMotion();
-  const [wasDone] = useState(() => (save.levels[level.id]?.stars ?? 0) > 0), [earned, setEarned] = useState(0), [pay, setPay] = useState(0), [shown, setShown] = useState(0), [lit, setLit] = useState(false), [more, setMore] = useState(false), [away, setAway] = useState(false), main = useRef<HTMLButtonElement>(null), timer = useRef<number>(0);
+  const { finish, go, play, ring, save } = useGame(), calls = isCallBench(level), calm = reducedMotion();
+  const [wasDone] = useState(() => (recordOf(save, level)?.stars ?? 0) > 0), [earned, setEarned] = useState(0), [pay, setPay] = useState(0), [shown, setShown] = useState(0), [lit, setLit] = useState(false), [more, setMore] = useState(false), [away, setAway] = useState(false), main = useRef<HTMLButtonElement>(null), timer = useRef<number>(0);
   useEffect(() => {
     const got = finish(level, stars, payFor(level.pay, stars, hints)), t: Array<ReturnType<typeof setTimeout>> = []; setEarned(got);
     t.push(setTimeout(() => { setLit(true); sound.lightOn(); }, calm ? 0 : 260));
@@ -46,7 +46,7 @@ export function Results({ level, stars, hints, reasons, met, again, replay, tidy
       <div className="lesser">{tidy && <button className="btn small" onClick={() => { sound.tick(); tidy(); }}>Go back and add the extras</button>}<button className="btn small" onClick={again}>Start this job again</button></div>
     </div>
     <div className="phonefoot">
-      {final ? <button ref={main} className="btn go big" onClick={() => go({ at: 'finale' })}>Throw the big switch</button> : next && next.id !== level.id ? <button ref={main} className="btn go big" onClick={() => { sound.door(); play(next); }}><small>Next job</small>{next.title}</button> : null}
+      {final ? <button ref={main} className="btn go big" onClick={() => go({ at: 'finale' })}>Throw the big switch</button> : calls ? <button ref={main} className="btn go big" onClick={() => ring()}><small>It’s ringing</small>Answer the phone</button> : next && next.id !== level.id ? <button ref={main} className="btn go big" onClick={() => { sound.door(); play(next); }}><small>Next job</small>{next.title}</button> : null}
       <div className="pair">{replay && <button className="btn" onClick={async () => { setAway(true); await replay(); setAway(false); }}>Watch it again</button>}<button className="btn" onClick={() => go({ at: 'street' })}>Back to the street</button></div>
     </div>
   </div>;

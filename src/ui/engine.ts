@@ -1,2 +1,2 @@
 /** The one door between the game and the physics. */
-export { engine } from '../engine';
+export { callouts, engine } from '../engine';

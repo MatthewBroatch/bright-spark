@@ -162,6 +162,9 @@ export function build(inst: Installation, options: BuildOptions = {}): Circuit {
       if (e) c.faults.set(net.join(node, e, ohms), { at: at(terminal) });
     };
     const earthed = deviceFault(id, 'line-to-earth') || !!p.load?.caseFault;
+    // Line on the metal, or only a leak: damp in a kettle's element.
+    const leaky = inst.faults.find(f => f.kind === 'device' && f.device === id && f.mode === 'line-to-earth');
+    const caseOhms = leaky?.kind === 'device' && !p.load?.caseFault ? Math.max(DEAD_SHORT, leaky.ohms ?? CASE_FAULT) : CASE_FAULT;
 
     switch (spec.type) {
       case 'battery': {
@@ -204,7 +207,7 @@ export function build(inst: Installation, options: BuildOptions = {}): Circuit {
           }
           line = busL; neutral = busN;
         }
-        if (earthed) toCase(line, 'IN.L', CASE_FAULT);
+        if (earthed) toCase(line, 'IN.L', caseOhms);
         for (const w of p.ways ?? []) {
           if (w.kind === 'spare') continue;
           const s = state.ways[w.id];
@@ -223,7 +226,7 @@ export function build(inst: Installation, options: BuildOptions = {}): Circuit {
       case 'ceiling-rose': case 'light': {
         const line = spec.type === 'light' ? 'L' : 'SL';
         attach(at(line), at('N'), p.watts ?? p.load?.watts ?? 9, p.volts ?? MAINS_VOLTS);
-        if (earthed) toCase(at(line), line, CASE_FAULT);
+        if (earthed) toCase(at(line), line, caseOhms);
         break;
       }
       case 'switch-1way': case 'pull-cord': if (closed) net.join(at('COM'), at('L1'), CONTACT); break;
@@ -260,7 +263,7 @@ export function build(inst: Installation, options: BuildOptions = {}): Circuit {
         if (!state.blown) c.fuses.push({ device: id, branch: net.join(pinL, at('L'), CONTACT), rating: state.fuse });
         if (p.load) attach(at('L'), at('N'), p.load.watts, p.volts ?? MAINS_VOLTS);
         else c.outlets.set(id, { a: net.node(at('L')), b: net.node(at('N')), branch: c.fuses.length && !state.blown ? c.fuses[c.fuses.length - 1].branch : -1 });
-        if (earthed) toCase(at('L'), 'L', CASE_FAULT);
+        if (earthed) toCase(at('L'), 'L', caseOhms);
         break;
       }
       case 'socket': {
@@ -270,7 +273,7 @@ export function build(inst: Installation, options: BuildOptions = {}): Circuit {
         if (!p.load) {
           c.outlets.set(id, { a: net.node(out), b: net.node(at('N')), branch: through });
           if (short) c.faults.set(net.join(at('L'), at('N'), DEAD_SHORT), { at: at('L') });
-          if (earthed) toCase(at('L'), 'L', CASE_FAULT);
+          if (earthed) toCase(at('L'), 'L', caseOhms);
           break;
         }
         const inside = `${id}~load`;
@@ -289,19 +292,19 @@ export function build(inst: Installation, options: BuildOptions = {}): Circuit {
         // The neutral contact still closes when only the fuse has gone.
         if (closed && !(spursOpen && spec.type === 'fcu')) net.join(at('IN.N'), at('OUT.N'), CONTACT);
         c.outlets.set(id, { a: net.node(at('OUT.L')), b: net.node(at('OUT.N')), branch: through });
-        if (earthed) toCase(at('OUT.L'), 'OUT.L', CASE_FAULT);
+        if (earthed) toCase(at('OUT.L'), 'OUT.L', caseOhms);
         break;
       }
       case 'appliance':
         if (p.load) attach(at('L'), at('N'), p.load.watts, p.volts ?? MAINS_VOLTS);
         else c.outlets.set(id, { a: net.node(at('L')), b: net.node(at('N')), branch: -1 });
-        if (earthed) toCase(at('L'), 'L', CASE_FAULT);
+        if (earthed) toCase(at('L'), 'L', caseOhms);
         break;
       case 'met': case 'pipe': case 'connector': break;
     }
     if (earthed && isSwitch(spec.type) && !hasOwnSwitch(spec.type) && spec.type !== 'socket') {
       const first = switchedTerminals(spec.type)[0];
-      toCase(at(first), first, CASE_FAULT);
+      toCase(at(first), first, caseOhms);
     }
 
     function attachPlugged(inside: string) {
@@ -311,7 +314,7 @@ export function build(inst: Installation, options: BuildOptions = {}): Circuit {
       const branch = loads && !open && load.watts > 0 ? net.join(na, nb, MAINS_VOLTS ** 2 / load.watts) : -1;
       c.loads.set(id, { a: na, b: nb, watts: load.watts, volts: MAINS_VOLTS, branch });
       if (short) c.faults.set(net.join(na, nb, DEAD_SHORT), { at: at('L') });
-      if (earthed) toCase(inside, 'L', CASE_FAULT);
+      if (earthed) toCase(inside, 'L', caseOhms);
     }
   }
 

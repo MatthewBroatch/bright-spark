@@ -23,7 +23,7 @@ function initialState(spec: DeviceSpec, startsLive: boolean): DeviceState {
 }
 
 export function createInstallation(level: WiringLevel): Installation {
-  const inst: Installation = { devices: {}, cables: {}, landings: {}, sleeves: {}, wires: {}, faults: structuredClone(level.faults ?? []) };
+  const inst: Installation = { devices: {}, cables: {}, landings: {}, sleeves: {}, wires: {}, faults: structuredClone(level.faults ?? []), ...(level.callOut && { culprit: level.callOut.guilty }) };
   for (const spec of level.devices) {
     inst.devices[spec.id] = { spec: structuredClone(spec), state: initialState(spec, level.startsLive ?? false) };
   }
@@ -47,7 +47,7 @@ export function cloneInstallation(inst: Installation): Installation {
   }
   const cables: Installation['cables'] = {};
   for (const [id, c] of Object.entries(inst.cables)) cables[id] = { ...c };
-  return { devices, cables, landings: { ...inst.landings }, sleeves: { ...inst.sleeves }, wires: { ...inst.wires }, faults: [...inst.faults] };
+  return { devices, cables, landings: { ...inst.landings }, sleeves: { ...inst.sleeves }, wires: { ...inst.wires }, faults: [...inst.faults], ...(inst.culprit !== undefined && { culprit: inst.culprit }) };
 }
 
 export function applySolution(level: WiringLevel, before: Installation): { inst: Installation; log: Action[] } {

@@ -137,11 +137,11 @@ export function labelPlaces(devices: DeviceSpec[], busy: Pt[], board: { w: numbe
   return out;
 }
 /** A place for the paper tag on a cable end: beside its sheath, off the cores, accessories and other tags. */
-export function tagSpot(end: CableEnd, text: string, board: { w: number; h: number }, busy: Pt[], devices: DeviceSpec[], others: Array<Pt & { w?: number }>, scale = 1, strips: Array<{ x0: number; y0: number; x1: number; y1: number }> = []): Pt & { hook: Pt; w: number; cost: number } {
+export function tagSpot(end: CableEnd, text: string, board: { w: number; h: number }, busy: Pt[], devices: DeviceSpec[], others: Array<Pt & { w?: number }>, scale = 1, strips: Array<{ x0: number; y0: number; x1: number; y1: number }> = [], along?: (back: number) => Pt & { angle: number }): Pt & { hook: Pt; w: number; cost: number } {
   const w = (text.length * 9.6 + 34) * scale; let best = { ...polar(end, end.angle + 180, 60), hook: { x: end.x, y: end.y }, w, cost: Infinity }, cost = Infinity;
   const boxes = devices.map(d => { const l = layoutOf(d); return { x0: d.x + l.x0, x1: d.x + l.x1, y0: d.y + l.y0, y1: d.y + l.y1 }; }).concat(strips);
   for (const back of [30, 60, 95, 130, 170, 215]) for (const side of [90, -90]) for (const gap of [34 * scale, 48 * scale, 66 * scale, 92 * scale, 125 * scale]) {
-    const hook = polar(end, end.angle + 180, back), out = polar({ x: 0, y: 0 }, end.angle + 180 + side, 1);
+    const on = along?.(back) ?? { ...polar(end, end.angle + 180, back), angle: end.angle + 180 }, hook = { x: on.x, y: on.y }, out = polar({ x: 0, y: 0 }, on.angle + side, 1);
     const p = { x: hook.x + out.x * (gap - 14 + Math.abs(out.x) * w / 2), y: hook.y + out.y * gap };
     let k = back * 0.3 + gap * 0.4 + (out.y < -0.5 ? 8 : 0);
     k += Math.max(0, w / 2 + 6 - p.x, p.x + w / 2 + 6 - board.w, 22 - p.y, p.y + 22 - board.h) * 12;

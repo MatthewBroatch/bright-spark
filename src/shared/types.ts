@@ -150,7 +150,7 @@ export type Fault =
   | { id: string; kind: 'open-core'; cable: string; core: string }                         // snapped / never connected inside
   | { id: string; kind: 'core-to-core'; cable: string; cores: [string, string]; ohms: number } // nail through the cable, damp
   | { id: string; kind: 'loose-terminal'; terminal: TerminalRef; ohms: number }             // high resistance joint
-  | { id: string; kind: 'device'; device: string; mode: 'open' | 'short' | 'line-to-earth' };
+  | { id: string; kind: 'device'; device: string; mode: 'open' | 'short' | 'line-to-earth'; /** line-to-earth only: how good the path is. Missing = bare metal, and it bangs. 2000 = damp: an RCD drops quietly, and only an insulation test finds it */ ohms?: number };
 
 // ───────────────────────── Live installation (game state) ─────────────────────────
 
@@ -166,6 +166,8 @@ export interface Installation {
   sleeves: Record<CoreEndRef, WireColour>;
   wires: Record<string, WireSpec>;
   faults: Fault[];
+  /** Call-outs only: the id of the guilty Cause, set when the job is created and never cleared. The engine's business: keep it when copying, don't show it. */
+  culprit?: string;
 }
 
 // ───────────────────────── Solver output ─────────────────────────
@@ -241,6 +243,8 @@ export type Goal = { id: string; text: string; /** Shown when it fails: explain 
   | { kind: 'measure'; instrument: Instrument }                          // actually used it
   | { kind: 'joined'; a: TerminalRef; b: TerminalRef }                   // electrically continuous (bonding etc)
   | { kind: 'isolated-by'; device: string; switch: string }              // switch off = no live or neutral path left to the device
+  | { kind: 'no-waste' }                                                 // call-outs: the first part they swapped was the guilty one
+  | { kind: 'mended' }                                                   // call-outs: nothing broken is still in there, however well things work round it
   | { kind: 'safe' }                                                     // Mo's inspection: EngineApi.inspect finds nothing. On every mains job.
 );
 
@@ -280,7 +284,7 @@ export type Action =
   | { t: 'measure'; instrument: Instrument; a: TerminalRef; b: TerminalRef; value: number | null }
   | { t: 'touch'; ref: string }                                          // moved a core or landed a wire
   | { t: 'shock'; at: TerminalRef }
-  | { t: 'accuse'; fault: string | null }                                // pointed at a suspected fault
+  | { t: 'accuse'; fault: string | null }                                // pointed at a suspected fault. On a call-out: the id of the Cause they mended, right or wrong
   | { t: 'power-on' };
 
 export interface IsolationReport {
@@ -365,6 +369,8 @@ export interface WiringLevel extends LevelBase {
   instruments?: Instrument[];
   /** Mains is already on when the player arrives: touching a live terminal hurts. */
   startsLive?: boolean;
+  /** Call-outs only, filled in by `callouts.level`: who did it, and the circuit it is judged against. Not for the player. */
+  callOut?: { call: CallOut; guilty: string };
   goals: Goal[];
   /** Escalating nudges, vaguest first. Taking one costs a little. */
   hints: string[];
@@ -473,6 +479,11 @@ export type LabStep = {
   | { kind: 'size-up'; load: LoadSpec; breakers: number[]; cables: Csa[] }
   /** Fittings, and water to throw at them (shared/lab.ts staysDry). Pick one, wet it, see if it goes bang. Done when every `tries` has been done. */
   | { kind: 'splash'; fittings: Array<{ id: string; name: string; art: string; /** second figure of the IP number, 0 = none */ ip: number; says: string }>; tries: Array<{ fitting: string; water: Water; say: string }> }
+  /**
+   * A long run of joints with one break hidden in it, somewhere new each go. Tap a joint and the tester lights (power gets this far) or stays dark.
+   * What's been cleared greys out. Done when the break is pinned between two neighbours. `par` = tests needed if you keep halving it.
+   */
+  | { kind: 'halve'; joints: number; par: number; /** Mo: found it within par, and found it the long way */ says: { quick: string; slow: string } }
   /** The bathroom from Des's job, zones hidden. Tap each place: its zone colours in, with its name and why. Done when all are found. */
   | { kind: 'zones'; places: Array<{ slot: 'zone-0' | 'zone-1' | 'zone-2' | 'outside' | 'beyond'; name: string; says: string }> }
 );
@@ -493,6 +504,83 @@ export interface BenchSpot {
 export interface BenchTry { meter: string; spot: string; /** with the bench's light switch like this */ light?: 'on' | 'off'; /** Mo, the moment it's done */ say: string }
 
 export type Level = WiringLevel | SpotLevel | PlaceLevel | LabLevel;
+
+// ───────────────────────── Call-outs ─────────────────────────
+
+/**
+ * One thing that could be behind a customer's trouble. All of a call-out's causes are its suspects: the player sees every name,
+ * and one of them, picked afresh each visit, is guilty.
+ */
+export interface Cause {
+  id: string;
+  /** On the list of suspects, in words the customer would follow: "The cable from socket 1 to socket 2", "The kettle". */
+  name: string;
+  /** Where to tap to blame it: a device, cable or terminal id. Two causes may share one; the UI then asks which. */
+  at: string;
+  /** What's wrong when this one's guilty. Any mix; at least one. */
+  faults?: Fault[];
+  /** Somebody's handiwork: core ends that sit somewhere other than where the sound circuit has them. null = fallen out. */
+  landings?: Record<CoreEndRef, TerminalRef | null>;
+  /** deviceId → state it's found in: { blown: true }. */
+  state?: Record<string, Partial<DeviceState>>;
+  /** The button that puts it right: "Fit a new cable", "Tighten the screw". */
+  mend: string;
+  /** Pounds for the part. Charged whether or not it needed changing. */
+  cost: number;
+  /** An extra thing the customer mentions when it's this one. A real clue, never the answer. */
+  says?: Line;
+  /** Mo, once it's proved: what it was, and the reading that gave it away. */
+  told: string;
+}
+
+/** A customer, a sound circuit, and four to six things that could have gone wrong with it. */
+export interface CallOut {
+  id: string;
+  title: string;
+  address: string;
+  client: string;
+  /** What this one teaches about finding faults, one plain sentence. */
+  learn: string;
+  /** The phone call. True whichever cause is guilty. */
+  ring: Line[];
+  /** The circuit as it should be: wired, working and safe. Goals are what "mended" means; the engine adds the ones every call-out has. */
+  circuit: Pick<WiringLevel, 'board' | 'devices' | 'cables' | 'wires' | 'goals'>;
+  instruments: Instrument[];
+  causes: Cause[];
+  reactions?: LevelBase['reactions'];
+  outro?: Line[];
+  realLife: string;
+  pay: number;
+}
+
+/** A test worth doing next, and what it would settle. */
+export interface Clue {
+  instrument: Instrument;
+  a: TerminalRef;
+  b: TerminalRef;
+  /** Voltage tester: power on. Dead-circuit meters: isolated first. */
+  power: 'on' | 'off';
+  /** Switches to move first, as in a truth table: { kettle: true }, or { cu: false } for the main switch. Missing = leave them as they are. */
+  set?: Positions;
+  /** Wires to move first, with the power off. null = take it off; a terminal = put it back there. Missing = leave them as they are. */
+  land?: Record<CoreEndRef, TerminalRef | null>;
+}
+
+/** Exported from src/engine/index.ts as `callouts`. Pure, like the rest of the engine. */
+export interface CallOutApi {
+  /** The job as the player finds it: the sound circuit, this cause's trouble, live, with the shared goals added. */
+  level(call: CallOut, guilty: string): WiringLevel;
+  /** Fit the new part (or tighten the screw). Cures this cause's trouble if it's there; a sound part swapped changes nothing. */
+  mend(call: CallOut, inst: Installation, cause: string): Installation;
+  /** Suspects this reading clears: had they been guilty, with everything else as it stands, it would have read differently. */
+  clearedByTest(call: CallOut, inst: Installation, instrument: Instrument, a: TerminalRef, b: TerminalRef): string[];
+  /** Suspects cleared by what can be seen: what runs, what's dead and what trips, with things switched as they are. */
+  clearedByLooking(call: CallOut, inst: Installation): string[];
+  /** The test that best splits the suspects left. null once there's nothing left to split. */
+  nextTest(call: CallOut, inst: Installation, left: string[]): Clue | null;
+  /** Fewest tests that pin this one down when you always split what's left. Shown afterwards, never as a target. */
+  par(call: CallOut, guilty: string): number;
+}
 
 export interface Chapter { id: string; title: string; strap: string; /** one sentence */ about: string; levels: string[] }
 
@@ -526,4 +614,6 @@ export interface GameContent {
   levels: Level[];
   codex: CodexEntry[];
   quiz: QuizQuestion[];
+  /** After the finale: a bench on hunting faults, then the phone keeps ringing. Not campaign jobs. */
+  callouts?: { bench: LabLevel; cases: CallOut[] };
 }

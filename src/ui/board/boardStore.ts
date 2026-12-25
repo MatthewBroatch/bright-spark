@@ -5,7 +5,7 @@ import type { Action, Csa, Line, GoalResult, Installation, Instrument, Reading, 
 import { sound } from '../audio/sound';
 import { reducedMotion, useGame } from '../state/game';
 import { addWire, answerSteps, applyStep, coachMet, endAt, isIsolating, isJoining, rightScrew, wantedScrew, endLocked, energised, energiseSteps, goalDevices, isBang, isOrigin, isWireEnd, landEnd, litCount, otherEnd, parseWireEnd, restoreWiring, roomAt, setDevice, setWay, switchSteps } from './edit';
-import { MO_DEAD, MO_POINT, MO_RELIVE, moOnEvents, moOnResults, moOnScrew, moOnShock, moOnSlip, type Said } from './moSays';
+import { MO_DEAD, MO_POINT, MO_RELIVE, moOnCall, moOnEvents, moOnResults, moOnScrew, moOnShock, moOnSlip, type Said } from './moSays';
 import { isolationNow } from '../job/isolationNow';
 import { wantsIsolation, whyNot } from '../job/isolationTalk';
 import type { Trace } from './trace';
@@ -38,8 +38,9 @@ export interface BoardState {
   /** Why the last dark reading didn't count, for the tester's own screen. */ note: string | null;
   coach: number; /** Tips up to this one have been waved away. Mo speaks up again at the next. */ quiet: number; /** Asking first: switching on now would undo the making safe. */ ask: boolean;
   switched: Set<string>; animating: boolean; warm: Set<string>;
+  /** Call-outs: what Mo is walking the player through, one move at a time. `tool` is the button it needs. */ guide: (Tip & { tool?: string }) | null;
   /** Phones only: a scene the camera is running, and what it needs on the board. */
-  scene: 'tour' | 'run' | 'hold' | null; trace: Trace | null; caption: string | null; mark: Pt | null; /** What the inspection found, with Mo's tester on it. */ danger: Danger | null; held: Held | null;
+  scene: 'tour' | 'run' | 'hold' | null; trace: Trace | null; caption: string | null; mark: (Pt & { /** ring a whole cable, not just a spot */ cable?: string }) | null; /** What the inspection found, with Mo's tester on it. */ danger: Danger | null; held: Held | null;
 }
 export interface Danger { at: Pt; reads: string; live: boolean }
 /** Why the power run ended early, in Mo's words. */
@@ -51,7 +52,7 @@ const init = (level: WiringLevel, sandbox: boolean, inst?: Installation): BoardS
   level, sandbox, inst: inst ?? (level.id ? engine.createInstallation(level) : empty), before: null, sol: null, powered: false, phase: 'wiring', dim: false,
   log: [], undo: [], redo: [], tool: level.wirePalette?.length && !level.cables.length ? { t: 'reel', i: 0 } : { t: 'hand' }, picked: null, wireSel: null,
   results: null, shown: 0, guest: null, peek: 0, said: null, toast: null, bangs: 0, shocks: 0, hints: 0, showedMe: false, tries: 0, told: new Set(), fx: [], jolt: 0, flash: 0, flow: false,
-  instrument: null, probes: { a: null, b: null }, reading: null, proved: false, note: null, coach: 0, quiet: -1, ask: false, switched: new Set(), animating: false, warm: new Set(),
+  instrument: null, probes: { a: null, b: null }, reading: null, proved: false, note: null, coach: 0, quiet: -1, ask: false, switched: new Set(), animating: false, warm: new Set(), guide: null,
   scene: null, trace: null, caption: null, mark: null, danger: null, held: null,
 });
 
@@ -90,11 +91,29 @@ async function react(kind: Moment | null, me: number) {
   if (run === me) set({ guest: null });
 }
 
+/** On a call-out, whoever is keeping the notes. The board only says what happened, never what it means. */
+export interface Witness {
+  /** A meter was read. `placed`: the player put a probe down, as opposed to working a switch with both already on. */
+  tested(inst: Installation, instrument: Instrument, a: TerminalRef, b: TerminalRef, reading: Reading, placed: boolean): void;
+  /** Things settled: this is what anyone in the room can see. */ looked(): void;
+  /** "That's it!", and this is what was tapped. */ blame(id: string): void;
+  /** The player waved Mo's help away. */ enough(): void;
+}
+let witness: Witness | null = null;
+export const setWitness = (w: Witness | null) => { witness = w; };
+const onCall = () => !!get().level.callOut;
+/** Every bang on a call-out shows at the board, where the noise is. Sparks in the wall would point at the nail. */
+const boardAt = (i: Installation): Pt => { const cu = Object.values(i.devices).find(d => d.spec.type === 'consumer-unit'); return cu ? { x: cu.spec.x, y: cu.spec.y } : { x: 0, y: 0 }; };
+/** Has the player put a wire somewhere it was neither found nor belongs? Then a bang is theirs. Otherwise the fault did it. */
+const ownDoing = (l: WiringLevel, i: Installation) => l.callOut!.call.circuit.cables.some((c, k) => c.ends.some((end, e) => c.cores.some(({ id }) => { const now = i.landings[`${c.id}:${e}:${id}`]; return !!now && now !== (end.landed?.[id] ?? null) && now !== (l.cables[k]?.ends[e].landed?.[id] ?? null); })));
+
 /** Acts out one thing that just happened. */
 async function playEvent(e: SimEvent) {
     const i = get().inst, calm = reducedMotion();
+    // Live metal and a hot cable are for the tester to find on a call-out, not for the scenery to give away.
+    if (onCall() && (e.kind === 'case-live' || e.kind === 'cable-overheat')) return;
     switch (e.kind) {
-      case 'bang': sound.bang(); addFx({ kind: 'bang', at: (e.cable && midCable(i, e.cable)) || termAt(i, e.at) }, 2600); set(s => ({ jolt: s.jolt + 1, flash: calm ? s.flash : s.flash + 1 })); await wait(520); break;
+      case 'bang': sound.bang(); addFx({ kind: 'bang', at: onCall() ? boardAt(i) : (e.cable && midCable(i, e.cable)) || termAt(i, e.at) }, 2600); set(s => ({ jolt: s.jolt + 1, flash: calm ? s.flash : s.flash + 1 })); await wait(520); break;
       case 'mcb-trip': sound.trip(); set({ inst: setWay(i, e.device, e.way, { on: false, tripped: true }) }); addFx({ kind: 'trip', at: termAt(i, `${e.device}.${e.way}.L`) }); await wait(480); break;
       case 'rcd-trip': sound.trip(); set({ inst: e.way ? setWay(i, e.device, e.way, { on: false, tripped: true }) : setDevice(i, e.device, { boardRcdTripped: true }) }); addFx({ kind: 'trip', at: e.way ? termAt(i, `${e.device}.${e.way}.L`) : devAt(i, e.device) }); await wait(480); break;
       case 'fuse-blown': sound.fuse(); set({ inst: setDevice(i, e.device, { blown: true }) }); addFx({ kind: 'pop', at: devAt(i, e.device) }); await wait(620); break;
@@ -110,11 +129,11 @@ async function playEvents(events: SimEvent[], settled: Installation, me: number)
   if (!events.length) { set({ inst: settled }); return; }
   for (const e of events) { if (run !== me) return; await playEvent(e); }
   if (run !== me) return;
-  const bang = countBang(events);
+  const mine = !onCall() || ownDoing(get().level, get().inst), bang = mine && countBang(events);
   set({ inst: settled });
   if (bang) { const n = get().peek + 1; set({ peek: n }); setTimeout(() => { if (get().peek === n) set({ peek: 0 }); }, 3800); }
   await react(momentOf(events), me); if (run !== me) return;
-  say(moOnEvents(events, settled));
+  say(onCall() ? moOnCall(events) : moOnEvents(events, settled));
 }
 
 /** Solve the live installation, act out any drama, show the result. */
@@ -124,6 +143,7 @@ async function resolve(me = run): Promise<void> {
   // A dead short never gets as far as lighting anything, so show the drama before the settled picture.
   if (s.events.length) { await playEvents(s.events, s.settled, me); if (run !== me) return; }
   set({ sol: s, inst: s.settled });
+  if (get().phase !== 'sequence') witness?.looked();
 }
 
 function edit(next: Installation, touched?: string, join = false) {
@@ -146,6 +166,8 @@ let nag: Said | null = null;
 /** Something was tested or proved. Tick it off out loud, or say why it didn't count. `was`: steps done before. */
 function isolated(was: number) {
   const { level, inst, log, said } = get(); if (!wantsIsolation(level)) return;
+  // With the power on, a dark tester on a call-out is a clue, not a mistake.
+  if (level.callOut && !isolationNow(level, log).report.steps.find(x => x.id === 'off')?.done) return;
   const now = isoDone(), all = now === 7, why = now === was ? whyNot(level, inst, log) : null;
   if (why) { set({ note: why.short }); const before = get().said; tell(`why-${why.key}`, { text: why.mo, mood: 'thinking' }); if (get().said !== before) nag = get().said; return; }
   if (now <= was) return;
@@ -180,7 +202,8 @@ function advanceCoach(was?: Installation, next = false) {
 }
 const breakerStep = (t: Tip) => typeof t.until === 'object' && (('action' in t.until && (t.until.action === 'way' || t.until.action === 'lock')) || ('isolation' in t.until && (t.until.isolation === 'off' || t.until.isolation === 'lock')));
 /** What Mo is asking for right now, if he hasn't been waved away. */
-export function tipNow(s: Pick<BoardState, 'level' | 'log' | 'coach' | 'quiet'>): Tip | null {
+export function tipNow(s: Pick<BoardState, 'level' | 'log' | 'coach' | 'quiet' | 'guide'>): Tip | null {
+  if (s.guide) return s.guide;
   const step = s.coach > s.quiet ? s.level.coach?.[s.coach] : undefined; if (!step) return null;
   // Switched back on in the middle of a live job: making it safe comes before anything else he had to say.
   if (s.level.startsLive && !breakerStep(step)) {
@@ -250,6 +273,7 @@ function eventAt(i: Installation, e: SimEvent): Pt {
 /** What the phone's power run borrows: the same events, sparks and counting, with a camera on them. */
 export const stage = {
   tryOut: () => set(s => ({ tries: s.tries + 1 })),
+  shock, slip, forgetUndo: () => set({ undo: [], redo: [] }),
   begin: () => ++run, live: (me: number) => run === me, playEvent, countBang, eventAt, addFx, devAt, log: logIt, coach: () => advanceCoach(),
   guest: (kind: Moment | null): Line | null => { const l = kind ? get().level.reactions?.[kind] : undefined; return l?.length ? l[turn++ % l.length] : null; },
 };
@@ -265,6 +289,8 @@ export const board = {
     run++; sound.loop('hum', false);
     set(init(level, sandbox, inst), true);
     if (level.startsLive) { set({ powered: true, phase: 'live' }); set({ sol: engine.solve(get().inst) }); }
+    // It had already gone wrong when the phone rang: whatever was going to trip or blow has.
+    if (level.callOut) { const sol = engine.solve(get().sol!.settled); set({ inst: sol.settled, sol }); }
   },
   unload() { run++; sound.loop('hum', false); },
   toast, say: (s: Said) => set({ said: s }), hush: () => set({ said: null }),
@@ -354,7 +380,7 @@ export const board = {
   redo() { const s = get(); if (!s.redo.length || !mayHandle([])) return; const p = s.redo[s.redo.length - 1]; sound.nip(); set({ redo: s.redo.slice(0, -1), undo: [...s.undo, s.inst], inst: restoreWiring(s.inst, p), picked: null, wireSel: null, mark: null, danger: null, results: null }); if (s.powered) void resolve(); advanceCoach(s.inst); },
   /** Pull it all out and start again. Bangs and hints already taken still count. */
   reset() {
-    const s = get(); if (s.phase === 'sequence') return; run++; sound.loop('hum', false); sound.snip();
+    const s = get(); if (s.phase === 'sequence' || s.level.callOut) return; run++; sound.loop('hum', false); sound.snip();
     const keep = { bangs: s.bangs, shocks: s.shocks, hints: s.hints, showedMe: false, tries: s.tries, told: s.told };
     set({ ...init(s.level, s.sandbox), ...keep, coach: 0 }, true);
     if (s.level.startsLive) { set({ powered: true, phase: 'live' }); set({ sol: engine.solve(get().inst) }); }
@@ -364,6 +390,7 @@ export const board = {
   /** Pressing the big switch. `sure` skips the question. */
   async powerOn(sure = false) {
     if (get().phase === 'sequence' || get().animating) return;
+    if (onCall()) { set({ ask: false, picked: null, wireSel: null }); return director?.(); }
     if (!sure && halfway()) { sound.tickBad(); set({ ask: true, said: null, picked: null }); return; }
     set({ ask: false }); const s = get();
     if (director && !s.sandbox) return director();
@@ -415,18 +442,18 @@ export const board = {
   /** Back to the wiring, with fresh fuses and the breakers where they were. What went wrong stays on the sheet until something is changed. */
   powerOff() {
     const s = get(); run++; sound.loop('hum', false); sound.clunk();
-    if (s.level.startsLive) { let i = s.inst; for (const [id, d] of Object.entries(i.devices)) if (d.state.blown) i = setDevice(i, id, { blown: false }); set({ inst: i, sol: engine.solve(i), phase: 'live', guest: null, peek: 0, dim: false, danger: null, said: s.phase === 'results' && s.results && !allPass(s.level, s.results) ? MO_RELIVE : null, toast: null, fx: [] }); advanceCoach(); return; }
+    if (s.level.startsLive) { let i = s.inst; for (const [id, d] of Object.entries(i.devices)) if (d.state.blown && !s.level.callOut) i = setDevice(i, id, { blown: false }); set({ inst: i, sol: engine.solve(i), phase: 'live', guest: null, peek: 0, dim: false, danger: null, said: s.phase === 'results' && s.results && !allPass(s.level, s.results) ? MO_RELIVE : null, toast: null, fx: [] }); advanceCoach(); return; }
     set({ powered: false, phase: 'wiring', guest: null, peek: 0, dim: false, inst: s.sandbox ? rest(s.inst) : s.before ?? s.inst, sol: null, said: null, toast: null, danger: null, flow: false, fx: [], warm: new Set() });
   },
   toggleFlow() { sound.tick(); set(s => ({ flow: !s.flow })); },
   coachNext() { sound.tick(); set(s => ({ coach: s.coach + 1 })); advanceCoach(undefined, true); },
   /** Wave this tip away. He'll be back for the next one, or when he's asked. */
-  coachSkip() { sound.tick(); set(s => ({ quiet: s.coach })); },
+  coachSkip() { sound.tick(); if (get().guide) { witness?.enough(); set({ guide: null }); return; } set(s => ({ quiet: s.coach })); },
   coachAsk() { sound.tick(); set(s => ({ quiet: Math.min(s.quiet, s.coach - 1) })); },
   /** Leave it locked, thanks. */ stay() { sound.tick(); set({ ask: false }); },
 
   async showMe() {
-    const s = get(); if (s.phase === 'sequence' || s.animating) return;
+    const s = get(); if (s.phase === 'sequence' || s.animating || s.level.callOut) return;
     if (s.powered && !s.level.startsLive) board.powerOff();
     const me = ++run, from = get().inst, ans = engine.applySolution(s.level, from);
     set({ animating: true, showedMe: true, picked: null, instrument: null, said: { text: 'Budge up. Watch where each one goes, then have a go yourself.', mood: 'happy' } });
@@ -439,18 +466,19 @@ export const board = {
   instrument(i: Instrument | null) { sound.tick(); set({ instrument: i, probes: { a: null, b: null }, reading: null, note: null, proved: false, picked: null }); },
   probe(which: 'a' | 'b', t: TerminalRef | null) {
     const s = get(); if (s.proved) set({ proved: false }); if (s.probes[which] === t) return;
-    if (t) sound.relay(); set({ probes: { ...s.probes, [which]: t }, reading: null, note: null }); board.read(true);
+    if (t) sound.relay(); set({ probes: { ...s.probes, [which]: t }, reading: null, note: null }); board.read(true, true);
   },
-  read(record = false) {
+  read(record = false, placed = false) {
     const s = get(), { a, b } = s.probes;
     const one = s.instrument === 'clamp' || s.instrument === 'socket-tester';
     if (!s.instrument || s.instrument === 'proving-unit' || !a || (!one && (!b || a === b))) return;
     const was = isoDone(), r = engine.measure(s.powered ? s.inst : deadCopy(s.inst), s.instrument, a, one ? a : b!);
     set({ reading: r, note: null }); if (record || r.value !== s.reading?.value) logIt({ t: 'measure', instrument: s.instrument, a, b: one ? a : b!, value: r.value });
-    if (s.level.faults?.length && !r.hazard && (s.instrument === 'continuity' || s.instrument === 'insulation')) tell('point', MO_POINT);
+    if (s.level.faults?.length && !s.level.callOut && !r.hazard && (s.instrument === 'continuity' || s.instrument === 'insulation')) tell('point', MO_POINT);
     if (r.hazard) { sound.bang(); addFx({ kind: 'pop', at: termAt(s.inst, a) }); set(x => ({ jolt: x.jolt + 1, bangs: x.bangs + 1, said: { text: r.hazard!, mood: 'shocked' } })); useGame.getState().countBang(); }
     else if (r.lamps?.some(Boolean)) sound.beep(); else sound.relay();
     advanceCoach(); isolated(was);
+    if (!r.hazard) witness?.tested(s.inst, s.instrument, a, one ? a : b!, r, placed);
   },
   /** Both probes come off the job and into the proving unit, so nothing it says can be mistaken for the job. */
   prove() {
@@ -458,6 +486,7 @@ export const board = {
     setTimeout(() => { if (n === proving) set({ proved: false }); }, 3400); advanceCoach(); isolated(was);
   },
   accuse(ref: string) {
+    if (onCall()) { set({ tool: { t: 'hand' } }); witness?.blame(ref); return; }
     const s = get(), f = s.inst.faults.find(x => (x.kind === 'open-core' || x.kind === 'core-to-core') ? x.cable === ref : x.kind === 'device' ? x.device === ref : x.terminal === ref || splitRef(x.terminal)[0] === ref);
     logIt({ t: 'accuse', fault: f?.id ?? null }); set({ tool: { t: 'hand' } });
     if (f) { sound.success(); say({ text: 'That’s your problem. Well found, and you can prove it.', mood: 'proud' }); } else { sound.tickBad(); say({ text: 'Not that. Test it, don’t guess it. What do your readings say?', mood: 'thinking' }); }

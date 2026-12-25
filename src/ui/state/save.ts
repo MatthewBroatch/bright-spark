@@ -1,4 +1,6 @@
 /** Player progress. Versioned, defensive: broken or missing storage must never stop play. */
+import { freshCalls, sanitiseCalls, type CallsRecord } from './calls';
+
 export const SAVE_KEY = 'bright-spark';
 export const SAVE_VERSION = 1;
 
@@ -23,12 +25,14 @@ export interface SaveData {
   quizBest: number;
   finaleSeen: boolean;
   shed: string | null;       // JSON of the shed bench
+  /** Call-outs, kept out of `levels` so the campaign's stars, next job and lights never move. */
+  calls: CallsRecord;
   settings: Settings;
 }
 
 export const freshSave = (): SaveData => ({
   version: SAVE_VERSION, levels: {}, bangs: 0, shocks: 0, money: 0, upgrades: [], livery: 'ink',
-  codexRead: [], quizBest: 0, finaleSeen: false, shed: null,
+  codexRead: [], quizBest: 0, finaleSeen: false, shed: null, calls: freshCalls(),
   settings: { volume: 0.7, muted: false, ambience: true, motion: 'auto', wireLetters: false, wirePatterns: false },
 });
 
@@ -55,7 +59,7 @@ export function sanitise(raw: unknown): SaveData {
     bangs: Math.round(num(r.bangs, 0)), shocks: Math.round(num(r.shocks, 0)), money: Math.round(num(r.money, 0)),
     upgrades: strs(r.upgrades), livery: typeof r.livery === 'string' ? r.livery : f.livery,
     codexRead: strs(r.codexRead), quizBest: Math.round(num(r.quizBest, 0)), finaleSeen: bool(r.finaleSeen, false),
-    shed: typeof r.shed === 'string' ? r.shed : null,
+    shed: typeof r.shed === 'string' ? r.shed : null, calls: sanitiseCalls(r.calls),
     settings: {
       volume: num(s.volume, f.settings.volume, 0, 1), muted: bool(s.muted, false), ambience: bool(s.ambience, true),
       motion: s.motion === 'reduce' || s.motion === 'full' ? s.motion : 'auto',

@@ -2,6 +2,7 @@ import type { Action, Installation, IsolationReport, WiringLevel } from '../shar
 import { build } from './circuit';
 import { createInstallation } from './installation';
 import { isEarthColour } from './tables';
+import { soundVersion } from './trouble';
 
 type StepId = IsolationReport['steps'][number]['id'];
 const ORDER: StepId[] = ['off', 'lock', 'prove-before', 'dead-ln', 'dead-le', 'dead-ne', 'prove-after'];
@@ -24,7 +25,7 @@ function role(ref: string, inst: Installation): 'L' | 'N' | 'E' {
 const ownerOf = (ref: string) => ref.split(/[.:]/)[0];
 
 /** Which breakers feed which devices and cables, as the job starts. */
-function feeds(inst: Installation): Map<string, Set<string>> {
+export function feeds(inst: Installation): Map<string, Set<string>> {
   const c = build(inst, { powered: false, originLinked: false, loads: false, waysOpen: true });
   const group = c.net.groups(5);
   const out = new Map<string, Set<string>>();
@@ -52,6 +53,13 @@ function workedOn(level: WiringLevel, fed: Map<string, Set<string>>): Set<string
   return out;
 }
 
+/** What this action puts hands on, if anything. Mending a part on a call-out is hands-on work, whichever part it is. */
+export function handsOn(level: WiringLevel, a: Action): string | null {
+  if (a.t === 'touch') return a.ref;
+  if (a.t !== 'accuse' || a.fault === null) return null;
+  return level.callOut?.call.causes.find(c => c.id === a.fault)?.at ?? null;
+}
+
 export function isolation(level: WiringLevel, log: Action[]): IsolationReport {
   return isolationStory(level, log).report;
 }
@@ -61,9 +69,11 @@ export function isolation(level: WiringLevel, log: Action[]): IsolationReport {
  * still where they were, but the proving and testing start again. Isolating fully after a slip counts, late.
  */
 export function isolationStory(level: WiringLevel, log: Action[]): { report: IsolationReport; slipped: boolean } {
+  const hands = (a: Action) => handsOn(level, a);
   const start = createInstallation(level);
-  // Switches closed, so a light behind its switch still counts as part of the circuit.
-  const inst = createInstallation(level);
+  // Switches closed, so a light behind its switch still counts as part of the circuit. On a call-out, go by the circuit as
+  // it should be: a socket past a broken wire still belongs to its breaker.
+  const inst = createInstallation(soundVersion(level));
   for (const d of Object.values(inst.devices)) d.state.on = true;
   const fed = feeds(inst);
 
@@ -111,8 +121,9 @@ export function isolationStory(level: WiringLevel, log: Action[]): { report: Iso
     for (const a of log) {
       const complete = ORDER.every(s => done.has(s));
       if (complete && slipped) break;
-      if (a.t === 'touch' || a.t === 'shock') {
-        const circuits = circuitOf(a.t === 'touch' ? a.ref : a.at);
+      const touching = a.t === 'shock' ? a.at : hands(a);
+      if (touching !== null) {
+        const circuits = circuitOf(touching);
         if (key && circuits && !circuits.has(key)) continue;
         if (a.t === 'touch') lift(a.ref);
         if (complete) break;
@@ -154,7 +165,7 @@ export function isolationStory(level: WiringLevel, log: Action[]): { report: Iso
 
   // Judge the circuits actually touched. Until then, report on whichever one this job is about is furthest along.
   const touched = new Set<string>();
-  for (const a of log) if (a.t === 'touch') for (const w of circuitOf(a.ref) ?? []) touched.add(w);
+  for (const a of log) { const ref = hands(a); if (ref !== null) for (const w of circuitOf(ref) ?? []) touched.add(w); }
   let stories: ReturnType<typeof judge>[];
   if (touched.size) stories = [...touched].map(judge);
   else {

@@ -51,6 +51,12 @@ describe('every kind of fault', () => {
       expect(s.devices.lamp.working).toBe(true);
     });
   }
+  test('a leaky appliance drops the RCD without a bang, and an insulation test finds it', () => {
+    const faults: Fault[] = [{ id: 'f', kind: 'device', device: 's', mode: 'line-to-earth', ohms: 2000 }];
+    expect(kinds(run(socketJob({ faults })).events)).toEqual(['rcd-trip']);
+    const dead = powerUp(engine.createInstallation(socketJob({ faults })), ['cu', 'cu.W1', 'cu.W2']);
+    expect(engine.measure(dead, 'insulation', 's.L', 's.E').value).toBeLessThan(1);
+  });
   test('switch faults: stuck open, stuck closed', () => {
     const f = (mode: 'open' | 'short'): Fault[] => [{ id: 'f', kind: 'device', device: 'sw', mode }];
     expect(run(oneWayJob({ faults: f('open') })).devices.rose.working).toBe(false);

@@ -10,7 +10,7 @@ import { Bar, Rich } from '../common/ui';
 import { diagramFor, pinAt, SIZE } from './diagrams';
 
 const GROUPS: CodexEntry['group'][] = ['Basics', 'At the board', 'Lighting', 'Sockets & power', 'Safety', 'Testing', 'Tools', 'Rules'];
-const useSeen = () => { const save = useGame(g => g.save); return useMemo(() => { const m = new Map<string, string>(); for (const l of jobs) if (isDone(save, l.id)) for (const u of l.unlocks) if (!m.has(u)) m.set(u, l.address); return m; }, [save]); };
+const useSeen = () => { const save = useGame(g => g.save); return useMemo(() => { const m = new Map<string, string>(); for (const l of jobs) if (isDone(save, l.id)) for (const u of l.unlocks) if (!m.has(u)) m.set(u, l.address); const b = save.calls.bench && content.callouts?.bench; if (b) for (const u of b.unlocks) if (!m.has(u)) m.set(u, b.address); return m; }, [save]); };
 const Stamp = ({ where }: { where: string }) => <svg className="stamp" viewBox="0 0 150 74" role="img" aria-label={`Seen on site at ${where}`}><g transform="rotate(-6 75 37)" fill="none" stroke="currentColor"><rect x="6" y="10" width="138" height="54" rx="8" strokeWidth="4" /><rect x="12" y="16" width="126" height="42" rx="4" strokeWidth="1.500" /><text x="75" y="36" textAnchor="middle" fontSize="18" fontWeight="800" fill="currentColor" stroke="none">SEEN ON SITE</text><text x="75" y="53.500" textAnchor="middle" fontSize="16" fontWeight="600" fill="currentColor" stroke="none">{where}</text></g></svg>;
 
 export function Codex({ entry, back = { at: 'street' } }: { entry?: string; back?: Screen }) {

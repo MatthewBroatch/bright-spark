@@ -9,7 +9,7 @@ const taught: Record<string, string> = {
   'inside-a-cable': 'basics: tag | colours: grey three',
   'the-board': 'at-the-board: cu split mcb rcd rcbo ownneutral trip mainoff b32 tails',
   'off-and-dead': 'at-the-board: lever flag partway | safety: prove2 three lock pen',
-  'dead-certain': 'safety: iso label shock',
+  'dead-certain': 'safety: iso label shock looksdead',
   'spot-the-bodge': 'safety: fishy reel | testing-and-rules: eicr c1',
   'join-and-loop': 'colours: sleeve bare | lighting: joint loop sline',
   'one-way': 'lighting: rose swneutral',
@@ -24,8 +24,8 @@ const taught: Record<string, string> = {
   'shower-power': 'sockets-and-power: shower',
   'splash-test': 'bathrooms: zone0 zone1 socket ipx4 skin hose twelve box',
   'wet-zones': 'bathrooms: shaver cord',
-  'dead-meters': 'testing-and-rules: ir min cont ol bang',
-  'nail-in-the-wall': 'safety: wallzone | testing-and-rules: rcdms halve',
+  'dead-meters': 'testing-and-rules: ir min cont ol bang bothmeters firstmeter',
+  'nail-in-the-wall': 'safety: wallzone | testing-and-rules: rcdms halve joined',
   'switch-on': 'at-the-board: spd afdd | testing-and-rules: partp bs new',
 };
 const after = new Map<string, string>(Object.entries(taught).flatMap(([job, list]) => list.split(' | ').flatMap(part => {
@@ -112,6 +112,7 @@ const topics: Record<string, Q[]> = {
     ['isolator', 'What’s an isolator for?', 'Cutting one thing off completely', ['Tripping when there’s a fault', 'Saving electricity', 'Turning 230 volts into 12'], 'It’s a switch, not a breaker, so it never trips by itself. And the supply side stays live, even when it’s off.'],
   ],
   Safety: [
+    ['looksdead', 'At a dead socket, L to N stays dark but L to earth lights up. Is it safe to touch?', 'No. It’s live, with a broken neutral', ['Yes, L to N is the one that counts', 'Yes, if nothing’s plugged in', 'No, but only on a wet day'], 'The power’s still there. It just can’t get home, so nothing runs. That’s why you test all three pairs every time.'],
     ['iso', 'What’s the right order?', 'Off, lock, prove, test, prove', ['Off, test, lock, prove', 'Prove, off, test, lock', 'Test, off, prove, lock'], 'Nobody can turn it back on, the tester works, it’s dead, and the tester still works. No gaps.'],
     ['prove2', 'Why prove the tester again after a dead reading?', 'It might have failed halfway through', ['To charge it up', 'To discharge the cable', 'To reset the breaker'], 'A broken tester says “dead” to everything. It’s the most dangerous yes in the trade.'],
     ['three', 'Which tests prove a socket is dead?', 'L to N, L to E and N to E', ['L to N only', 'L to E only', 'Any one of the three'], 'Each pair can hide a fault the others miss. A broken neutral makes L to N look dead while L is wide awake.'],
@@ -138,6 +139,9 @@ const topics: Record<string, Q[]> = {
     ['box', 'Where does the transformer for a 12 volt bath light go?', 'Outside the zones', ['Under the bath', 'Behind the taps', 'In zone 1, if it’s small'], 'One side of it is still 230 volts. The whole point is keeping that well away from you.'],
   ],
   'Testing and rules': [
+    ['bothmeters', 'A cable passes the continuity test. Does that mean it’s a good cable?', 'Not yet. It could still have a nail through it', ['Yes, joined up means good', 'Yes, if it’s the right colour', 'No, passing is a bad sign'], 'Joined up end to end is only half of it. The insulation tester asks the other half: is anything getting out through the coat?'],
+    ['firstmeter', 'You want to use the continuity tester on a cable. Which tool comes out first?', 'The voltage tester', ['The insulation tester', 'The screwdriver', 'The snips'], 'Prove it, test the cable, prove it again. Only when the cable’s dead do the other two meters come out of the bag.'],
+    ['joined', 'Three cables are joined in a row, and all three read bad to earth. How many have a nail in them?', 'Maybe only one. Split them and test again', ['All three', 'None, the meter’s broken', 'Always the middle one'], 'While they’re joined, one bad cable makes them all look bad. Take one off, test each side, and see which side stays bad.'],
     ['ir', 'What does an insulation resistance test look for?', 'Current leaking between wires that shouldn’t be joined', ['A slow breaker', 'The wrong colour of cable', 'How much power is used'], 'It pushes 500 volts through a dead circuit and watches for leaks. Nails, damp and mice all show up.'],
     ['min', 'What’s the lowest insulation reading that passes on an ordinary home circuit?', '1 megohm', ['1 ohm', '230 ohms', '30 milliohms'], 'A million ohms is the pass mark, and good cable gets hundreds of times that. Down near one, go looking for the reason.'],
     ['cont', 'Continuity testing asks which question?', 'Is this wire joined up all the way?', ['Is this circuit live?', 'How old is this cable?', 'Is this breaker fast enough?'], 'Near zero ohms is a yes. It’s done dead, and the earth goes first, because a broken earth gives no other sign.'],

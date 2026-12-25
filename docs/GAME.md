@@ -30,6 +30,7 @@ Street map → pick a door → short chat with the client → **the board**: lan
 - **Filament Row**: campaign.
 - **Sparkopedia**: illustrated reference with labelled cutaways you can poke. All pages readable from the start (it's for learning); jobs stamp them "Seen on site".
 - **Tea break**: quick-fire quiz, 6 questions before the kettle boils.
+- **Call-outs**: after the finale the phone keeps ringing. See below.
 - **The Shed**: sandbox. Any parts, any wiring, real physics. See what happens.
 
 ## Campaign (25 jobs)
@@ -66,6 +67,26 @@ Street map → pick a door → short chat with the client → **the board**: lan
 | 14b | dead-meters | lab | The Yard, in Mo's shed | The two meters that must never touch live | Continuity and insulation testers; blow one up on purpose, safely |
 | 15 | nail-in-the-wall | wiring, faults | No. 13 | "I only hung a picture" | Fault finding: IR and continuity, RCD |
 | 16 | switch-on | wiring | The Lamp & Flag | Blackout. Fix the pub's board, light the street | Everything |
+
+## Call-outs
+
+The reason to come back after the Big Switch-On. A customer rings with a symptom, and it's a whodunnit.
+
+1. **The call.** Two or three lines from someone we know. What they say is true whichever suspect is guilty; sometimes they let slip one real clue.
+2. **The suspects.** Four to six things that could cause it, all named on a clipboard. One is guilty, picked afresh each visit (never the same twice running). The player crosses off the ones they've cleared. Crossing off is theirs to do and theirs to get wrong.
+3. **The hunt.** The board is live. Flick things, look, test. Dead-circuit meters need it isolated first, as always.
+4. **"That's it!"** Blame a suspect and mend it: new cable, tightened screw, new kettle. It has to be dead first. Nobody says whether you're right.
+5. **The flip of the switch** is the reveal. Right: triumph, and Mo says which reading gave it away. Wrong: still broken, a perfectly good part in the skip, its price off your pay, and Mo says what had already cleared it. Carry on from there; nothing is lost but money and a star.
+
+- **Stars:** 1 = mended and safe. 2 = and no bangs, shocks or hints. 3 = and the first part you changed was the guilty one.
+- **Hints always move it on.** First Mo crosses off whatever your own tests have already cleared, saying why. Then Mo names the best next test. Taking every hint always solves it.
+- **It can always be worked out.** Every suspect can be told from every other with the tools in the van, and the test suite proves it. Guessing is never the only way.
+- **Afterwards:** "You used 4 tests. Three would do it." Interest, not a score.
+- **The casebook** collects every fault found, with the gaps showing: that's the long game.
+- **A bench first** (pillar 0c): The Usual Suspects. A break, a touch and a loose screw each leave a different trace; and halve it, test it, halve it again.
+- Only circuits the campaign has taught, only faults that really happen in UK homes. A tingle or a missing earth is never played for laughs.
+
+First six: half the sockets dead (No. 9), it trips when the kettle boils (No. 1), the landing light's gone daft (No. 7), one room dark (No. 6), the boiler won't start (No. 10), the shower's gone cold (No. 11).
 
 ## On and off
 

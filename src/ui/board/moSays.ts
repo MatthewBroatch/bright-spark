@@ -19,6 +19,12 @@ export function moOnEvents(events: SimEvent[], inst: Installation): Said | null 
   if (has('bang')) return { text: pick(['Bang. Everybody gets one. Let’s have a look.', 'That was loud. Switch off, breathe, trace it.']), mood: 'shocked' };
   void inst; return null;
 }
+/** On a call-out nobody says what sort of trouble it was, only that it happened. */
+export function moOnCall(events: SimEvent[]): Said | null {
+  if (events.some(e => e.kind === 'fuse-blown')) return { text: 'And there goes a good fuse. They don’t do that for fun.', mood: 'thinking' };
+  if (events.some(e => e.kind === 'mcb-trip' || e.kind === 'rcd-trip')) return { text: pick(['Down it goes. What was on when it did?', 'Tripped. Now, what did you touch just before that?']), mood: 'thinking' };
+  return null;
+}
 /** How the go went: something was lit, how many bangs or shocks so far, and how many times it has been switched on. */
 export interface Went { lit?: boolean; bangs?: number; tries?: number; /** it would hurt somebody. `live`: something can be touched that has power in it. `works`: everything but the inspection passes. `dark`: it doesn't do its job, and nothing's lit. */ danger?: { live: boolean; works: boolean; dark: boolean } | null }
 export function moOnResults(results: GoalResult[], optional: Set<string>, clean: boolean, { lit = false, bangs = 0, tries = 1, danger = null }: Went = {}): Said {

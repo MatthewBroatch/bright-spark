@@ -4,6 +4,8 @@ import type { Level } from '../../shared/types';
 import { board, tipNow, useBoard } from '../board/boardStore';
 import { pointOf } from '../board/Board';
 import { rig } from '../board/camera';
+import { casework, useCase } from '../callouts/caseStore';
+import { circuitOf } from '../callouts/rules';
 import { needsOf, ROOM } from '../board/clear';
 import { coachPoint } from '../board/edit';
 import type { Pt } from '../board/layout';
@@ -40,7 +42,7 @@ async function check(only?: string): Promise<string[]> {
 }
 
 export function installSpark() {
-  const all = () => [...content.levels, ...demoLevels];
+  const all = () => [...content.levels, ...(content.callouts ? [content.callouts.bench] : []), ...demoLevels];
   const api = {
     levels: () => all().map(l => `${l.id} (${l.kind})`),
     /** Jump straight to a job, chat skipped unless chat is true. */
@@ -57,9 +59,15 @@ export function installSpark() {
     unlockTo: (id: string) => { const g = useGame.getState(), i = jobs.findIndex(l => l.id === id); g.patch({ levels: Object.fromEntries(jobs.slice(0, Math.max(0, i)).map(l => [l.id, { stars: 2 as const, paid: l.pay }])) }); return id; },
     /** Adds a Sparkopedia page for every drawing, with every pin the drawing knows. */
     drawings: () => { for (const [id, d] of Object.entries(DIAGRAMS)) if (!content.codex.some(c => c.id === `dev-${id}`)) { const seen = new Set<string>(); content.codex.push({ id: `dev-${id}`, title: id, group: 'Basics', oneLiner: 'Drawing check.', body: ['Drawing check.'], diagram: { art: id, pins: Object.entries(d.pins).filter(([, p]) => !seen.has(String(p)) && seen.add(String(p))).map(([k]) => ({ id: k, label: k, text: `Pin ${k}.` })) } }); } return Object.keys(DIAGRAMS); },
+    /** Any call-out with any suspect guilty: callout('cold-boiler', 'pump'). The phone call is skipped unless chat is true. callout() lists them. */
+    callout: (id?: string, guilty?: string, chat = false) => {
+      const all = content.callouts?.cases ?? [], c = all.find(x => x.id === id), who = c?.causes.find(x => x.id === guilty) ?? (guilty ? undefined : c?.causes[0]); if (!c || !who) return (c ? [c] : all).map(x => `${x.id}: ${x.causes.map(y => y.id).join(', ')}`);
+      useGame.getState().ring(c, who.id); if (!chat) setTimeout(() => casework.toWork(), 60); return `${c.title}: ${who.name}`;
+    },
+    case: () => useCase.getState(), casework, circuit: () => circuitOf(useCase.getState().call!),
     page: (id: string) => useGame.getState().go({ at: 'codex', entry: id }),
     money: (n: number) => useGame.getState().patch({ money: n }), go: (at: string) => useGame.getState().go({ at } as never), save: () => useGame.getState().save, reset: () => useGame.getState().reset(),
-    help: () => 'levels() play(id, chat?, step?) inst() state() log() solution() solve() goals() power() off() land(end, terminal) wire(a, b) check(id?) unlockAll() unlockTo(id) money(n) drawings() page(id) go(screen) save() reset()',
+    help: () => 'levels() play(id, chat?, step?) inst() state() log() solution() solve() goals() power() off() land(end, terminal) wire(a, b) check(id?) callout(case?, guilty?, chat?) case() unlockAll() unlockTo(id) money(n) drawings() page(id) go(screen) save() reset()',
   };
   (window as unknown as { __spark: typeof api }).__spark = api;
 }

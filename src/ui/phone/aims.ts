@@ -16,6 +16,7 @@ const BENCH: Record<LabStep['kind'], [one: string, more: string]> = {
   'ring': ['Feed a row of sockets and read the amps', 'Feed a row of sockets, bring it home, then snip it'],
   'size-up': ['Pick a breaker and a cable to suit a load', 'Pick breakers and cables to suit each load'],
   'splash': ['Throw water at some lights', 'Throw water at some lights'],
+  'halve': ['Find a hidden break by halving', 'Find a hidden break by halving'],
   'zones': ['Find every zone in the bathroom', 'Find every zone in the bathroom'],
 };
 /** What finishing this job takes, as a short checklist, whatever kind of job it is. */

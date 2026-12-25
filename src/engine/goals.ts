@@ -2,13 +2,14 @@
 import type { Action, CoreEndRef, DeviceSpec, Goal, GoalResult, Installation, WiringLevel } from '../shared/types';
 import { build, earthTerminal, isMultiway, isSmart, isSwitch, poles, switchedTerminals } from './circuit';
 import { findIssues } from './inspect';
-import { isolationStory } from './isolation';
+import { handsOn, isolationStory } from './isolation';
 import { GOOD_JOINT, Judge, UNPOWERED } from './judge';
 import { capital, nameOf } from './names';
 import { terminalsOf } from '../shared/devices';
 import { swappedAt } from './routes';
 import { deviceResults, settle } from './solve';
 import { capacityFor } from './tables';
+import { brokenStill, troubleStill } from './trouble';
 
 const DARK = 0.02;
 
@@ -333,7 +334,15 @@ function isolatedFirst(j: Judge): Verdict {
   if (!report.complete) {
     return { pass: false, why: slipped ? 'A wire was touched before the circuit was proved dead. Isolate it fully now and it still counts, just not as a clean job.' : undefined, only: slipped };
   }
-  return { pass: j.log.some(a => a.t === 'touch'), late: slipped || undefined };
+  return { pass: j.log.some(a => handsOn(j.level, a) !== null), late: slipped || undefined };
+}
+
+/** The first part changed was the guilty one. Put a wire back by hand and no part was changed at all, so nothing was wasted. */
+function noWaste(j: Judge): boolean {
+  const c = j.level.callOut;
+  if (!c) return false;
+  const first = j.log.find(a => a.t === 'accuse' && a.fault !== null);
+  return first?.t === 'accuse' ? first.fault === c.guilty : !troubleStill(c.call, j.inst, c.guilty);
 }
 
 /** Mo's inspection. A swap that a polarity goal is already explaining isn't explained twice. */
@@ -369,6 +378,8 @@ function judgeGoal(j: Judge, g: Goal): Verdict {
       const [spec, by] = [device(g.device), device(g.switch)];
       return spec && by ? isolatedBy(j, spec, by) : { pass: false };
     }
+    case 'no-waste': return { pass: noWaste(j) };
+    case 'mended': { const c = j.level.callOut; return { pass: !!c && !brokenStill(c.call, j.inst, c.guilty) }; }
     case 'safe': return safe(j);
   }
 }
