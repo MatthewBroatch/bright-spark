@@ -38,6 +38,11 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 | Neutral is blue and a single-phase live is brown, and a wire used as something else is marked at both ends. A blue used as a switched live gets brown | IET *Wiring Matters*, Spring 2004 [11]; [9] |
 | Prove the circuit isolated before continuity and insulation tests | NICEIC technical guide, via Voltimum [12] |
 | The wrong meter on a live wire can burst, arc and burn | HSE GS38 [6], paragraph 4 |
+| Breaker lever: up is on | Hager UK consumer unit instructions [13]; MK Sentry RCBO leaflet [14] |
+| Breaker flag: **on these makers' products**, red is contacts closed (on) and green is open (off) | ABB System pro M compact [15]; Hager UK catalogue 2007, on its RCCBs [16]; ETI [17] |
+| Some breakers show only the green | MK Sentry [18]; Hager UK catalogue 2007, on its MCBs [16] |
+| Some breakers go right to off when they trip, and don't stop partway | Hager UK instructions [13] |
+| Wet skin lowers the body's resistance, so a shock in a bathroom can be worse. No hairdryers, heaters or radios in there | ESF, bathroom safety page [19] |
 | Ring circuits: planned during the war, adopted after it, to save copper | IET *Wiring Matters*, May 2020 [8] |
 
 ## Agreed by several secondary sources, not seen in an official one
@@ -52,6 +57,11 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 - Twin and earth ratings, clipped or in plaster (Method C): 1.5 mm² 20 A, 2.5 mm² 27 A, 4 mm² 37 A, 6 mm² 47 A, 10 mm² 64 A.
 - Smart switches that need no neutral stay awake on a trickle of current through the lamp. Some LED lamps flicker or glow with it, and the usual cure is a small part fitted at the lamp. From a maker's manual (Inovelli, not a UK one) and a smart home review site. No official UK body covers it.
 - A black wire used as a neutral gets a blue sleeve, and a grey one used as a switched live gets a brown one. [9] and [11] give the general rule, not a three-core at a smart switch by name.
+- A tripped breaker often stops partway, and should go right down to off before on. Several UK electricians' guides say so (e.g. livelineelectrical.co.uk), and ETI [17] describes a middle trip position on one of its ranges. We found no UK maker's sheet saying it for an ordinary breaker, and Hager's says the opposite about where it stops. So the game says "often", adds that some drop right to off, and teaches off first, which works on both.
+- UK light switches go down for on. Legrand's own site and Wikipedia say so. It's a custom: we found no rule. Some old main switches went down for on too, which comes from trade forums only.
+- IPX7 and IPX8 promise nothing about jets, up to 6 each number covers the ones below it, and something that passes both shows both. From a Schneider Electric FAQ (FAQ000208326) as quoted in search results, since the page itself wouldn't open, and Wikipedia's IP code page. We have not read IEC 60529.
+- An isolator's supply side stays live when it's off. Same reasoning as the fused spur above.
+- A bath light's transformer goes outside the zones. The supply being outside is in [3]; "transformer" is our word for the safety supply.
 - EICR codes C1, C2, C3 and FI, main bonding, IP digit meanings: common trade knowledge, not looked up one by one.
 
 ## Could not confirm, so the game does not say it
@@ -61,6 +71,8 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 - Exactly which tall buildings need AFDDs. SELECT says "high-rise", ESF says "higher-risk". We say "certain tall residential buildings".
 - The exact A4 wording on lighting RCDs, SPDs, loop limits and insulation tables. No loop limits are quoted.
 - That every boiler takes a 3 A fuse. We say most do and to follow the maker.
+- That red for on and green for off is a rule for every breaker. We found makers who do it and no standard that says all must. The game says "usually" and "makers differ", and leaves the last word to the tester.
+- Any figure for the resistance of wet or dry skin. None is quoted.
 - How often to press an RCD test button. We say follow its label.
 - The year BS 1363 was first published. Left out.
 
@@ -84,6 +96,12 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 - A continuity or insulation meter goes bang on the bench's proving unit too, because it makes 230 V. A real proving unit supplies very little current, so it would be far less dramatic.
 - The three pairs are shown as one socket drawn three times, and the probes are drawn in the same two holes each time. The names under the sockets say which pair it is.
 - A cut cable reads as a break on continuity and as a good coat on insulation. In life a cut can also leave the coat damaged, so either reading can turn up.
+- *Off Isn’t Enough*: the big breaker trips in a moment on 24 amps (rated 16). A real one could take minutes. Ours stops partway because that's the harder one to read, and Mo says others don't.
+- *There and Back*: the lengths between sockets are all equal, so the sharing is tidy: 16.6 and 14.2 amps at the two ends. Real rings are uneven. Everything also runs flat out at once, which is rare at home. The cable heats in seconds, where a real one takes far longer. The bench snips a live cable by itself, and the job says nobody should.
+- A real ring's cable has to be rated for its share of the current as it's installed. The bench only shows the 27 amps for 2.5 mm² clipped or in plaster.
+- *The Thick and the Thin* uses watts ÷ 230 with nothing knocked off for hobs. Real cooker circuits are allowed a discount, because the rings are rarely all on together. The *Cooker and shower* page says so.
+- *Making a Splash*: turning ohms and volts on a bulb stands in for skin. The knobs run from 1,000 to 6,000 ohms because it makes the point, not as a measurement, and Mo says it's a bulb, not a person.
+- Water on the wrong light always goes bang at once. In life a light may leak, rust, or fail months later, and "IPX7 under a hose" means nobody has promised it will cope, not that it must fail. Real IP tests are set out in a standard and done in a lab.
 - "Three-core" has four wires in it, counting the bare earth. That is how the trade counts.
 - *Under the Coat* gives the cable for each job by type only. Size comes later, in *The Board* and *Power Shower*.
 
@@ -111,3 +129,10 @@ The game teaches. It is not a manual, and it says so wherever real life differs 
 10. https://www.gov.wales/building-regulations-electrics
 11. https://electrical.theiet.org/media/1720/harmonised-colours-and-alphanumeric-marketing.pdf
 12. https://www.voltimum.co.uk/articles/technical-guide-electrical-testing-and
+13. https://cdn.ukelectricalsupplies.com/documents/hager/Hager-VH120G-Installation-Instructions.pdf
+14. https://docs.rs-online.com/379b/0900766b80fa2069.pdf
+15. https://library.e.abb.com/public/474ab1d5074a8722c1257ac2004b5ff9/2CSC403001B0901_S200.pdf
+16. https://download.hager.com/hagergroup.co.uk/files_download/Hager_Product_Information/2007Catalogue/2007/3ProtectionDevices.pdf
+17. https://www.etigroup.eu/pdf-catalogs/catalog/miniature-circuit-breakers-mcb
+18. https://www.mkcircuitprotection.co.uk/wp-content/uploads/2025/03/MCB_Technical_v6-9.pdf
+19. https://www.electricalsafetyfirst.org.uk/safety-advice/home-and-people/bathroom/

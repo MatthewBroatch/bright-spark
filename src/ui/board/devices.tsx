@@ -174,17 +174,21 @@ function SmartFace({ on, awake }: { on: boolean; awake: boolean }) {
 /** Breaker body: lever up = on. */
 export function Breaker({ x, w = 58, on, tripped, locked, label, kind = 'mcb', blank }: { x: number; w?: number; on: boolean; tripped?: boolean; locked?: boolean; label: string; kind?: 'mcb' | 'rcbo' | 'main' | 'rcd'; blank?: boolean }) {
   if (blank) return <g transform={`translate(${x} 0)`}><rect x={-w / 2} y={-14} width={w} height={102} rx={3} fill="#e9ecf0" stroke="#a6adb8" strokeWidth="2" /><path d={`M${-w / 2 + 9} -4V78M0-4V78M${w / 2 - 9}-4V78`} stroke="#c3c9d2" strokeWidth="3" /></g>;
-  const ly = on ? 4 : tripped ? 16 : 26;
+  // Drawn from real UK ones (MK, Hager, BG, FuseBox): the lever rides on a barrel, and turning it brings ON or OFF round into the window.
+  // Up is on, down is off. Tripped, it sticks straight out between the two with neither word showing. The flag follows the contacts: red joined, green parted.
+  const at = on ? -5 : tripped ? 20 : 44, arm = on ? -1 : tripped ? 0 : 1, big = kind === 'main', b = big ? 25 : Math.min(21, w * 0.34), body = big ? 'url(#red)' : 'url(#black)', word = Math.min(19, b * 0.88);
   return (
-    <g transform={`translate(${x} 0)`} className={tripped ? 'tripped' : undefined}>
-      <rect x={-w / 2} y={-48} width={w} height={136} rx={4} fill="url(#white)" stroke="#8d94a0" strokeWidth="2" /><rect x={-w / 2 + 4} y={-44} width={w - 8} height={30} rx={3} fill="#c3c9d2" />
-      <rect x={-w / 4 - 4} y={-4} width={w / 2 + 8} height={50} rx={4} fill="#3a4150" />
-      <g className="lever" style={{ transform: `translateY(${ly}px)` }}><rect x={-w / 4} y={-5} width={w / 2} height={23} rx={4} fill={kind === 'main' ? 'url(#red)' : 'url(#black)'} stroke="#0b0c0f" strokeWidth="1.5" /><path d={`M${-w / 4 + 5} 1H${w / 4 - 5}`} stroke="#fff" strokeWidth="2.5" opacity=".45" strokeLinecap="round" /></g>
-      <rect x={-w / 4 - 1} y={48} width={w / 2 + 2} height={7} rx={2} fill={on ? '#dc3127' : tripped ? '#f7ec13' : '#2f7a3d'} />
-      <Text x={0} y={74} size={kind === 'main' || kind === 'rcd' ? 14 : 18} fill={INK} weight={800}>{label}</Text>
-      {kind === 'main' && <g className="mainmarks"><Text x={-w / 2 + 9} y={12} size={17} fill={INK} weight={800}>L</Text><Text x={w / 2 - 9} y={12} size={17} fill={INK} weight={800}>N</Text></g>}
-      {(kind === 'rcbo' || kind === 'rcd') && <><rect x={-w / 2 + 5} y={78} width={w - 10} height={9} rx={2} fill="#f0b400" /><Text x={0} y={86} size={8.5} fill={INK}>TEST</Text></>}
-      {locked && <g transform="translate(0 22)" className="padlock"><PadlockArt /></g>}
+    <g transform={`translate(${x} 0)`} className={tripped ? 'tripped' : undefined} data-state={on ? 'on' : tripped ? 'tripped' : 'off'}>
+      <rect x={-w / 2} y={-48} width={w} height={136} rx={4} fill="url(#white)" stroke="#8d94a0" strokeWidth="2" /><rect x={-w / 2 + 4} y={-44} width={w - 8} height={28} rx={3} fill="#c3c9d2" />
+      <rect x={-b - 3} y={-13} width={b * 2 + 6} height={66} rx={4} fill="#b4bac5" /><rect x={-b} y={-12} width={b * 2} height={64} rx={3} fill={big ? '#a81d1b' : '#1c212b'} />
+      <g clipPath="url(#barrel)"><g className="lever" style={{ transform: `translateY(${at}px)` }}>{[-24, 24].map(y => <path key={y} d={`M${-b} ${y}H${b}`} stroke="#fff" strokeWidth="1.5" opacity=".16" />)}<Text x={0} y={-33} size={word} fill="#fff" weight={800}>OFF</Text><Text x={0} y={49} size={word} fill="#fff" weight={800}>ON</Text></g></g>
+      <rect className="lever" x={-b + 4} y={0} width={b * 2 - 8} height={24} fill={big ? '#c62a24' : '#353c4b'} style={{ transform: `translateY(20px) scaleY(${arm})` }} />
+      <g className="lever" style={{ transform: `translateY(${at}px) scaleY(${on || !tripped ? 1 : 1.35})` }}><rect x={-b - 5} y={-8.5} width={b * 2 + 10} height={17} rx={4} fill={body} stroke="#0b0c0f" strokeWidth="1.5" /><path d={`M${-b} -4H${b}M${-b} 0H${b}M${-b} 4H${b}`} stroke="#fff" strokeWidth="1.500" opacity=".35" strokeLinecap="round" /></g>
+      <rect x={-w / 4 - 1} y={55} width={w / 2 + 2} height={7} rx={1.5} fill={on ? '#dc3127' : '#1f8a43'} stroke="#59606c" strokeWidth="1" className="cflag" />
+      <Text x={0} y={77} size={big || kind === 'rcd' ? 14 : 18} fill={INK} weight={800}>{label}</Text>
+      {big && <g className="mainmarks"><Text x={-w / 2 + 8} y={12} size={17} fill={INK} weight={800}>L</Text><Text x={w / 2 - 8} y={12} size={17} fill={INK} weight={800}>N</Text></g>}
+      {(kind === 'rcbo' || kind === 'rcd') && <><rect x={-w / 2 + 5} y={79} width={w - 10} height={8.500} rx={2} fill="#f0b400" /><Text x={0} y={86.500} size={8.5} fill={INK}>TEST</Text></>}
+      {locked && <g transform="translate(0 38)" className="padlock"><PadlockArt /></g>}
     </g>
   );
 }

@@ -149,7 +149,7 @@ export const theBoard: WiringLevel = {
     { text: 'Hall light next. Brown on the Lights breaker, blue on the N screw just above it, bare wire on the earth bar.', until: { land: [['lights:0:L', 'cu.W1.L'], ['lights:0:N', 'cu.W1.N'], ['lights:0:E', 'cu.W1.E']] } },
     { text: 'Sockets the same way, on the breaker marked Sockets. Brown, then blue just above it, then the bare wire.', until: { land: [['power:0:L', 'cu.W2.L'], ['power:0:N', 'cu.W2.N'], ['power:0:E', 'cu.W2.E']] } },
     { text: 'Now that breaker’s number. Enough amps for the kettle’s 2,800 watts, but no more than its cable’s tag says. The 2.5 mm² is how thick the copper is. Tap the number.', point: 'cu.W2.L', until: { goal: 'power' } },
-    { text: 'That’s a whole house on one board. Power on.', until: { action: 'power-on' } },
+    { text: 'That’s a whole house on one board. On a breaker, lever up is on and down is off. Power on, and watch them.', until: { action: 'power-on' } },
   ],
   solution: {
     landings: { 'tails:1:L': 'cu.IN.L', 'tails:1:N': 'cu.IN.N', 'main:1:E': 'cu.IN.E', ...ends('lights', 0, way('W1')), ...ends('power', 0, way('W2')) },

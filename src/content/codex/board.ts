@@ -56,14 +56,30 @@ export const board: CodexEntry[] = [
       'It does **not** protect you from a shock. The current that can stop a heart is hundreds of times too small for it to notice. That’s an RCD’s job.',
     ],
     diagram: { art: 'mcb', pins: [
-      { id: 'lever', label: 'Lever', text: 'Down is off. If it won’t stay up, there’s still a fault.' },
+      { id: 'lever', label: 'Lever', text: 'Up is on, down is off. If it won’t stay up, there’s still a fault.' },
       { id: 'bimetal', label: 'Bimetal strip', text: 'Bends slowly with heat: too many heaters.' },
       { id: 'coil', label: 'Coil', text: 'Snaps instantly on a huge current: a short.' },
       { id: 'contacts', label: 'Contacts', text: 'The gap that opens.' },
       { id: 'arc-chute', label: 'Arc chute', text: 'Chops the spark into little pieces and puts it out.' },
     ] },
     myth: { claim: 'If it keeps tripping, fit a bigger one', truth: 'Then the cable becomes the fuse, and it’s inside your wall. A breaker that keeps tripping is doing its job. Find out why.' },
-    related: ['rcd', 'rcbo', 'overloading', 'cable-size'],
+    related: ['breaker-lever', 'rcd', 'rcbo', 'overloading', 'cable-size'],
+  },
+  {
+    id: 'breaker-lever', title: 'Reading a breaker: on, off or tripped?', group: 'At the board',
+    oneLiner: 'Up is on. Down is off. Partway means something happened.',
+    body: [
+      'On a modern breaker, **lever up is on** and **lever down is off**. British light switches are the other way round, down for on, so it’s no surprise people hesitate. Some old main switches go down for on as well. When in doubt, read the words printed on it.',
+      'Many breakers have a little coloured **flag**, moved by the metal parts inside. It’s usually **red for on** and **green for off**. That feels backwards if you’re thinking of traffic lights. But red here means danger: there’s power past this point. Not every maker does it the same way, and some only show the green.',
+      'A **tripped** breaker often stops partway, but some makers’ drop right down to off. To put one back: unplug what upset it, push the lever **all the way down to off**, then up. If it trips again, leave it off and get it looked at.',
+      'A flag is a good clue. It isn’t proof that a wire’s dead. The wrong breaker can be off, and so can the right one with something else still feeding the wires. Only a proved tester settles it.',
+    ],
+    diagram: { art: 'mcb', pins: [
+      { id: 'lever', label: 'Lever', text: 'Up for on, down for off. Partway usually means tripped.' }, { id: 'contacts', label: 'Contacts', text: 'The gap that opens. The flag follows these.' },
+    ] },
+    facts: [{ k: 'Lever up', v: 'On' }, { k: 'Lever down', v: 'Off' }, { k: 'Lever partway', v: 'Tripped' }, { k: 'Red flag, usually', v: 'On' }, { k: 'Green flag, usually', v: 'Off' }],
+    myth: { claim: 'Green means go', truth: 'Not on a breaker. Green usually means it’s open and nothing’s getting past. Red is the one to respect.' },
+    related: ['mcb', 'main-switch', 'lock-off', 'voltage-indicator'],
   },
   {
     id: 'rcd', title: 'RCD', group: 'At the board',

@@ -103,7 +103,18 @@ export const power: CodexEntry[] = [
     ],
     facts: [{ k: '8.5 kW shower', v: '37 A' }, { k: '9.5 kW shower', v: '41 A' }, { k: '10.5 kW shower', v: '46 A' }],
     myth: { claim: 'A bigger shower just swaps in', truth: 'A bigger shower draws more amps. The old cable and breaker may not be up to it, and that needs working out first.' },
-    related: ['cable-size', 'mcb', 'bathroom-zones'],
+    related: ['isolator', 'cable-size', 'mcb', 'bathroom-zones'],
+  },
+  {
+    id: 'isolator', title: 'Isolator', group: 'Sockets & power',
+    oneLiner: 'A big switch with one job: cutting one thing off.',
+    body: [
+      'Showers, cookers and other big things get a switch of their own, so they can be cut off without turning off the house. At home it breaks **live and neutral** together. Look for a big square switch with a neon, or a thick pull cord.',
+      'It isn’t a breaker. It doesn’t count amps, it doesn’t trip, and it won’t save the cable. That’s all done at the board.',
+      '**Supply** comes from the board, **load** goes to the shower. Switched off, the load side is cut off, but the **supply side is still live** behind the plate. So opening an isolator starts at the board, with the breaker off, locked, and everything proved dead.',
+    ],
+    myth: { claim: 'The isolator’s off, so it’s safe to take its cover off', truth: 'The supply side doesn’t know the switch is off. It’s live until the breaker’s off, and you’ve proved it.' },
+    related: ['cooker-shower', 'fcu', 'safe-isolation', 'mcb'],
   },
   {
     id: 'cable-size', title: 'Choosing cable size', group: 'Sockets & power',

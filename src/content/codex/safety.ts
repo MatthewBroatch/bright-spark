@@ -73,7 +73,7 @@ export const safety: CodexEntry[] = [
       { id: 'zone-0', label: 'Zone 0', text: 'In the water. IPX7, 12 volts at most.' }, { id: 'zone-1', label: 'Zone 1', text: 'Straight above. IPX4 or better.' }, { id: 'zone-2', label: 'Zone 2', text: '0.6 metres further. IPX4 or better.' },
       { id: 'outside', label: 'Outside the zones', text: 'Ordinary fittings, if the damp won’t hurt them.' }, { id: 'height', label: '2.25 m', text: 'Where zones 1 and 2 stop.' }, { id: 'socket', label: 'Socket', text: '2.5 metres or more from zone 1.' },
     ] },
-    related: ['ip-ratings', 'rcd', 'bonding', 'part-p'],
+    related: ['ip-ratings', 'low-volts', 'rcd', 'bonding', 'part-p'],
   },
   {
     id: 'ip-ratings', title: 'IP ratings', group: 'Safety',
@@ -81,9 +81,23 @@ export const safety: CodexEntry[] = [
     body: [
       'IP stands for ingress protection. The **first** digit is how well it keeps out solid things, from hands to dust. The **second** is water. Higher is tougher, and an **X** just means that one isn’t stated.',
       'So **IPX4** shrugs off splashes from any direction. **IP65** is dust-tight and copes with jets. **IPX7** survives a short dunking.',
+      'For water, higher is only tougher **up to 6**. 7 and 8 are about going under, and that’s a different test. An IPX7 light can sit in a bath and still not be fit for a hose. If it’s passed both, the label gives both, like **IP65/IP67**.',
     ],
     facts: [{ k: 'IPX4', v: 'Splashes' }, { k: 'IPX5', v: 'Water jets' }, { k: 'IPX7', v: 'Brief immersion' }],
-    related: ['bathroom-zones'],
+    myth: { claim: 'IPX7 is better than IPX5 at everything', truth: 'It’s better at being sunk. It promises nothing about jets.' },
+    related: ['bathroom-zones', 'low-volts'],
+  },
+  {
+    id: 'low-volts', title: 'Wet skin, 12 volts and the transformer', group: 'Safety',
+    oneLiner: 'You can’t dry the bath, so turn down the push.',
+    body: [
+      'What hurts you is the current that gets through you, and most of what holds it back is your **skin**. Water takes a lot of that away. The mains pushes just as hard as ever, there’s simply less in its way, so the same mistake does far more harm in a bathroom.',
+      'So inside the bath or shower tray the most you’re allowed is **12 volts**. A push that small gets far less through, even through wet skin.',
+      'The 12 volts comes from a **transformer**, a box that turns 230 into 12 and keeps the two sides apart. It has 230 volts going in, so it belongs **outside the zones**, not under the bath.',
+      'A bathroom shaver socket has a transformer inside as well. That one’s there to keep you apart from the mains, which is why it can go closer to the water than an ordinary socket.',
+    ],
+    myth: { claim: '12 volts is safe, so any old 12 volt light can go in the bath', truth: 'It has to be the right kind of supply, and the light has to be made to go under water: IPX7 or better, and marked for zone 0.' },
+    related: ['bathroom-zones', 'ip-ratings', 'electric-shock', 'volts-amps'],
   },
   {
     id: 'safe-zones-cables', title: 'Where cables hide in walls', group: 'Safety',

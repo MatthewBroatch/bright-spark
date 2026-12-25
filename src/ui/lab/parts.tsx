@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent as RP
 import type { LabRange, LoadSpec } from '../../shared/types';
 import { MAINS } from '../../shared/lab';
 import { sound } from '../audio/sound';
-import { useReducedMotion } from '../state/game';
+import { jobs, useGame, useReducedMotion } from '../state/game';
+import { isDone } from '../state/progress';
 import { ApplianceArt } from '../board/appliances';
 import { clamp, snap, tidy } from './logic';
 
@@ -55,11 +56,14 @@ export function Meter({ unit, name, sub, value, max, band, big }: { unit: string
 }
 
 /** The plate off the back of an appliance. Figures can be tapped to drop them in a calculator. */
+/** Once a job has handed over that page of the Sparkopedia, plates can use its words. */
+const useKnows = (page: string) => useGame(g => jobs.some(l => l.unlocks.includes(page) && isDone(g.save, l.id)));
 export function RatingPlate({ load, pick, small }: { load: LoadSpec; pick?: (n: number) => void; small?: boolean }) {
+  const earth = useKnows('earthing'), hz = useKnows('ac-230');
   const N = ({ n, u, t }: { n: number; u: string; t: string }) => { const inner = <><b>{tidy(n)}<i>{u}</i></b><small>{t}</small></>; return pick ? <button className="fig" onClick={() => pick(n)} aria-label={`${tidy(n)} ${t}. Put it in the calculator`}>{inner}</button> : <span className="fig">{inner}</span>; };
-  return <div className={`plate${small ? ' small' : ''}`}><i className="rivet" /><i className="rivet" /><i className="rivet" /><i className="rivet" />
+  return <div className={`plate${small ? ' small' : ''}${load.watts >= 10000 ? ' long' : ''}`}><i className="rivet" /><i className="rivet" /><i className="rivet" /><i className="rivet" />
     <h3>{load.name}</h3><div className="figs"><N n={load.watts} u="W" t="watts" /><N n={MAINS} u="V" t="volts" /></div>
-    <p>{load.classI === false ? <><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h20v20H2zM7 7h10v10H7z" fill="none" stroke="currentColor" strokeWidth="2.4" /></svg>Double insulated</> : 'Must be earthed'}<span>50 Hz</span></p></div>;
+    {(earth || hz) && <p>{earth && (load.classI === false ? <><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h20v20H2zM7 7h10v10H7z" fill="none" stroke="currentColor" strokeWidth="2.4" /></svg>Double insulated</> : 'Must be earthed')}{hz && <span>50 Hz</span>}</p>}</div>;
 }
 
 // ── the picture of current going round

@@ -38,7 +38,7 @@ export function sleeveColour(tag: string): WireColour | null {
   return COLOURS.find(c => t.includes(c)) ?? null;
 }
 
-const SUMS: Array<LabStep['kind']> = ['work-out', 'pick-fuse'], HANDS: Array<LabStep['kind']> = ['fetch', 'test', 'lock-off', 'tag'];
+const SUMS: Array<LabStep['kind']> = ['work-out', 'pick-fuse'], HANDS: Array<LabStep['kind']> = ['fetch', 'test', 'lock-off', 'tag', 'size-up'];
 /** The clean-run line on the score, in words that fit what was on this bench. */
 export function cleanLine(steps: LabStep[], misses: number): string {
   const has = (l: Array<LabStep['kind']>) => steps.some(s => l.includes(s.kind)), sums = has(SUMS), hands = has(HANDS);

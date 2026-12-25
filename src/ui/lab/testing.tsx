@@ -80,6 +80,8 @@ const Screen = ({ w, h, tall, sooty }: { w: number; h: number; tall: boolean; so
 </g>; };
 const upright = typeof matchMedia === 'function' ? matchMedia('(max-width: 760px) and (orientation: portrait)') : null;
 const squat = typeof matchMedia === 'function' ? matchMedia('(max-width: 760px) and (max-height: 700px) and (orientation: portrait)') : null;
+/** A phone on its side: drawings get about 200px of height, so their words need to be drawn bigger. */
+export const isSquat = () => typeof matchMedia === 'function' && matchMedia('(max-height: 500px) and (min-width: 600px)').matches;
 export function useTall() { const [t, set] = useState(!!upright?.matches); useEffect(() => { const f = () => set(!!upright?.matches); upright?.addEventListener?.('change', f); return () => upright?.removeEventListener?.('change', f); }, []); return t; }
 
 export function Test({ step, done, win, miss, say }: StepProps<'test'>) {

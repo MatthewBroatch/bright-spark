@@ -9,7 +9,7 @@
 0. **Never ask for something we haven't taught.** (From the CPTO's first playthrough.) If a job needs a number or a choice, the player has already felt why, and can find the information on the board and work it out.
 
 0b. **Never call something safe that isn't.** Every mains job ends with Mo's inspection. Live metal, a missing earth, a bare live end or a bypassed isolator fails the job, whatever else works, and Mo shows you where. This outranks fun, pace and stars.
-0c. **A bench before every new idea.** New tool, wire or word? The player meets it in Mo's shed first, by hand, one at a time, with nothing at stake. Each bench is 5 to 7 short steps and takes about three minutes. Still to come: benches before the ring, Power Shower and the bathroom.
+0c. **A bench before every new idea.** New tool, wire or word? The player meets it in Mo's shed first, by hand, one at a time, with nothing at stake. Each bench is 5 to 7 short steps and takes about three minutes. Every chapter has them now.
 1. **Real circuits, not a memory test.** Every level runs on a real solver. Any correct wiring passes, even if it isn't ours. Any wrong wiring does what it would really do.
 2. **Mistakes are the best bit.** Getting it wrong is spectacular (bang, smoke, the whole street hears it), quick to undo, and always explained. Never a red cross and "incorrect".
 3. **The flip of the switch.** Every job builds to one moment: hand on the breaker, power on. That gets the best sound, light and animation in the game.
@@ -32,7 +32,7 @@ Street map → pick a door → short chat with the client → **the board**: lan
 - **Tea break**: quick-fire quiz, 6 questions before the kettle boils.
 - **The Shed**: sandbox. Any parts, any wiring, real physics. See what happens.
 
-## Campaign (22 jobs)
+## Campaign (25 jobs)
 
 | # | id | Kind | Where | Job | Teaches |
 |---|---|---|---|---|---|
@@ -55,14 +55,21 @@ Street map → pick a door → short chat with the client → **the board**: lan
 | 9 | stairs | wiring | No. 7 | Two-way landing light | COM, L1, L2, strappers |
 | 10 | long-hall | wiring | No. 8 | Three switches | Intermediate switch |
 | **4. Ring the Changes** |
+| 10b | ring-bench | lab | The Yard, in Mo's shed | Feed sockets one way, cook the cable, then bring it home | What a ring is, how it shares the load, why a gap is dangerous though everything works; what a spur is |
 | 11 | ring-main | wiring | No. 9 | Three sockets as a ring | Ring final, 32A, why two paths; UK history |
 | 12 | spur | wiring | No. 10 | Fused spur for a boiler | FCU, supply/load, 3A fuse |
+| 12b | big-amps | lab | The Yard, in Mo's shed | Pick a breaker and a cable for bigger and bigger loads | mm², load then breaker then cable, what an isolator is for |
 | 13 | shower-power | wiring | No. 11 | 9.5 kW shower: choose cable and breaker | I = P/V, Ib ≤ In ≤ Iz |
+| 13b | splash-test | lab | The Yard, in Mo's shed | Throw water at things, then find the zones | IP numbers, the zones, why wet is worse, 12 volts and the transformer |
 | 14 | wet-zones | place | No. 12 | Bathroom fittings | Zones 0, 1, 2; IP ratings |
 | **5. The Big Switch-On** |
 | 14b | dead-meters | lab | The Yard, in Mo's shed | The two meters that must never touch live | Continuity and insulation testers; blow one up on purpose, safely |
 | 15 | nail-in-the-wall | wiring, faults | No. 13 | "I only hung a picture" | Fault finding: IR and continuity, RCD |
 | 16 | switch-on | wiring | The Lamp & Flag | Blackout. Fix the pub's board, light the street | Everything |
+
+## On and off
+
+Switches look and move like the real UK ones, and we teach people to read them; we don't add marks a real one wouldn't have. (CPTO, 25 December 2026: "The confusion for me is lack of knowledge so keep it true to real breakers.") A breaker shows its state the ways real ones do: where the lever sits, what's printed on it, and the little coloured flag. The states must be plainly different at phone size, and the player has flipped, tripped and reset one by hand on the bench before a job depends on it.
 
 ## Look
 

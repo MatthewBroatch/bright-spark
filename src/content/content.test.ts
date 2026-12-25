@@ -3,7 +3,7 @@ import { content } from '.';
 import { engine } from '../engine';
 import { TERMINALS, terminalsOf } from '../shared/devices';
 import { bookWords, words } from './words';
-import { MAINS, benchRead, ampsFrom, ampsThrough, fuseHolds, rightFuse, wattsFrom } from '../shared/lab';
+import { CARRIES, MAINS, benchRead, ampsFrom, ampsThrough, fuseHolds, rightFuse, ringAmps, sizeUp, staysDry, wattsFrom } from '../shared/lab';
 import type { Action, CoachUntil, DeviceSpec, Installation, LabLevel, LabRange, LabStep, Level, WiringLevel } from '../shared/types';
 import sizeSheet from '../ui/board/SIZES.md?raw';
 import pinSheet from '../ui/codex/PINS.md?raw';
@@ -211,7 +211,7 @@ describe('lab jobs', () => {
   it('there is one before the first fuse', () => { const ids = content.levels.map(l => l.id); expect(ids.indexOf('watts-watt')).toBe(ids.indexOf('plug-top') - 1); });
   it('there is one before every new tool, wire and word', () => {
     const at = (id: string) => content.levels.findIndex(l => l.id === id);
-    for (const [bench, job] of [['inside-a-cable', 'the-board'], ['off-and-dead', 'dead-certain'], ['join-and-loop', 'one-way'], ['dead-meters', 'nail-in-the-wall']]) expect(at(bench), bench).toBe(at(job) - 1);
+    for (const [bench, job] of [['inside-a-cable', 'the-board'], ['off-and-dead', 'dead-certain'], ['join-and-loop', 'one-way'], ['ring-bench', 'ring-main'], ['big-amps', 'shower-power'], ['splash-test', 'wet-zones'], ['dead-meters', 'nail-in-the-wall']]) expect(at(bench), bench).toBe(at(job) - 1);
     // Every instrument a job hands you has been held in the shed first.
     for (const l of wiring) for (const m of (l.instruments ?? []).filter(m => m === 'continuity' || m === 'insulation' || m === 'voltage-indicator')) {
       expect(labs.some(b => at(b.id) < at(l.id) && b.steps.some(s => s.kind === 'test' && s.meters.some(x => x.instrument === m))), `${l.id}: ${m}`).toBe(true);
@@ -265,8 +265,54 @@ describe('lab jobs', () => {
         for (const x of s.wires) { expect(s.tags, x.job).toContain(x.want); expect(x.why.length).toBeGreaterThan(20); if (s.how === 'sleeve') expect(x.live, `${x.job}: a live wears brown, and nothing else does`).toBe(x.want === 'Brown'); }
         for (const t of s.tags) expect(s.wires.some(x => x.want === t), `${t}: somebody needs it`).toBe(true);
         break;
+      case 'breaker': {
+        const one = ampsFrom(s.load.watts, MAINS), both = one + ampsFrom(s.extra.watts, MAINS);
+        expect(one, 'copes with the first thing').toBeLessThan(s.rating); expect(both, 'a real one would surely trip on this').toBeGreaterThan(s.rating * 1.45);
+        for (const x of Object.values(s.says)) { expect(x.length).toBeGreaterThan(20); expect(x.length, x).toBeLessThanOrEqual(200); }
+        expect(s.says.off).toMatch(/^Down is off.*green/); expect(s.says.on).toMatch(/^Up is on.*red.*danger/); expect(s.says.tripped).toMatch(/partway/); expect(s.says.reset).toMatch(/down to off first, then up/);
+        // Makers differ, so none of it is called a rule, and the tester has the last word.
+        expect(s.learned).toMatch(/Makers differ/); expect(s.learned).toMatch(/tester have the last word/); break;
+      }
+      case 'ring': {
+        const amps = s.loads.map(l => ampsFrom(l.watts, MAINS)), all = amps.reduce((a, b) => a + b, 0), cap = CARRIES[s.csa]!, most = (gap: number | null) => Math.max(...ringAmps(amps, gap));
+        expect(s.sockets).toHaveLength(s.loads.length); expect(dupes(s.sockets)).toEqual([]); expect(dupes(s.loads.map(l => l.name))).toEqual([]);
+        expect(all, 'more than the cable can take').toBeGreaterThan(cap); expect(all, 'and the breaker sits happy').toBeLessThan(s.breaker); expect(most(null), 'a whole ring copes').toBeLessThan(cap);
+        for (const l of s.loads) expect(ampsFrom(l.watts, MAINS), l.name).toBeLessThanOrEqual(13);
+        // Every number Mo says is the one on the meter.
+        const says = (n: number) => expect(s.learned).toMatch(new RegExp(`\\b${Math.round(n)}\\b`));
+        says(all); if (s.goal === 'one-way') { says(cap); says(s.breaker); expect(s.ask).toContain(`${s.csa} mm²`); } if (s.goal === 'bring-home') says(most(null)); if (s.goal === 'gap') expect(most(0)).toBeCloseTo(all);
+        break;
+      }
+      case 'size-up': {
+        const pairs = s.breakers.flatMap(b => s.cables.map(c => [b, c, sizeUp(s.load.watts, b, c)] as const)), right = pairs.filter(p => p[2] === 'right');
+        expect(right, 'one right answer to find').toHaveLength(1); expect(pairs.length, 'and something to get wrong').toBeGreaterThan(1); expect(dupes([...s.breakers, ...s.cables].map(String))).toEqual([]);
+        // What each cable carries is on show or said, never guessed.
+        for (const c of s.cables) expect(`${s.ask} ${s.learned}`).toMatch(new RegExp(`\\b${CARRIES[c]}\\b`));
+        expect(`${s.ask} ${s.hint}`, 'the amps').toMatch(new RegExp(`\\b${Math.round(ampsFrom(s.load.watts, MAINS))}\\b`));
+        break;
+      }
+      case 'splash': {
+        expect(dupes(s.fittings.map(f => f.id))).toEqual([]); expect(dupes(s.fittings.map(f => f.name))).toEqual([]); expect(dupes(s.tries.map(t => `${t.fitting} ${t.water}`))).toEqual([]);
+        for (const f of s.fittings) { expect(Number(/IP(?:X|\d)(\d)/.exec(f.name)?.[1] ?? 0), `${f.name}: its label`).toBe(f.ip); expect(s.tries.some(t => t.fitting === f.id), `${f.name} gets wet`).toBe(true); }
+        for (const t of s.tries) { const f = s.fittings.find(x => x.id === t.fitting)!; expect(f, t.fitting).toBeTruthy(); expect(t.say, `${f.name}, ${t.water}`).toMatch(staysDry(f.ip, t.water) ? /^Still lit/ : /^Bang\./); }
+        expect(new Set(s.tries.map(t => staysDry(s.fittings.find(f => f.id === t.fitting)!.ip, t.water))).size, 'some cope and some don’t').toBe(2); break;
+      }
+      case 'zones': {
+        // The same five places as Des's bathroom, each found once.
+        const real = content.levels.flatMap(l => l.kind === 'place' && l.scene === 'bathroom-zones' ? l.slots.map(x => x.id) : []);
+        expect(s.places.map(p => p.slot)).toEqual(real); for (const p of s.places) { expect(p.says.length).toBeGreaterThan(20); expect(p.says.length, p.says).toBeLessThanOrEqual(200); }
+        const on = (slot: string) => s.places.find(p => p.slot === slot)!.says; expect(on('zone-0')).toMatch(/12 volts at most.*IPX7/); expect(on('zone-1')).toMatch(/2\.25 metres.*IPX4/); expect(on('zone-2')).toMatch(/0\.6 metres.*IPX4/); break;
+      }
     }
   });
+  it('no bench gives away the real shower’s breaker or cable', () => {
+    const job = level('shower-power').solution;
+    for (const l of labs) for (const s of l.steps) if (s.kind === 'size-up') for (const b of s.breakers) for (const c of s.cables) if (sizeUp(s.load.watts, b, c) === 'right') { expect(b).not.toBe(job.ratings!['cu.W1']); expect(c).not.toBe(job.csa!.c1); }
+  });
+  it('the part about wet skin comes before any splashing about, and never blames the water', () => {
+    const l = labs.find(x => x.id === 'splash-test')!; expect(l.steps.slice(0, 2).map(s => s.kind)).toEqual(['dials', 'dials']); expect(l.steps[0].ask).toMatch(/not a person/); expect(l.intro.every(x => x.mood === 'thinking')).toBe(true);
+  });
+  it('up and down are said the first time a breaker is switched', () => expect(level('the-board').coach!.at(-1)!.text).toMatch(/up is on and down is off/));
 });
 
 /** Never ask for a number the player can't work out from the board. */
@@ -295,7 +341,7 @@ describe('references', () => {
   it('chapters list every job once, in order', () => {
     expect(content.chapters.flatMap(c => c.levels)).toEqual(content.levels.map(l => l.id));
     for (const c of content.chapters) for (const id of c.levels) expect(content.levels.find(l => l.id === id)!.chapter).toBe(c.id);
-    expect(content.levels).toHaveLength(22);
+    expect(content.levels).toHaveLength(25);
   });
   it.each(content.levels.map(l => [l.id, l] as const))('%s: people, pages and address exist', (_, l) => {
     const lines = [...l.intro, ...(l.outro ?? []), ...Object.values(l.reactions ?? {}).flatMap(x => x ?? [])];
@@ -492,6 +538,12 @@ const onBench = (s: LabStep): string[] => {
     case 'test': return [...s.meters.map(m => m.name), ...s.spots.map(x => x.name), ...s.tries.map(t => t.say)];
     case 'lock-off': return [...s.ways, s.onTry, s.onLocked];
     case 'join': return s.lamps;
+    case 'breaker': return [s.label, s.load.name, s.says.off, s.says.on, s.extra.name, s.says.tripped, s.says.reset];
+    case 'ring': return [...s.sockets, ...s.loads.map(l => l.name)];
+    case 'compare': return s.loads.map(l => l.name);
+    case 'work-out': case 'pick-fuse': case 'size-up': return [s.load.name];
+    case 'splash': return [...s.fittings.flatMap(f => [f.name, f.says]), ...s.tries.map(t => t.say)];
+    case 'zones': return s.places.flatMap(p => [p.name, p.says]);
     case 'tag': return [...s.tags, ...s.wires.map(x => x.job), ...s.wires.map(x => x.why)];
     default: return [];
   }

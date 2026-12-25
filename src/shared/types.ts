@@ -457,7 +457,27 @@ export type LabStep = {
   | { kind: 'join'; as: 'connector' | 'loop'; lamps: string[] }
   /** Loose wires, and tags or sleeves to put on them. The tester lamp beside each shows if it's live. A wrong tag says why. */
   | { kind: 'tag'; how: 'sleeve' | 'paper'; tags: string[]; wires: Array<{ id: string; colour: WireColour; /** what this wire is doing here: "Comes back from the switch" */ job: string; live: boolean; want: string; why: string }> }
+  /**
+   * One big breaker and the thing it feeds, to learn how to read it. In order: switch it off, switch it on, too much gets plugged in and it trips,
+   * then reset it (all the way off first, then on). `says` is Mo at each one, pointing at the lever and the flag.
+   */
+  | { kind: 'breaker'; label: string; rating: number; load: LoadSpec; /** what tips it over */ extra: LoadSpec; says: { off: string; on: string; tripped: string; reset: string } }
+  /**
+   * A row of sockets fed from a board, with an amp reading on every length of cable (shared/lab.ts ringAmps).
+   * 'one-way': the last length isn't connected. Plug everything in and the first length carries the lot and gets hot, while the breaker sits happy.
+   * 'bring-home': same again, still hot. Join the last length to the board and watch the load share itself.
+   * 'gap': a full ring, everything on. Snip any length. Every socket still works, and that's the trouble.
+   */
+  | { kind: 'ring'; goal: 'one-way' | 'bring-home' | 'gap'; sockets: string[]; loads: LoadSpec[]; csa: Csa; breaker: number }
+  /** Read the plate, pick a breaker and a cable, switch on. Judged by shared/lab.ts sizeUp. One option in a list means it's fixed. */
+  | { kind: 'size-up'; load: LoadSpec; breakers: number[]; cables: Csa[] }
+  /** Fittings, and water to throw at them (shared/lab.ts staysDry). Pick one, wet it, see if it goes bang. Done when every `tries` has been done. */
+  | { kind: 'splash'; fittings: Array<{ id: string; name: string; art: string; /** second figure of the IP number, 0 = none */ ip: number; says: string }>; tries: Array<{ fitting: string; water: Water; say: string }> }
+  /** The bathroom from Des's job, zones hidden. Tap each place: its zone colours in, with its name and why. Done when all are found. */
+  | { kind: 'zones'; places: Array<{ slot: 'zone-0' | 'zone-1' | 'zone-2' | 'outside' | 'beyond'; name: string; says: string }> }
 );
+
+export type Water = 'drips' | 'splash' | 'jet' | 'under';
 
 /** `art` names a drawing: 'tester' 'proving-unit' 'continuity' 'insulation' 'padlock' 'snips' 'screwdriver' 'volt-pen' 'connector' 'sleeve' 'cable-grey' 'cable-three-core' 'flex' 'tails' 'earth-wire'. */
 export interface BenchThing { id: string; name: string; art: string; /** what it's for, said when it's tapped or handed over by mistake */ says: string }

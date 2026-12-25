@@ -12,6 +12,11 @@ const BENCH: Record<LabStep['kind'], [one: string, more: string]> = {
   'lock-off': ['Switch a breaker off and lock it', 'Switch breakers off and lock them'],
   'join': ['Push wires into a joint and light the lamps', 'Join wires together and light the lamps'],
   'tag': ['Put the right tag on each wire', 'Put the right tag on each wire'],
+  'breaker': ['Work a breaker: off, on, tripped and reset', 'Work breakers: off, on, tripped and reset'],
+  'ring': ['Feed a row of sockets and read the amps', 'Feed a row of sockets, bring it home, then snip it'],
+  'size-up': ['Pick a breaker and a cable to suit a load', 'Pick breakers and cables to suit each load'],
+  'splash': ['Throw water at some lights', 'Throw water at some lights'],
+  'zones': ['Find every zone in the bathroom', 'Find every zone in the bathroom'],
 };
 /** What finishing this job takes, as a short checklist, whatever kind of job it is. */
 export function aimsOf(l: Level): Array<{ text: string; extra?: boolean }> {

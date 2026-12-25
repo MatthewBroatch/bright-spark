@@ -89,7 +89,7 @@ const tester: BenchMeter = { id: 'tester', instrument: 'voltage-indicator', name
 /** Use each tool first, then name it. The one that matters most is the broken tester. */
 export const offAndDead: LabLevel = {
   id: 'off-and-dead', kind: 'lab', chapter: 'first-day', title: 'Off Isn’t Enough', address: 'The Yard',
-  learn: 'What the tester, the proving unit and the padlock are each for.',
+  learn: 'How to read a breaker, and what the tester, the proving unit and the padlock are for.',
   intro: [
     say('mo', 'The next job has live wires in it, so we’re stopping at the shed first. There are three tools you need to have held before you need them.', 'thinking'),
     say('mo', 'A wire with power in it looks exactly like a wire without. No glow, no hum, no smell. So we don’t look. We test.', 'thinking'),
@@ -137,6 +137,16 @@ export const offAndDead: LabLevel = {
         { meter: 'tester', spot: 'le', say: 'Live! The neutral’s broken somewhere, so the first test had no way home and stayed dark.' },
         { meter: 'tester', spot: 'ne', say: 'Dark again. That’s two out of three telling you it’s fine.' },
       ] },
+    { id: 'lever', kind: 'breaker', label: 'Shed sockets', rating: 16, load: { name: 'Fan heater', watts: 2800, art: 'heater' }, extra: { name: 'Kettle', watts: 2800, art: 'kettle' },
+      ask: 'You’ll be locking breakers off, so first you need to read one. This big one feeds the heater. Push it off, then on, then plug in the kettle as well. Watch the lever and the little flag.',
+      learned: '**Up is on, down is off, and stuck partway means it’s tripped.** Makers differ: some drop right to off when they trip, and flags vary too. So read the lever, read the flag, and let the tester have the last word.',
+      hint: 'Lever down, lever up, then the kettle. Once it trips, unplug the kettle, push the lever right down to off, and then up.',
+      says: {
+        off: 'Down is off, and the flag’s gone green: nothing’s getting past here. Your light switches go the other way, down for on. No wonder people get muddled.',
+        on: 'Up is on, and the flag’s red. Feels backwards, doesn’t it? But red doesn’t mean “stopped”. It means danger: there’s power here.',
+        tripped: 'Too many amps, so it’s tripped. The lever’s stuck partway, not on and not off. The flag’s green, because the power really has stopped.',
+        reset: 'That’s the way: right down to off first, then up. Straight up from partway, and it may not hold. And the kettle had to come off, or it’d only trip again.',
+      } },
     { id: 'lock', kind: 'lock-off', ways: ['Lights', 'Sockets', 'Cooker'], want: 'Sockets', who: 'gethin',
       ask: 'Now the board. Switch the Sockets breaker off, as if you’re about to work on one. And keep an eye on who wanders in.',
       learned: '**Off stops the power. The padlock keeps it stopped.** Your lock, your key, your pocket. Then nobody can hurt you by being helpful.',
@@ -160,13 +170,13 @@ export const offAndDead: LabLevel = {
         { ask: 'Now, is this wire dead? I want proof, not a guess.', want: 'tester', why: 'Voltage tester. The pen would only be guessing.' },
       ] },
   ],
-  debrief: '**Off, lock, prove, test, prove.** Switch it off. **Lock** it, so nobody can help. **Prove** your tester on the **proving unit**, because a broken one says “dead” to everything. **Test** all three pairs. Then **prove** it once more, in case it died halfway through.',
+  debrief: '**Off, lock, prove, test, prove.** Switch it off: on a breaker, that’s lever **down**. **Lock** it, so nobody can help. **Prove** your tester on the **proving unit**, because a broken one says “dead” to everything. **Test** all three pairs. Then **prove** it once more, in case it died halfway through.',
   realLife: 'That order is how every good electrician works. A pen that beeps, a plug-in socket tester or a cheap multimeter doesn’t count as proof. Ours all behaved nicely on a bench, behind a screen. At home the wires in a socket are out of reach on purpose, so leave the cover on. If a job means taking it off, that’s a job for somebody with all three of these tools who knows how to use them.',
   outro: [
     say('mo', 'I had a mate who trusted a dead tester. He’s all right. He was lucky, and he’ll tell you so himself.', 'thinking'),
     say('mo', 'Bring all three. Priya’s expecting us.'),
   ],
-  unlocks: ['voltage-indicator', 'lock-off', 'hand-tools'], pay: 20,
+  unlocks: ['breaker-lever', 'voltage-indicator', 'lock-off', 'hand-tools'], pay: 20,
 };
 
 /** Joint, Loop, switched live, sleeve: the four things a ceiling rose is made of. */

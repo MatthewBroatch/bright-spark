@@ -58,6 +58,7 @@ export function Defs() {
           <rect x="13" y="2" width="18" height="8" fill="#fff" opacity=".04" />
         </pattern>
         <pattern id="tiles" width="70" height="70" patternUnits="userSpaceOnUse"><rect width="70" height="70" fill="#e6edf0" /><path d="M0 0H70M0 0V70" stroke="#b9c6cc" strokeWidth="3" /><rect x="6" y="6" width="30" height="8" rx="4" fill="#fff" opacity=".6" /></pattern>
+        <clipPath id="barrel"><rect x={-30} y={-12} width={60} height={64} /></clipPath>
         <pattern id="hazardStripe" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="24" height="24" fill="#f7ec13" /><rect width="12" height="24" fill="#14203a" /></pattern>
         <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" /></filter>
         <filter id="soft3" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3" /></filter>

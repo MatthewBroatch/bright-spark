@@ -1,5 +1,5 @@
 /** The sums behind the lab bench. Shared so content tests and ui always agree. */
-import type { BenchMeter, BenchSpot } from './types';
+import type { BenchMeter, BenchSpot, Csa, Water } from './types';
 
 /** UK mains, nominal. */
 export const MAINS = 230;
@@ -39,4 +39,35 @@ export function benchRead(meter: BenchMeter, spot: BenchSpot, lightOn = false): 
   }
   if (meter.broken) return live ? { ...dead, lie: true } : dead;
   return live ? { display: '230 V', means: 'Live. That would hurt you.' } : dead;
+}
+
+/** Amps a wall cable can carry all day. Same figures as the engine's cableCapacity; a content test holds them together. */
+export const CARRIES: Partial<Record<Csa, number>> = { 1: 16, 1.5: 20, 2.5: 27, 4: 37, 6: 47, 10: 64, 16: 85 };
+
+/**
+ * Amps in each length of a ring. Sockets are evenly spaced: length 0 runs board to first socket, the last one runs home.
+ * `gap` is a length that isn't joined, so everything before it is fed one way and everything after it the other.
+ */
+export function ringAmps(loads: number[], gap: number | null = null): number[] {
+  const n = loads.length, sum = (from: number, to: number) => loads.slice(from, to).reduce((a, b) => a + b, 0);
+  if (gap !== null) return Array.from({ length: n + 1 }, (_, i) => (i < gap ? sum(i, gap) : i > gap ? sum(gap, i) : 0));
+  const first = loads.reduce((a, amps, k) => a + (amps * (n - k)) / (n + 1), 0);
+  return Array.from({ length: n + 1 }, (_, i) => Math.abs(first - sum(0, i)));
+}
+
+export type Sized = 'right' | 'trips' | 'cooks' | 'unguarded';
+/**
+ * Load, then breaker, then cable, each at least as big as the last.
+ * trips: the breaker can't carry the load. cooks: the cable can't carry the load, and the breaker lets it.
+ * unguarded: fine today, but the breaker would let the cable cook before it tripped.
+ */
+export function sizeUp(watts: number, breaker: number, cable: Csa): Sized {
+  const amps = ampsFrom(watts, MAINS), carries = CARRIES[cable] ?? 0;
+  if (breaker < amps) return 'trips';
+  return carries < amps ? 'cooks' : carries < breaker ? 'unguarded' : 'right';
+}
+
+/** Second figure of the IP number. Made to go under water isn't the same as made to be hosed: 7 and 8 don't promise anything about jets. */
+export function staysDry(ip: number, water: Water): boolean {
+  return water === 'drips' ? ip >= 1 : water === 'splash' ? ip >= 4 : water === 'jet' ? ip === 5 || ip === 6 : ip >= 7;
 }

@@ -10,6 +10,7 @@ import { longHall, loopAlong, noNeutral, oneWay, stairs } from './jobs/3-light';
 import { ringMain, showerPower, spur, wetZones } from './jobs/4-ring';
 import { nailInTheWall, switchOn } from './jobs/5-switch-on';
 import { deadMeters, insideACable, joinAndLoop, offAndDead } from './jobs/6-benches';
+import { bigAmps, ringBench, splashTest } from './jobs/7-power-benches';
 import { quiz } from './quiz';
 
 export const content: GameContent = {
@@ -19,7 +20,7 @@ export const content: GameContent = {
     firstLight, twoBulbs, wattsWatt,
     plugTop, insideACable, theBoard, offAndDead, deadCertain, spotTheBodge,
     joinAndLoop, oneWay, loopAlong, noNeutral, stairs, longHall,
-    ringMain, spur, showerPower, wetZones,
+    ringBench, ringMain, spur, bigAmps, showerPower, splashTest, wetZones,
     deadMeters, nailInTheWall, switchOn,
   ],
   codex,

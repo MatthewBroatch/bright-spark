@@ -6,7 +6,7 @@ export const ringMain: WiringLevel = {
   learn: 'What a ring is, and why Britain wires its sockets that way.',
   intro: [
     say('gethin', 'Number nine’s been empty since the summer, so the band rehearses here. Three sockets. Heater, kettle, and the big amplifier for the quiet bits.', 'happy'),
-    say('mo', 'Then we’ll want a ring. The cable leaves the board, visits every socket and comes home again. So every socket is fed from both directions.', 'thinking'),
+    say('mo', 'That’s 25 amps before anybody finds the toaster. So it’s a ring: you’ve seen what one long line of sockets does.', 'thinking'),
     say('mo', 'My mate’s done as far as the second socket. The tag on each loose end says where the cable goes next, not where to plug it in. Finish the loop. And I mean finish it.'),
   ],
   debrief: '**A ring has to come all the way home.** Each socket is then fed two ways round, so the current splits and shares. That’s how cable with **2.5 mm²** of copper, good for about 27 amps, can sit safely behind a **32 amp** breaker. Leave a gap in the ring and every socket still works, but one side can end up carrying far more than its share. Nothing tells you. Only a test does.',
@@ -72,7 +72,7 @@ export const spur: WiringLevel = {
   learn: 'What a fused spur is for, and which side is which.',
   intro: [
     say('nan', 'My sister Comfort is in Accra for the winter. She has asked me to mind her new boiler. She has left nine pages of notes.', 'happy'),
-    say('mo', 'A boiler’s wired in, not plugged in, so it wants a fused spur. A spur’s a branch off the ring, and this one ends in a switch with its own fuse. Think of a plug and socket that got married. Nobody can unplug it.', 'thinking'),
+    say('mo', 'A boiler’s wired in, not plugged in, so it wants a spur. This one ends in a switch with its own fuse, so it’s called a fused spur. Think of a plug and socket that got married. Nobody can unplug it.', 'thinking'),
     say('mo', 'It’s marked SUPPLY and LOAD. Supply is where power comes in from the house. Load is where it goes out to the boiler. The switch only kills the load side. Supply stays live behind that plate, on or off, so nothing of the boiler’s goes there.', 'thinking'),
     say('mo', 'And there’s a fuse to choose, same as a plug. The boiler has its watts on it. You know the sum.', 'cheeky'),
   ],
@@ -145,9 +145,8 @@ export const showerPower: WiringLevel = {
   learn: 'How to choose a cable and a breaker for a big load.',
   intro: [
     say('kwame', 'Nine and a half kilowatts. It said “monsoon” on the box. Last bloke ran it off the sockets and the cable got so hot it smelled of toast.', 'happy'),
-    say('mo', 'Because nobody did the sum. You will. It’s the one from the shed, just bigger: watts, over 230, gives you amps.', 'thinking'),
-    say('mo', 'A fuse had to carry the amps and save the flex. A breaker has to carry the amps and save the cable. So: the load first, that’s the shower’s amps, then the breaker, then the cable. Each one at least as big as the last.', 'thinking'),
-    say('mo', 'Cable’s sold by how thick the copper is. 6 mm² is fatter than 2.5, so it carries more. And that big switch is an isolator. It cuts the shower off completely. Supply from the board, load to the shower, same as the boiler.'),
+    say('mo', 'Because nobody did the sum. You will, same as on the bench. Load, then breaker, then cable, each at least as big as the last.', 'thinking'),
+    say('mo', 'That big switch is the isolator. Supply from the board, load to the shower.'),
   ],
   debrief: '**Load, then breaker, then cable: each at least as big as the last.** Amps are **watts ÷ volts**: 9,500 ÷ 230 is about 41. Forty-one, forty-five, forty-seven. The breaker is there to protect the cable. It couldn’t care less about the shower. And that isolator cuts off the shower, but the side fed from the board is **always live** behind the plate.',
   realLife: 'Real cable sizing also allows for insulation, other cables alongside, heat and length. Cable buried in loft insulation can lose half its rating, which is why many showers end up on 10 mm². A new shower circuit is always notifiable in England and Wales, and it needs a 30 mA RCD: one that trips when just 30 thousandths of an amp go missing.',
@@ -171,7 +170,7 @@ export const showerPower: WiringLevel = {
       say('kwame', 'I’m never getting out. Tell the under-tens I love them.', 'happy'),
     ],
   },
-  unlocks: ['cooker-shower', 'cable-size', 'overloading'], pay: 75,
+  unlocks: ['cooker-shower', 'isolator', 'cable-size', 'overloading'], pay: 75,
   board: { w: 1260, h: 820, scene: 'plaster-wall' },
   devices: [
     { id: 'cu', type: 'consumer-unit', x: 220, y: 640, props: { ways: [{ id: 'W1', label: 'Shower', kind: 'rcbo', rating: 32, ratingOptions: [32, 40, 45], curve: 'B' }] } },
@@ -219,8 +218,7 @@ export const wetZones: PlaceLevel = {
   intro: [
     say('des', 'So I’m thinking: chandelier over the bath, telly at the tap end, and a socket by the soap. Luxury.', 'proud'),
     say('mo', 'Des, people do their dying in bathrooms like that.', 'shocked'),
-    say('mo', 'Wet skin lets far more current through, and there’s bare metal everywhere. So the room’s cut into zones. The closer to the water, the tougher the rules.', 'thinking'),
-    say('mo', 'In the bath, 12 volts and fully waterproof. Zones 1 and 2, fixed things that shrug off splashes: that’s IPX4 on the label, or a higher number. Ordinary switches stay outside the zones, and a normal socket stays two and a half metres clear.', 'thinking'),
+    say('mo', 'You know the zones, and you’ve seen what water does. So read every label, and remember: the closer to the bath, the tougher the rules.', 'thinking'),
     say('mo', 'You put things where they belong. I’ll hold Des.', 'cheeky'),
   ],
   debrief: '**The closer to the water, the tougher the rules.** **Zone 0** is inside the bath: 12 volts at most, and fully waterproof. **Zone 1** is above it, up to 2.25 metres. **Zone 2** is another 0.6 metres out. In both, only suitable fixed equipment rated at least **IPX4**. Ordinary **13 A sockets** stay at least **2.5 metres** from zone 1. And everything in the room is on an **RCD**, which trips if even a tiny bit of current goes missing.',
@@ -243,7 +241,7 @@ export const wetZones: PlaceLevel = {
     { id: 'socket', label: '13 A socket', art: 'socket', allowed: ['beyond'], why: 'At least 2.5 metres from the edge of zone 1. Far enough that nothing plugged in there can end up in the bath with you.' },
     { id: 'shaver', label: 'Shaver socket', art: 'shaver', allowed: ['zone-2', 'outside', 'beyond'], why: 'It has a small transformer inside that keeps it apart from the mains, so it’s allowed as near as zone 2, if it’s out of the shower’s spray. Never above the bath.' },
     { id: 'bath-light', label: '12 V underwater light, IPX7', art: 'bath-light', allowed: ['zone-0'], why: 'Twelve volts, sealed for being underwater. The transformer, the box that turns 230 volts into 12, stays well outside the zones. It’s the only thing on this list that belongs in the bath.' },
-    { id: 'downlight', label: 'Sealed downlight, IP65', art: 'downlight', allowed: ['zone-1', 'zone-2', 'outside', 'beyond'], why: 'IP65 shrugs off jets of water, so it beats the IPX4 that zones 1 and 2 ask for. As long as the maker says it’s suitable for the zone.' },
+    { id: 'downlight', label: 'Sealed downlight, IP65', art: 'downlight', allowed: ['zone-1', 'zone-2', 'outside', 'beyond'], why: 'The 5 means it can take jets of water, so it beats the IPX4 that zones 1 and 2 ask for. As long as the maker says it’s suitable for the zone.' },
     { id: 'towel-rail', label: 'Towel rail, IPX4', art: 'towel-rail', allowed: ['zone-1', 'zone-2', 'outside', 'beyond'], why: 'Fixed, splashproof and made for bathrooms. Zone 1 allows a suitable one, though zone 2 or beyond keeps the towels drier.' },
     { id: 'chandelier', label: 'Des’s chandelier', art: 'pendant', allowed: ['outside', 'beyond'], why: 'No splash protection, and you could reach it standing in the bath. It stays outside the zones and out of reach, Des.' },
     { id: 'pull-cord', label: 'Pull-cord switch', art: 'pull-cord', allowed: ['outside', 'beyond'], why: 'The switch itself lives outside the zones. The cord doesn’t carry electricity, so your wet hand never gets near the live bits.' },
