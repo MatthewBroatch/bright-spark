@@ -41,6 +41,10 @@ const cases: Case[] = [
   ['switch-on', 'the street off the bar light', { 'street:0:L': 'rose.LOOP', 'street:0:N': 'rose.N' }, 'wrong-breaker', 'cu.W3.L', /“Street”/],
   ['nail-in-the-wall', 'the nailed brown on neutral', { 'c2:0:L': 's1.N' }, 'loose-neutral', 'c2:1:L', /brown/],
   ['nail-in-the-wall', 'the nailed cable across neutral and earth', { 'c2:0:L': 's1.N', 'c2:1:L': 's2.N', 'c2:0:E': 's1.E', 'c2:1:E': 's2.E' }, 'loose-neutral', 's1.N', /damaged cable/],
+  // the bare earth wire doing somebody else's job, end to end
+  ['one-way', 'the bare wire carries the live down, the brown is the earth', { 'drop:0:E': 'rose.LOOP', 'drop:1:E': 'sw.COM', 'drop:0:L': 'rose.E', 'drop:1:L': 'sw.E' }, 'live-end', 'drop:0:E', /bare earth wire.*live/],
+  ['one-way', 'the bare wire brings the switched live back', { 'drop:0:E': 'rose.SL', 'drop:1:E': 'sw.L1', 'drop:0:N': 'rose.E', 'drop:1:N': 'sw.E' }, 'live-end', 'drop:0:E', /bare earth wire.*live/],
+  ['one-way', 'the bare wire is the neutral', { 'feed:1:E': 'rose.N', 'feed:0:E': 'cu.W1.N', 'feed:1:N': 'rose.E', 'feed:0:N': 'cu.W1.E' }, 'earth-return', 'feed:1:E', /bare earth wire.*neutral/],
   ['nail-in-the-wall', 'socket 1 with a live and no way home', { 'c1:1:N': 's2.N', 'spare:0:N': 's3.N' }, 'half-fed', 's1.N', /looks dead/],
 ];
 

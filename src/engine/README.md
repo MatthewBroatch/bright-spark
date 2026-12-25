@@ -14,7 +14,7 @@ Works out what the player's wiring would really do. Pure TypeScript, no DOM, nev
 | `names.ts` | Plain names for things, for sentences the player reads. |
 | `isolation.ts`, `instruments.ts`, `installation.ts`, `tables.ts` | Safe isolation, testers, building state and applying answers, cable data. |
 
-Tests are in `tests/`. `kit.ts` has builders for a one-line job. `attack.test.ts` takes every mains job, moves its wires, and checks that nothing dangerous can pass. It works out "dangerous" for itself, without `inspect`. Every run tries each single wrong wire and a sample of the pairs. `FUZZ=1 npx vitest run src/engine/tests/attack.test.ts` tries every pair and takes a few minutes: run it after changing a safety rule or adding a job. New jobs are picked up automatically.
+Tests are in `tests/`. `kit.ts` has builders for a one-line job. `attack.test.ts` takes every mains job, moves its wires, and checks that nothing dangerous can pass. It works out "dangerous" for itself, without `inspect`. Every run tries each single wrong wire and a sample of the pairs. `FUZZ=1 npx vitest run src/engine/tests/attack.test.ts` tries every pair and takes a few minutes: run it after changing a safety rule or adding a job. New jobs are picked up automatically. `smart.ts` is a stand-in job for the smart switch, hunted along with the rest.
 
 ## The model
 
@@ -30,6 +30,13 @@ Tests are in `tests/`. `kit.ts` has builders for a one-line job. `attack.test.ts
 | Main fuse, 100 A | Above 1.6x, and slowly, so anything downstream goes first. |
 | Bulb | Above 1.4x its rated volts. |
 
+**The smart switch** (`switch-smart`: L, N, OUT, E). Its electronics are a 1 W load across L and N. With proper mains there (195 to 265 V) it is awake, and `on` joins L to OUT. Asleep, that contact is open whatever `on` says.
+
+- `solve(...).devices[id].working` is true while it is awake, on or off. That is the one to light its little LED from. `level` and `watts` are its own sip, not the lamp's.
+- No neutral: dead switch, dark lamp, nothing trips. Live on OUT instead of L: the same, because L only gets live once it has switched.
+- Switches start asleep and wake a round at a time. Protection acts before one can doze off, so closing onto a short bangs. One that cuts its own supply by switching on stays asleep, so it never flaps.
+- When only the copper is being read (`inspect`, `isolation`), it counts as an ordinary switch that could close.
+
 ## Simpler than real life
 
 Reg: say so where it matters.
@@ -37,7 +44,8 @@ Reg: say so where it matters.
 - **Time is squashed.** An overload that might take an hour to trip, or a cable that takes minutes to overheat, happens at once. Between 1.13x and 1.45x a real breaker may or may not trip; ours does.
 - **One device clears a fault.** A real dead short may take out the fuse, the breaker and the RCD together.
 - **RCDs trip at 30 mA exactly.** Real ones trip somewhere between 15 and 30 mA.
-- **Resistors only.** No motors, inrush, power factor, electronics or arcs. LEDs dim smoothly in series; real ones may flicker or stay off.
+- **A sleeping smart switch passes nothing.** Its contact stays open. A real one that keeps losing its supply would click on and off. With its N joined to the lamp's live side, it does get its watt home through the lamp, as real no-neutral switches do. The lamp stays dark and `inspect` fails it.
+- **Resistors only.** No motors, inrush, power factor or arcs. LEDs dim smoothly in series; real ones may flicker or stay off.
 - **Copper stays at 20 °C.** Hot cables really have about a fifth more resistance.
 - **Cable capacity is clipped direct** (Reference Method C). No grouping, insulation or heat derating.
 - **RCBOs and MCBs switch the line only.** The main switch, board RCD, FCU, DP and cooker switches cut both poles. Sockets cut the line.
@@ -60,7 +68,8 @@ Reg: say so where it matters.
 - `ring` needs one single loop per conductor, through every named cable once. Its hint starts with what is wrong, then your text.
 - `cable-ok` and `rating-ok` use the label watts at 230 V, so a 9.5 kW shower counts as 41.3 A. A 2.5 mm² ring may sit on 32 A, and so may a 2.5 mm² spur off a sound ring. Any safe rating passes, not only yours: 1.5 mm² lighting on a 16 A breaker is allowed.
 - `polarity` on a lamp behind a switch is judged with the switch closed.
-- `no-trip` also needs something on the board to be powered.
+- `no-trip` also needs something on the board to be powered. A smart switch being awake doesn't count.
+- With a smart switch, a failing `truth-table` or `works` starts with why it is asleep (“The smart switch is asleep, because its N isn’t joined to neutral.”), then your hint. So don't say that again in the hint. `working: ['sw']` in a row, or `works` on the switch, asks for it to be awake. `polarity` on the switch checks its L and N.
 - `fault-found` goes by the last accusation.
 - A goal about something already wired on arrival will already pass. Check the untouched board.
 - `fuse-ok` only compares ratings, so start on the wrong fuse.
@@ -72,12 +81,13 @@ Reg: say so where it matters.
 - By the copper alone, `inspect` also finds:
   - `always-live`: live past the board with the main switch off, or with every breaker off. Neutral has to go through the main switch too.
   - `earth-return`: load current going home down an earth, or neutral and earth joined anywhere past the origin.
+  - The earth wire itself, bare or green and yellow, doing another wire's job from end to end: `live-end` if it carries live, `earth-return` if it carries neutral. Any other colour may be used for any job.
   - `borrowed-earth`: the board's main earth only gets there through an accessory. Any screw on the earth bar is fine.
   - `swapped`: live and neutral back to front at any light, socket, spur or appliance. One issue for each place they were swapped, pointing at that place. If a failing `polarity` goal already says so, `safe` doesn't say it again.
   - `half-fed`: live arrives and has no way home, so it looks dead.
-  - `wrong-breaker`: a circuit moved off the breaker that fed it when the job began, or fed by two. **It trusts the wiring you start with**, so a job where the player must move a circuit to another breaker needs a change here first.
+  - `wrong-breaker`: a circuit moved off the breaker that fed it when the job began, or fed by two, or with its live from one breaker and its neutral from another. A smart switch sips too little to trip an RCBO on that. **It trusts the wiring you start with**, so a job where the player must move a circuit to another breaker needs a change here first.
   - `loose-neutral`: a bare end, or a damaged cable, left joined to neutral.
-- It passes anything safe but unusual: an earth picked up from another circuit's accessory, live and neutral of one circuit taking different routes, a dead core tied to earth, supply and load neutrals crossed at a spur. If neatness matters, add a goal.
+- It passes anything safe but unusual: the old two-wire drop to a smart switch kept in use with only the neutral coming in the new cable, two cables doing the same job side by side, an earth picked up from another circuit's accessory, live and neutral of one circuit taking different routes, a dead core tied to earth, supply and load neutrals crossed at a spur. If neatness matters, add a goal.
 - `inspect` can be clean on arrival: a board that only trips, or isn't finished, may have nothing dangerous on it. So `safe` is never the only goal.
 - `isolated-by` needs a switch that breaks both poles (FCU, DP or cooker switch, or the main switch). A light switch can never pass it. Swapping supply and load still isolates, so it passes. Use `joined` if the side matters.
 - `isolated-first` needs at least one `touch`. Each circuit touched is judged by itself, and only tests on that circuit count. With the main switch off, any terminal on the board will do, if it has a wire in it. A terminal whose wires were taken out gives no reading (`measure` answers null); test the loose cores instead.

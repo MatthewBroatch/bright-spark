@@ -91,6 +91,12 @@ export function isolationStory(level: WiringLevel, log: Action[]): { report: Iso
     /** Which kinds of core on this circuit have been moved. The log doesn't say where they went. */
     const moved = new Set<string>();
     /** A terminal that began empty can only have a wire in it if one has been moved. (`measure` answers null for one that has been emptied.) */
+    const lift = (ref: string) => {
+      moved.add(role(ref, inst));
+      // Black and grey can be anything the electrician says they are, neutral included.
+      const colour = ref.includes(':') && inst.cables[ownerOf(ref)]?.spec.cores.find(c => c.id === ref.split(':')[2])?.colour;
+      if (colour === 'black' || colour === 'grey') moved.add('N');
+    };
     const hasWire = (ref: string) => ref.includes(':') || wiredAtStart.has(ref) || moved.has(role(ref, inst));
     const [device, way] = key ? [key.slice(0, key.indexOf('.')), key.slice(key.indexOf('.') + 1)] : ['', ''];
     const state = start.devices[device]?.state;
@@ -108,7 +114,7 @@ export function isolationStory(level: WiringLevel, log: Action[]): { report: Iso
       if (a.t === 'touch' || a.t === 'shock') {
         const circuits = circuitOf(a.t === 'touch' ? a.ref : a.at);
         if (key && circuits && !circuits.has(key)) continue;
-        if (a.t === 'touch') moved.add(role(a.ref, inst));
+        if (a.t === 'touch') lift(a.ref);
         if (complete) break;
         slipped = true;
         for (const s of ORDER) if (s !== 'off' && s !== 'lock') done.delete(s);

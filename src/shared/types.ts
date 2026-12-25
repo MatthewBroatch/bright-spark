@@ -77,7 +77,7 @@ export type DeviceType =
   // Origin
   | 'supply' | 'consumer-unit' | 'met' | 'pipe'
   // Lighting
-  | 'ceiling-rose' | 'light' | 'switch-1way' | 'switch-2way' | 'switch-intermediate' | 'pull-cord'
+  | 'ceiling-rose' | 'light' | 'switch-1way' | 'switch-2way' | 'switch-intermediate' | 'pull-cord' | 'switch-smart'
   // Power
   | 'plug-13a' | 'socket' | 'fcu' | 'dp-switch' | 'cooker-switch' | 'connector'
   // Fixed loads (oven, shower, hob, EV charger, fan, immersion...)

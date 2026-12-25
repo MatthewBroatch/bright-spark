@@ -13,18 +13,19 @@ import { terminalsOf } from '../../shared/devices';
 import type { DeviceSpec, Installation, SimEvent, WiringLevel } from '../../shared/types';
 import { engine } from '../index';
 import { powerUp } from './kit';
+import { smartJob } from './smart';
 
 // the project has no Node types, and this is all we need of them
 declare const process: { env: Record<string, string | undefined> };
 const LONG = process.env.FUZZ;
-const mains = content.levels.filter((l): l is WiringLevel => l.kind === 'wiring' && !l.devices.some(d => d.type === 'battery'));
+const mains = [...content.levels.filter((l): l is WiringLevel => l.kind === 'wiring' && !l.devices.some(d => d.type === 'battery')), smartJob(), smartJob({ neighbour: true })];
 const byId = mains.map(l => [l.id, l] as const);
 const PROTECTION: SimEvent['kind'][] = ['mcb-trip', 'rcd-trip', 'fuse-blown', 'main-fuse-blown'];
 const ISOLATORS = ['fcu', 'dp-switch', 'cooker-switch'];
-const SWITCHES = ['switch-1way', 'switch-2way', 'switch-intermediate', 'pull-cord', 'socket', ...ISOLATORS];
+const SWITCHES = ['switch-1way', 'switch-2way', 'switch-intermediate', 'pull-cord', 'switch-smart', 'socket', ...ISOLATORS];
 
 /** Which points are joined by copper, with the named switches off. Loads and faults are left out. */
-function copper(inst: Installation, off: string[] = [], { breakers = true, main = true, without = [] as string[] } = {}) {
+function copper(inst: Installation, off: string[] = [], { breakers = true, main = true, neutrals = true, without = [] as string[] } = {}) {
   const up = new Map<string, string>();
   const find = (x: string): string => { const p = up.get(x); return p === undefined ? x : find(p); };
   const tie = (a: string, b: string) => { const [x, y] = [find(a), find(b)]; if (x !== y) up.set(x, y); };
@@ -38,11 +39,12 @@ function copper(inst: Installation, off: string[] = [], { breakers = true, main 
       for (const w of d.props!.ways!.filter(x => x.kind !== 'spare')) {
         if (breakers && main) tie(t('IN.L'), t(`${w.id}.L`));
         else if (breakers) tie(t('busbar'), t(`${w.id}.L`));
-        tie(t(main ? 'IN.N' : 'neutral bar'), t(`${w.id}.N`)); tie(t('IN.E'), t(`${w.id}.E`));
+        if (neutrals) tie(t(main ? 'IN.N' : 'neutral bar'), t(`${w.id}.N`)); tie(t('IN.E'), t(`${w.id}.E`));
       }
     }
     if (ISOLATORS.includes(d.type) && on) { tie(t('IN.L'), t('OUT.L')); tie(t('IN.N'), t('OUT.N')); }
     if (['switch-1way', 'pull-cord'].includes(d.type) && on) tie(t('COM'), t('L1'));
+    if (d.type === 'switch-smart' && on) tie(t('L'), t('OUT'));
     if (d.type === 'switch-2way') tie(t('COM'), t(on ? 'L2' : 'L1'));
     if (d.type === 'switch-intermediate') { tie(t('A1'), t(on ? 'B2' : 'B1')); tie(t('A2'), t(on ? 'B1' : 'B2')); }
   }
@@ -87,16 +89,27 @@ function wrongWay(inst: Installation, start: Installation): string | null {
   }
   const [was, now] = [fedBy(start), fedBy(inst)];
   for (const [id, ways] of now) if (ways.includes('+') || (ways && was.get(id) && was.get(id) !== ways)) return `${id} is on ${ways}, not ${was.get(id) || 'just one'}`;
+  const apart = [copper(inst, [], { breakers: false, neutrals: false }), copper(inst, devices.filter(d => d.type === 'switch-2way').map(d => d.id), { breakers: false, neutrals: false })];
+  const ways = boards.flatMap(d => d.props!.ways!.filter(w => w.kind !== 'spare').map(w => `${d.id}.${w.id}`));
+  for (const joined of apart) for (const d of devices.filter(x => x.type !== 'supply' && x.type !== 'consumer-unit')) {
+    const on = (ids: string[], pole: string) => ways.filter(w => labelled(d, ids).some(t => joined(t, `${w}.${pole}`))).join('+');
+    const [out, home] = [on([d.type === 'ceiling-rose' ? 'SL' : 'L'], 'L'), on(['N'], 'N')];
+    if (out && home && out !== home) return `${d.id} goes out on ${out} and home on ${home}`;
+  }
   for (const f of inst.faults) if (f.kind === 'core-to-core') {
     const joined = copper(inst), [a, b] = f.cores.map(k => `${f.cable}:0:${k}`);
     if (!joined(a, b) && [a, b].some(x => joined(x, 'L') || joined(x, 'N'))) return `damaged ${f.cable} still in use`;
   }
   const twoWay = devices.filter(d => d.type === 'switch-2way' || d.type === 'switch-intermediate').map(d => d.id);
-  const oneWay = devices.filter(d => d.type === 'switch-1way' || d.type === 'pull-cord').map(d => d.id);
+  const oneWay = devices.filter(d => d.type === 'switch-1way' || d.type === 'pull-cord' || d.type === 'switch-smart').map(d => d.id);
   for (const off of everyMix([...twoWay, ...oneWay])) {
     const joined = copper(inst, off);
     if (joined('L', 'N') || joined('L', 'E')) continue;     // a dead short: bangs, trips, and fails on that
     if (joined('N', 'E')) return 'neutral and earth joined';
+    for (const { spec } of Object.values(inst.cables)) for (const k of spec.cores) if (k.colour === 'bare' || k.colour === 'green-yellow') {
+      const pole = ['L', 'N'].find(p => joined(`${spec.id}:0:${k.id}`, p));
+      if (pole) return `the earth wire in ${spec.id} is on ${pole}`;
+    }
     for (const [end, t] of Object.entries(inst.landings)) if (!t && joined(end, 'N')) return `${end} loose on neutral`;
     for (const d of devices.filter(x => x.type !== 'supply' && x.type !== 'consumer-unit')) {
       const [l, n] = [labelled(d, d.type === 'ceiling-rose' ? ['SL'] : ['L']), labelled(d, ['N'])];
@@ -176,14 +189,17 @@ describe('one wrong wire', () => {
 });
 
 type Move = readonly [end: string, to: string | null];
-/** Both conductors of a cable end moved anywhere, any two ends swapped, and one swapped while another cable end is too. */
+/** Both conductors of a cable end moved anywhere, any two ends swapped, one core moved at both its ends, and two cores trading jobs end to end. */
 function pairs({ free, terminals, inst }: ReturnType<typeof setUp>): Move[][] {
   const out: Move[][] = [];
   const at = (e: string) => inst.landings[e];
   const cableOf = (e: string) => e.slice(0, e.lastIndexOf(':'));
+  const far = (e: string) => { const [cable, n, core] = e.split(':'); return `${cable}:${1 - Number(n)}:${core}`; };
   for (let i = 0; i < free.length; i++) for (let k = i + 1; k < free.length; k++) {
     const [a, b] = [free[i], free[k]];
     out.push([[a, at(b)], [b, at(a)]]);
+    if (b === far(a)) for (const t of terminals) for (const u of terminals) out.push([[a, t], [b, u]]);
+    if (cableOf(a) === cableOf(b) && free.includes(far(a))) out.push([[a, at(b)], [b, at(a)], [far(a), at(far(b))], [far(b), at(far(a))]]);
     if (cableOf(a) === cableOf(b)) for (const t of [...terminals, null]) for (const u of [...terminals, null]) out.push([[a, t], [b, u]]);
   }
   return out.filter(m => m.some(([e, t]) => at(e) !== t));

@@ -4,13 +4,13 @@ import { terminalsOf } from '../../shared/devices';
 import { layoutOf, polar } from './layout';
 
 export interface Mark { text: string; /** middle of the letters, from the middle of the screw */ x: number; y: number; size: number; /** white on a dark box, or ink on a light one */ dark: boolean }
-const DARK_BOX = new Set<DeviceType>(['switch-1way', 'switch-2way', 'switch-intermediate', 'pull-cord', 'socket', 'fcu', 'dp-switch', 'cooker-switch', 'light', 'appliance', 'supply']);
+const DARK_BOX = new Set<DeviceType>(['switch-1way', 'switch-2way', 'switch-intermediate', 'pull-cord', 'switch-smart', 'socket', 'fcu', 'dp-switch', 'cooker-switch', 'light', 'appliance', 'supply']);
 /** On a big screen these rely on what's drawn on them, and on hovering. */
 const PLAIN = new Set<DeviceType>(['consumer-unit', 'battery', 'connector', 'met', 'pipe', 'resistor', 'bulb-lv', 'switch-lv']);
 type Spot = [x: number, y: number, max?: number];
 /** Phones: clear of the wires, the screw next door and anything drawn there. Everything else sits just inside its screw. */
 const SPOTS: Partial<Record<DeviceType, Record<string, Spot>>> = {
-  'ceiling-rose': { E: [33, 0] }, 'plug-13a': { E: [-33, 0], L: [-33, 0] }, 'switch-1way': { COM: [-3, 35, 26] }, 'switch-2way': { COM: [-5, 35, 24], L1: [3, 35], L2: [2, 35] }, 'pull-cord': { COM: [-6, 35, 24], L1: [4, 35] },
+  'ceiling-rose': { E: [33, 0] }, 'plug-13a': { E: [-33, 0], L: [-33, 0] }, 'switch-1way': { COM: [-3, 35, 26] }, 'switch-2way': { COM: [-5, 35, 24], L1: [3, 35], L2: [2, 35] }, 'pull-cord': { COM: [-6, 35, 24], L1: [4, 35] }, 'switch-smart': { OUT: [0, 35, 24] },
   'connector': { C: [0, -29, 24] }, 'met': { E: [-38, 0] }, 'pipe': { E: [0, -36] }, 'switch-lv': { A: [0, 29], B: [0, 29] }, 'resistor': { A: [0, 25], B: [0, 25] },
 };
 const UNIT: Record<string, Spot> = { 'IN.L': [-11, 29, 26], 'IN.N': [11, 29, 26], 'IN.E': [0, 30, 26], E: [-4, 29, 26], N: [3, 29, 26], L: [0, 26, 26] };

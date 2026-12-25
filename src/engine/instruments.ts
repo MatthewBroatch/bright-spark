@@ -67,7 +67,7 @@ function liveHazard(inst: Installation, a: TerminalRef, b: TerminalRef): Reading
 }
 
 function passiveOhms(inst: Installation, a: TerminalRef, b: TerminalRef): number {
-  const { net } = build(settle(inst).settled, { powered: false });
+  const { net } = build(settle(inst).settled, { powered: false, asleep: 'all' });
   return net.ohms(net.index.get(a)!, net.index.get(b)!);
 }
 

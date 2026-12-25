@@ -1,13 +1,13 @@
 /** Judges what the wiring DOES. Nothing here ever looks at the level's reference answer. */
 import type { Action, CoreEndRef, DeviceSpec, Goal, GoalResult, Installation, WiringLevel } from '../shared/types';
-import { build, earthTerminal, isMultiway, isSwitch, poles, switchedTerminals } from './circuit';
+import { build, earthTerminal, isMultiway, isSmart, isSwitch, poles, switchedTerminals } from './circuit';
 import { findIssues } from './inspect';
 import { isolationStory } from './isolation';
 import { GOOD_JOINT, Judge, UNPOWERED } from './judge';
 import { capital, nameOf } from './names';
 import { terminalsOf } from '../shared/devices';
 import { swappedAt } from './routes';
-import { deviceResults } from './solve';
+import { deviceResults, settle } from './solve';
 import { capacityFor } from './tables';
 
 const DARK = 0.02;
@@ -36,6 +36,20 @@ function holds(j: Judge, rows: Of<'truth-table'>['rows']): boolean {
   return onlyDead.every(id => j.combos(switches).some(set => j.run(set).working.has(id)));
 }
 
+/** The light won't work because a smart switch has no power for itself. Say which of its two wires is missing. */
+function dozing(j: Judge): string | undefined {
+  const sets = j.everythingOn();
+  if (sets.some(set => j.run(set).trouble)) return;
+  for (const { spec } of Object.values(j.inst.devices)) {
+    if (!isSmart(spec.type) || sets.some(set => j.run(set).working.has(spec.id))) continue;
+    // Its own contact left open: live that only arrives through itself doesn't count.
+    const nets = sets.map(set => j.passive(set, { asleep: 'all' }));
+    const reaches = (t: string, refs: 'lines' | 'neutrals') => nets.some(({ c, same }) => c[refs].some(r => same(`${spec.id}.${t}`, r)));
+    const why = !reaches('L', 'lines') ? ', because its L has no live' : !reaches('N', 'neutrals') ? ', because its N isn’t joined to neutral' : '';
+    return `${capital(nameOf(spec))} is asleep${why}.`;
+  }
+}
+
 function polarity(j: Judge, spec: DeviceSpec): boolean {
   const isBulb = spec.type === 'bulb-lv' || spec.type === 'resistor';
   if (isBulb) return j.everythingOn().some(set => j.run(set).working.has(spec.id));
@@ -43,7 +57,8 @@ function polarity(j: Judge, spec: DeviceSpec): boolean {
   if (!p) return false;
   let connected = false;
   for (const set of j.everythingOn()) {
-    const { c, same } = j.passive(set);
+    // A light behind a smart switch that never wakes isn't on the live, however good the copper looks.
+    const { c, same } = j.passive(set, { asleep: j.run(set).circuit.asleep });
     const on = (t: string, refs: number[]) => refs.some(r => same(`${spec.id}.${t}`, r));
     const line = [...p.line, ...(spec.type === 'ceiling-rose' ? ['LOOP'] : [])];
     if (line.some(t => on(t, c.neutrals) || on(t, c.earths))) return false;
@@ -73,7 +88,8 @@ function switchInLine(j: Judge, spec: DeviceSpec): boolean {
       if (terminals.some(t => c.lines.some(r => same(t, r)))) reachesLine = true;
     }
     const [on, off] = states.map(s => j.run(s).working);
-    const differs = [...on].some(id => !off.has(id)) || [...off].some(id => !on.has(id));
+    // Falling asleep is not switching something.
+    const differs = [...on].some(id => id !== spec.id && !off.has(id)) || [...off].some(id => id !== spec.id && !on.has(id));
     if (differs) controls = true;
   }
   return reachesLine && controls;
@@ -164,10 +180,9 @@ function design(j: Judge) {
   const run = j.run(set);
   // Judge demand before protection acts, or an undersized breaker would trip and hide the load.
   const inst = j.positioned(set);
-  const raw = build(inst);
-  const v = raw.net.solve();
+  const { circuit: raw, v } = settle(inst, { protect: false });
   const results = deviceResults(raw, v, inst);
-  const c = build(inst, { loads: false });
+  const c = build(inst, { loads: false, asleep: raw.asleep });
   const draws: Array<{ from: number; to: number; amps: number }> = [];
   for (const [id, load] of raw.loads) {
     if (!results[id].working) continue;
@@ -177,7 +192,8 @@ function design(j: Judge) {
   }
   const flow = c.net.solve(draws);
   const short = run.events.some(e => e.kind === 'bang');
-  const idle = raw.loads.size > 0 && !draws.length;
+  const real = [...raw.loads.keys()].filter(id => !isSmart(inst.devices[id].spec.type));
+  const idle = real.length > 0 && !real.some(id => results[id].working);
   return {
     set, sound: !short && !idle,
     cableAmps: (id: string) => Math.max(0, ...[...c.cores.values()].filter(x => x.id === id).map(x => Math.abs(c.net.amps(flow, x.branch)))),
@@ -258,7 +274,7 @@ function noTrip(j: Judge): boolean {
   if (runs.some(r => r.trouble)) return false;
   // Nothing tripping is no achievement on a board that powers nothing.
   const origin = ['supply', 'consumer-unit', 'battery'];
-  const ids = Object.values(j.inst.devices).filter(d => !origin.includes(d.spec.type)).map(d => d.spec.id);
+  const ids = Object.values(j.inst.devices).filter(d => !origin.includes(d.spec.type) && !isSmart(d.spec.type)).map(d => d.spec.id);
   const pool = ids.length ? ids : Object.values(j.inst.devices).filter(d => d.spec.type === 'consumer-unit').map(d => d.spec.id);
   return runs.some(r => pool.some(id => r.working.has(id)));
 }
@@ -333,8 +349,8 @@ function judgeGoal(j: Judge, g: Goal): Verdict {
   const device = (id: string) => j.inst.devices[id]?.spec;
   const withDevice = (id: string, f: (s: DeviceSpec) => boolean) => { const s = device(id); return { pass: !!s && f(s) }; };
   switch (g.kind) {
-    case 'truth-table': return { pass: truthTable(j, g) };
-    case 'works': return { pass: j.everythingOn().some(set => j.run(set).working.has(g.device)) };
+    case 'truth-table': { const pass = truthTable(j, g); return { pass, why: pass ? undefined : dozing(j) }; }
+    case 'works': { const pass = j.everythingOn().some(set => j.run(set).working.has(g.device)); return { pass, why: pass ? undefined : dozing(j) }; }
     case 'polarity': { const right = withDevice(g.device, s => polarity(j, s)); return right.pass ? right : { ...right, ...swapped(j, device(g.device)) }; }
     case 'switch-in-line': return withDevice(g.switch, s => switchInLine(j, s));
     case 'earthed': return withDevice(g.device, s => earthed(j, s, g.maxOhms));

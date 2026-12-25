@@ -36,6 +36,7 @@ export function layoutOf(spec: DeviceSpec): Layout {
     case 'switch-1way': return box(204, 210, { COM: T(-62, -66), L1: T(0, -66), E: T(68, -66) }, [sw(0, 44, 112, 100)]);
     case 'switch-2way': return box(204, 210, { COM: T(-72, -66), L1: T(-25, -66), L2: T(22, -66), E: T(74, -66) }, [sw(0, 44, 112, 100)]);
     case 'switch-intermediate': return box(204, 230, { A1: T(-66, -86, -110), A2: T(-66, -44, 180), B1: T(66, -86, -70), B2: T(66, -44, 0), E: T(0, -78) }, [sw(0, 56, 112, 100)]);
+    case 'switch-smart': return box(204, 210, { L: T(-72, -66), N: T(-25, -66), OUT: T(22, -66), E: T(74, -66) }, [sw(0, 44, 112, 100)]);
     case 'pull-cord': return { ...box(180, 140, { COM: T(-52, -26), L1: T(0, -26), E: T(52, -26) }, [sw(0, 128, 74, 130)]), y1: 196 };
     case 'plug-13a': return box(214, 240, { E: T(0, -74, 90), N: T(-58, 22, 80), L: T(58, 34, 100) }, spec.props?.fuseOptions ? [{ id: 'fuse', kind: 'fuse', x: 66, y: -26, w: 44, h: 84 }] : []);
     case 'socket': {

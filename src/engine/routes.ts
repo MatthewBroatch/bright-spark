@@ -4,10 +4,11 @@
  */
 import type { DeviceSpec, Installation, Positions, SafetyIssue, TerminalRef } from '../shared/types';
 import { terminalsOf } from '../shared/devices';
-import { earthTerminal, poles } from './circuit';
+import { earthTerminal, isSmart, poles } from './circuit';
 import { createInstallation } from './installation';
 import { GOOD_JOINT, Judge } from './judge';
 import { capital, nameOf, nameOfEnd } from './names';
+import { isEarthColour } from './tables';
 
 /** Below this, insulation has failed. BS 7671 asks for at least 1 MΩ. */
 const INSULATION = 1e6;
@@ -15,7 +16,7 @@ const INSULATION = 1e6;
 const ownerOf = (t: TerminalRef) => t.slice(0, t.indexOf('.'));
 const isEarth = (t: TerminalRef) => t.endsWith('.E');
 /** What the mark beside the screw says it is for. */
-const mark = (t: TerminalRef) => (/\.(L|LOOP|SL)$/.test(t) ? 'L' : t.endsWith('.N') ? 'N' : null);
+const mark = (t: TerminalRef) => (/\.(L|LOOP|SL|OUT)$/.test(t) ? 'L' : t.endsWith('.N') ? 'N' : null);
 const specs = (inst: Installation) => Object.values(inst.devices).map(d => d.spec);
 const terminals = (spec: DeviceSpec) => terminalsOf(spec).map(t => `${spec.id}.${t.id}`);
 const isBoard = (spec: DeviceSpec) => spec.type === 'consumer-unit';
@@ -107,6 +108,32 @@ export function earthReturn(j: Judge, sets: Positions[]): SafetyIssue[] {
   return [];
 }
 
+/**
+ * The earth wire doing another wire's job, end to end. It works, but in flat cable it is bare copper, and in flex
+ * everybody trusts green and yellow. One that also reaches earth is a short, and that has its own story.
+ */
+export function earthWireInUse(j: Judge): SafetyIssue[] {
+  const { inst } = j;
+  const out = new Map<string, SafetyIssue>();
+  for (const set of j.everythingOn()) {
+    const { c, same } = j.passive(set);
+    for (const { spec } of Object.values(inst.cables)) for (const core of spec.cores) {
+      const ends = ([0, 1] as const).map(e => ({ ref: `${spec.id}:${e}:${core.id}`, t: inst.landings[`${spec.id}:${e}:${core.id}`], locked: !!spec.ends[e].locked }));
+      const landed = ends.filter(e => e.t);
+      if (!isEarthColour(core.colour) || !landed.length) continue;
+      const on = (refs: number[]) => landed.some(e => refs.some(r => same(e.t!, r)));
+      const live = on(c.lines);
+      if (on(c.earths) || !(live || on(c.neutrals)) || (out.has(spec.id) && !live)) continue;
+      const end = landed.find(e => !e.locked) ?? landed[0];
+      const wire = `The ${core.colour === 'bare' ? 'bare earth' : 'green and yellow earth'} wire at ${nameOf(inst.devices[ownerOf(end.t!)].spec)} is being used as a ${live ? 'live' : 'neutral'}`;
+      out.set(spec.id, live
+        ? { kind: 'live-end', at: end.ref, hint: `${wire}, so it would shock the next person, who trusts it to be earth.` }
+        : { kind: 'earth-return', at: end.ref, hint: `${wire}, so if the neutral ever breaks it could shock the next person, who trusts it to be earth.` });
+    }
+  }
+  return [...out.values()].sort((a, b) => Number(b.kind === 'live-end') - Number(a.kind === 'live-end'));
+}
+
 /** Fed backwards: neutral on its live side, live on its neutral side. It runs, so nobody notices. */
 function reversedWhen(j: Judge, spec: DeviceSpec): ReturnType<Judge['passive']> | undefined {
   const p = poles(spec);
@@ -184,6 +211,7 @@ export function halfFed(j: Judge): SafetyIssue[] {
     const reaches = (ids: string[], refs: 'lines' | 'neutrals' | 'earths') => nets.some(({ c, same }) => ids.some(t => c[refs].some(r => same(`${spec.id}.${t}`, r))));
     const stuck = (live: string[], back: string[]) => reaches(live, 'lines') && !reaches(back, 'neutrals') && !reaches(back, 'earths');
     if (!stuck(p.line, p.neutral) && !stuck(p.neutral, p.line)) return [];
+    if (isSmart(spec.type) && stuck(p.line, p.neutral)) return [{ kind: 'half-fed', at: `${spec.id}.N`, hint: `The live gets to ${nameOf(spec)} but its N isn’t joined to neutral, so it can look dead and still shock whoever opens it.` }];
     return [{ kind: 'half-fed', at: `${spec.id}.${p.neutral[0]}`, hint: `The live gets to ${nameOf(spec)} but has no way home, so it looks dead and would still shock whoever opens it.` }];
   });
 }
@@ -214,6 +242,32 @@ export function wrongBreaker(j: Judge): SafetyIssue[] {
       const [board, way] = [ownerOf(was[0]), was[0].slice(was[0].indexOf('.') + 1)];
       const label = j.inst.devices[board].spec.props!.ways!.find(w => w.id === way)!.label;
       out.set(was[0], { kind: 'wrong-breaker', at: `${was[0]}.L`, hint: `The breaker marked “${label}” no longer turns off ${nameOf(spec)}, so whoever trusts that label could get a shock.` });
+    }
+  }
+  return [...out.values(), ...borrowedNeutral(j)];
+}
+
+/**
+ * Out through one breaker and home past another. An RCBO trips on that once more than 30 mA flows, but something that
+ * only sips, like a smart switch, never will.
+ */
+function borrowedNeutral(j: Judge): SafetyIssue[] {
+  const { inst } = j;
+  const out = new Map<string, SafetyIssue>();
+  const ways = specs(inst).filter(isBoard).flatMap(b => (b.props?.ways ?? []).filter(w => w.kind !== 'spare').map(w => ({ id: `${b.id}.${w.id}`, label: w.label })));
+  if (ways.length < 2) return [];
+  for (const set of j.everythingOn()) {
+    const { same } = j.passive(set, { waysOpen: true, neutralsOpen: true });
+    for (const spec of specs(inst)) {
+      const p = isOrigin(spec) ? null : poles(spec);
+      if (!p) continue;
+      const on = (ids: string[], pole: 'L' | 'N') => ways.filter(w => ids.some(t => same(`${spec.id}.${t}`, `${w.id}.${pole}`)));
+      const [from, home] = [on(p.line, 'L'), on(p.neutral, 'N')];
+      const other = from.length === 1 && home.find(w => w !== from[0]);
+      if (!other || out.has(`${from[0].id} ${other.id}`)) continue;
+      const own = p.neutral.map(t => `${spec.id}.${t}`);
+      const at = crossing(inst, t => ownerOf(t) !== spec.id && same(t, `${other.id}.N`), t => own.includes(t)) ?? own[0];
+      out.set(`${from[0].id} ${other.id}`, { kind: 'wrong-breaker', at, hint: `${capital(nameOf(spec))} takes its live from “${from[0].label}” and its neutral from “${other.label}”, so with one of them off its wires can still shock whoever works there.` });
     }
   }
   return [...out.values()];

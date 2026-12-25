@@ -11,6 +11,7 @@ const CONTACT = 0.005;          // a closed switch or breaker
 const BOLTED = 0.0005;          // factory joints inside an accessory
 const DEAD_SHORT = 0.02;
 const CASE_FAULT = 0.2;         // live core resting on a metal case
+const SMART_WATTS = 1;          // what a smart switch uses to stay awake
 const NOTIONAL_CIRCUIT = 0.2;   // the socket circuit a plug is pushed into, each leg
 
 export interface BuildOptions {
@@ -25,6 +26,13 @@ export interface BuildOptions {
   switchesOpen?: boolean;
   /** Leave the fused spurs open, so "protected by the breaker" and "protected by the spur" can be told apart. */
   spursOpen?: boolean;
+  /** Take every circuit's neutral off the board's neutral bar, so it shows whose neutral is whose. */
+  neutralsOpen?: boolean;
+  /**
+   * Smart switches with no power for their electronics: their contact is open, whatever `on` says. `settle` works out
+   * which. Left out, they are all taken as awake, which is right for reading the copper: it shows every path there could be.
+   */
+  asleep?: ReadonlySet<string> | 'all';
 }
 
 export interface Load {
@@ -55,10 +63,13 @@ export interface Circuit {
   lines: number[];
   neutrals: number[];
   earths: number[];
+  asleep: ReadonlySet<string>;
 }
 
 export const isMultiway = (t: DeviceType) => t === 'switch-2way' || t === 'switch-intermediate';
 export const isSwitch = (t: DeviceType) => SWITCH_TYPES.includes(t);
+/** Has electronics that need a live and a neutral before it will switch anything. */
+export const isSmart = (t: DeviceType) => t === 'switch-smart';
 const hasOwnSwitch = (t: DeviceType) => t === 'fcu' || t === 'dp-switch' || t === 'cooker-switch';
 
 /** Exposed metal the player could touch. */
@@ -77,7 +88,7 @@ export function earthTerminal(spec: DeviceSpec): TerminalRef | null {
 export function poles(spec: DeviceSpec): { line: string[]; neutral: string[] } | null {
   switch (spec.type) {
     case 'ceiling-rose': return { line: ['SL'], neutral: ['N'] };
-    case 'light': case 'socket': case 'plug-13a': case 'appliance': case 'supply': return { line: ['L'], neutral: ['N'] };
+    case 'light': case 'socket': case 'plug-13a': case 'appliance': case 'supply': case 'switch-smart': return { line: ['L'], neutral: ['N'] };
     case 'fcu': case 'dp-switch': case 'cooker-switch': return { line: ['IN.L'], neutral: ['IN.N'] };
     case 'consumer-unit': return { line: ['IN.L'], neutral: ['IN.N'] };
     default: return null;
@@ -89,6 +100,7 @@ export function switchedTerminals(type: DeviceType): string[] {
   switch (type) {
     case 'switch-lv': return ['A', 'B'];
     case 'switch-1way': case 'pull-cord': return ['COM', 'L1'];
+    case 'switch-smart': return ['L', 'OUT'];
     case 'switch-2way': return ['COM', 'L1', 'L2'];
     case 'switch-intermediate': return ['A1', 'A2', 'B1', 'B2'];
     case 'fcu': case 'dp-switch': case 'cooker-switch': return ['IN.L', 'OUT.L'];
@@ -98,11 +110,12 @@ export function switchedTerminals(type: DeviceType): string[] {
 }
 
 export function build(inst: Installation, options: BuildOptions = {}): Circuit {
-  const { powered = true, originLinked = true, loads = true, waysOpen = false, switchesOpen = false, spursOpen = false } = options;
+  const { powered = true, originLinked = true, loads = true, waysOpen = false, switchesOpen = false, spursOpen = false, neutralsOpen = false } = options;
+  const asleep = options.asleep === 'all' ? new Set(Object.keys(inst.devices).filter(id => isSmart(inst.devices[id].spec.type))) : options.asleep ?? new Set<string>();
   const net = new Net();
   const c: Circuit = {
     net, cores: new Map(), ways: [], boardRcds: [], fuses: [], mainFuses: [], notional: [], batteries: [],
-    loads: new Map(), outlets: new Map(), faults: new Map(), lines: [], neutrals: [], earths: [],
+    loads: new Map(), outlets: new Map(), faults: new Map(), lines: [], neutrals: [], earths: [], asleep,
   };
   const devices = Object.values(inst.devices);
   const hasSupply = devices.some(d => d.spec.type === 'supply');
@@ -196,7 +209,7 @@ export function build(inst: Installation, options: BuildOptions = {}): Circuit {
           if (w.kind === 'spare') continue;
           const s = state.ways[w.id];
           net.join(at(`${w.id}.E`), at('IN.E'), BOLTED);
-          const nBranch = net.join(neutral, at(`${w.id}.N`), CONTACT);
+          const nBranch = net.join(neutralsOpen ? `${id}~${w.id}~neutral` : neutral, at(`${w.id}.N`), CONTACT);
           if (!waysOpen && s?.on && !s.locked) {
             c.ways.push({
               device: id, way: w.id, rating: state.ratings[w.id] ?? w.rating, curve: w.curve ?? 'B', rcd: w.kind === 'rcbo',
@@ -214,6 +227,13 @@ export function build(inst: Installation, options: BuildOptions = {}): Circuit {
         break;
       }
       case 'switch-1way': case 'pull-cord': if (closed) net.join(at('COM'), at('L1'), CONTACT); break;
+      case 'switch-smart': {
+        // The electronics sit across L and N the whole time. That is how it hears it has been given power.
+        const branch = loads && !open ? net.join(at('L'), at('N'), MAINS_VOLTS ** 2 / SMART_WATTS) : -1;
+        c.loads.set(id, { a: net.node(at('L')), b: net.node(at('N')), watts: SMART_WATTS, volts: MAINS_VOLTS, branch });
+        if (closed && (short || !asleep.has(id))) net.join(at('L'), at('OUT'), CONTACT);
+        break;
+      }
       case 'switch-2way':
         if (open || switchesOpen) break;
         if (state.on || short) net.join(at('COM'), at('L2'), CONTACT);

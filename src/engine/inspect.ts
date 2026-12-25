@@ -3,7 +3,7 @@ import type { DeviceSpec, Installation, Positions, SafetyIssue, WiringLevel } fr
 import { build, earthTerminal, hasMetalCase, isSwitch, type Circuit } from './circuit';
 import { GOOD_JOINT, Judge, UNPOWERED, type Run } from './judge';
 import { capital, nameOf, nameOfEnd } from './names';
-import { backwards, borrowedEarth, earthReturn, halfFed, looseNeutral, neverOff, wrongBreaker } from './routes';
+import { backwards, borrowedEarth, earthReturn, earthWireInUse, halfFed, looseNeutral, neverOff, wrongBreaker } from './routes';
 import { DANGER_VOLTS, shockAt } from './solve';
 
 const FULL_TABLE = 6;                 // up to this many switches, try every combination
@@ -100,7 +100,7 @@ export function findIssues(j: Judge): SafetyIssue[] {
     .map(([at, spec]): SafetyIssue => ({ kind: 'no-earth', at, hint: noEarth(spec) }));
 
   return [
-    ...metal, ...neverOff(j), ...ends, ...unearthed, ...borrowedEarth(j), ...earthReturn(j, positions(j)),
+    ...metal, ...neverOff(j), ...ends, ...earthWireInUse(j).filter(i => !worst.has(i.at)), ...unearthed, ...borrowedEarth(j), ...earthReturn(j, positions(j)),
     ...backwards(j), ...halfFed(j), ...wrongBreaker(j), ...looseNeutral(j),
   ];
 }

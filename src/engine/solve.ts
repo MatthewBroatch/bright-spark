@@ -1,5 +1,5 @@
 import type { DeviceResult, Installation, SimEvent, Solution, TerminalRef } from '../shared/types';
-import { build, earthTerminal, hasMetalCase, type Circuit } from './circuit';
+import { build, earthTerminal, hasMetalCase, isSmart, type Circuit } from './circuit';
 import { cloneInstallation } from './installation';
 import { GROUND } from './net';
 import { capacityFor } from './tables';
@@ -93,7 +93,7 @@ function nextTrip(c: Circuit, v: Float64Array, inst: Installation): Trip | null 
 
   for (const [device, load] of c.loads) {
     const { spec } = inst.devices[device];
-    if (load.branch < 0 || spec.type === 'socket' || spec.type === 'plug-13a' || spec.type === 'appliance') continue;
+    if (load.branch < 0 || spec.type === 'socket' || spec.type === 'plug-13a' || spec.type === 'appliance' || isSmart(spec.type)) continue;
     if (Math.abs(v[load.a] - v[load.b]) > 1.4 * load.volts) {
       offer(0.5, () => ({ events: [{ kind: 'bulb-blown', device }], act: i => { i.devices[device].state.blown = true; } }));
     }
@@ -166,18 +166,35 @@ function tidy(inst: Installation): Installation {
 
 export interface Settled { circuit: Circuit; v: Float64Array; events: SimEvent[]; settled: Installation }
 
-/** Solve, let the quickest protective device act, repeat until nothing else would. */
-export function settle(inst: Installation): Settled {
+/**
+ * Solve, let the quickest protective device act, repeat until nothing else would.
+ *
+ * Smart switches start asleep and wake one round at a time, as they do when the breaker goes on. Protection always
+ * acts before one can doze off, so a switch that closes onto a short bangs. One that loses its own supply by
+ * switching (its neutral is its own way out) stays asleep: a real one would click on and off for ever.
+ * `protect: false` shows what would flow if nothing tripped.
+ */
+export function settle(inst: Installation, { protect = true } = {}): Settled {
   const settled = tidy(inst);
   const events: SimEvent[] = [];
-  // Every trip opens something that never closes again, so this ends. The cap is a seat belt.
+  const smart = Object.keys(settled.devices).filter(id => isSmart(settled.devices[id].spec.type));
+  const asleep = new Set(smart), givenUp = new Set<string>();
+  // Every trip opens something that never closes again, and a switch wakes once at most, so this ends. The cap is a seat belt.
   for (let i = 0; ; i++) {
-    const circuit = build(settled);
+    const circuit = build(settled, { asleep: new Set(asleep) });
     const v = circuit.net.solve();
-    const trip = i < 500 ? nextTrip(circuit, v, settled) : null;
-    if (!trip) return { circuit, v, events, settled };
-    events.push(...trip.events);
-    trip.act(settled);
+    const trip = protect && i < 500 ? nextTrip(circuit, v, settled) : null;
+    if (trip) {
+      events.push(...trip.events);
+      trip.act(settled);
+      continue;
+    }
+    const powered = (id: string) => { const l = circuit.loads.get(id)!; return l.branch >= 0 && inBand(Math.abs(v[l.a] - v[l.b]), l.volts); };
+    const woken = smart.filter(id => asleep.has(id) && !givenUp.has(id) && powered(id));
+    const lost = woken.length ? [] : smart.filter(id => !asleep.has(id) && !powered(id));
+    if (!woken.length && !lost.length) return { circuit, v, events, settled };
+    for (const id of woken) asleep.delete(id);
+    for (const id of lost) { asleep.add(id); givenUp.add(id); }
   }
 }
 
@@ -191,8 +208,8 @@ export function deviceResults(c: Circuit, v: Float64Array, inst: Installation): 
     if (load.branch < 0) continue;
     const volts = Math.abs(v[load.a] - v[load.b]);
     const amps = Math.abs(net.amps(v, load.branch));
-    const level = (volts / load.volts) ** 2;
-    out[id] = { volts, amps, watts: volts * amps, level, working: inBand(volts, load.volts) };
+    const dozing = c.asleep.has(id);
+    out[id] = { volts, amps, watts: volts * amps, level: dozing ? 0 : (volts / load.volts) ** 2, working: !dozing && inBand(volts, load.volts) };
   }
 
   // Empty sockets, spurs and boards: they work if they could drive something. Try a tiny load on the likely ones.

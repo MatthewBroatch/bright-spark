@@ -5,7 +5,7 @@ import type { CoreEndRef, DeviceSpec, DeviceType, Installation, WireColour } fro
 const NOUNS: Partial<Record<DeviceType, [string, ...string[]]>> = {
   'consumer-unit': ['consumer unit', 'board'], 'met': ['main earth terminal', 'earth'], 'pipe': ['pipe'],
   'ceiling-rose': ['light', 'rose', 'lights', 'lamp'], 'light': ['light', 'lights', 'lamp'],
-  'switch-1way': ['switch'], 'switch-2way': ['switch'], 'switch-intermediate': ['switch'], 'pull-cord': ['pull cord', 'switch'],
+  'switch-1way': ['switch'], 'switch-2way': ['switch'], 'switch-intermediate': ['switch'], 'switch-smart': ['smart switch', 'switch'], 'pull-cord': ['pull cord', 'switch'],
   'plug-13a': ['plug'], 'socket': ['socket', 'sockets'], 'fcu': ['fused spur', 'spur'], 'dp-switch': ['switch', 'isolator'],
   'cooker-switch': ['cooker switch', 'switch', 'isolator'], 'appliance': ['appliance'],
 };

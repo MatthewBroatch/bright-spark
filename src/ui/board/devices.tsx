@@ -104,6 +104,7 @@ const draw: Record<DeviceSpec['type'], (p: ArtProps) => ReactNode> = {
     <g transform="translate(0 40)"><Bloom y={0} r={290} level={lv} /><path d="M-30-82H30L24-46H-24Z" fill="url(#ivory)" stroke="#a89f8c" strokeWidth="2.5" /><Bulb level={lv} blown={state.blown} r={46} /></g>
   </>; },
   'switch-1way': ({ spec, state }) => <SwitchFace metal={spec.props?.metalPlate} on={state.on} h={210} top={-14} ry={46} />,
+  'switch-smart': ({ state, res }) => <SmartFace on={state.on} awake={!!res?.working} />,
   'switch-2way': ({ spec, state }) => <SwitchFace metal={spec.props?.metalPlate} on={state.on} h={210} top={-14} ry={46} two />,
   'switch-intermediate': ({ spec, state }) => <SwitchFace metal={spec.props?.metalPlate} on={state.on} h={230} top={-6} ry={56} two inter />,
   'pull-cord': ({ state }) => <>
@@ -189,3 +190,14 @@ function ConsumerUnit({ spec, state }: ArtProps) {
 }
 
 export const DeviceArt = memo(function DeviceArt(p: ArtProps) { return <>{draw[p.spec.type](p)}</>; });
+
+/** A touch plate with electronics behind it. The little light is lit when it has a live and a neutral of its own. */
+function SmartFace({ on, awake }: { on: boolean; awake: boolean }) {
+  const glow = awake && on;
+  return <>
+    <BackBox x={-102} y={-105} w={204} h={210} /><rect x={-94} y={-81} width={140} height={30} rx={5} fill="#f6f2e9" stroke="#a89f8c" />
+    <rect x={-102} y={-14} width={204} height={119} rx={18} fill="#1a1d25" stroke="#0b0c0f" strokeWidth="2" /><rect x={-97} y={-9} width={194} height={109} rx={14} fill="none" stroke="#fff" strokeWidth="1.5" opacity=".22" /><path d="M-84-9H20L-34 100H-83q-14 0-14-14V5q0-14 13-14Z" fill="#fff" opacity=".07" />
+    {glow && <circle cy={43} r={44} fill="#fff" opacity=".14" />}<circle cy={43} r={29} fill="none" stroke={awake ? '#fff' : '#4d535f'} strokeWidth={glow ? 6 : 3.5} /><path d="M0 28V42M-11 34a14 14 0 1 0 22 0" fill="none" stroke={awake ? '#fff' : '#4d535f'} strokeWidth="4" strokeLinecap="round" />
+    <circle cx={76} cy={82} r={10} fill={awake ? '#fff' : 'none'} opacity=".3" /><circle cx={76} cy={82} r={5.5} fill={awake ? '#fff94a' : '#353a45'} stroke="#0b0c0f" strokeWidth="1.5" className={awake ? 'neon' : undefined} />
+  </>;
+}

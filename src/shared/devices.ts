@@ -53,6 +53,12 @@ export const TERMINALS: Record<Exclude<DeviceType, 'consumer-unit'>, TerminalInf
     t('L1', 'L1', 'First strapper.'), t('L2', 'L2', 'Second strapper.'),
     E('Earth terminal in the back box.'),
   ],
+  // Has electronics inside, so it needs a live AND a neutral of its own to wake up. No neutral, no switching.
+  'switch-smart': [
+    t('L', 'L', 'Live in: always on, straight from Loop.'), t('N', 'N', 'Neutral: the way home for the power the switch uses itself.'),
+    t('OUT', 'OUT', 'The way out to the light. Only live when the switch is on.'),
+    E('Earth terminal in the back box.'),
+  ],
   'switch-intermediate': [
     t('A1', 'L1', 'Strapper in, side A'), t('A2', 'L2', 'Strapper in, side A'),
     t('B1', 'L1', 'Strapper out, side B'), t('B2', 'L2', 'Strapper out, side B'),
@@ -90,5 +96,5 @@ export function terminalsOf(spec: DeviceSpec): TerminalInfo[] {
 
 /** 'on' semantics for switches: 1-way closed. 2-way: COM-L2 (off = COM-L1). Intermediate: crossed (off = straight). */
 export const SWITCH_TYPES: DeviceType[] = [
-  'switch-lv', 'switch-1way', 'switch-2way', 'switch-intermediate', 'pull-cord', 'fcu', 'dp-switch', 'cooker-switch', 'socket',
+  'switch-lv', 'switch-1way', 'switch-2way', 'switch-intermediate', 'pull-cord', 'switch-smart', 'fcu', 'dp-switch', 'cooker-switch', 'socket',
 ];

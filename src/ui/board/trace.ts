@@ -55,6 +55,7 @@ export function inside({ spec, state }: { spec: DeviceSpec; state: DeviceState }
   switch (spec.type) {
     case 'switch-lv': return { to: state.on ? pair(t, 'A', 'B') : [], click: true };
     case 'switch-1way': case 'pull-cord': return { to: state.on ? pair(t, 'COM', 'L1') : [], click: true };
+    case 'switch-smart': return { to: state.on ? pair(t, 'L', 'OUT') : [], click: true };
     case 'switch-2way': return { to: pair(t, 'COM', state.on ? 'L2' : 'L1'), click: true };
     case 'switch-intermediate': return { to: [...pair(t, 'A1', state.on ? 'B2' : 'B1'), ...pair(t, 'A2', state.on ? 'B1' : 'B2')], click: true };
     case 'fcu': case 'dp-switch': case 'cooker-switch': return { to: state.on ? [...(state.blown ? [] : pair(t, 'IN.L', 'OUT.L')), ...pair(t, 'IN.N', 'OUT.N')] : [], click: true };
