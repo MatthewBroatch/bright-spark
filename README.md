@@ -19,6 +19,8 @@ How it is designed: [docs/GAME.md](docs/GAME.md). How the electrics are modelled
 
 Early version, still being built. The first full playtest is done: see [docs/QA.md](docs/QA.md).
 
+**Known problem, being fixed now:** a few unsafe ways of wiring still pass Mo's inspection, such as meter tails on a breaker instead of the main switch. Don't take a pass here as proof that wiring is safe.
+
 ## Please note
 
 This is a game for understanding how homes are wired, not training to do the work. Real mains electricity kills. For anything beyond a plug or a like-for-like swap, use a registered electrician.

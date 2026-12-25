@@ -1,4 +1,147 @@
-# Snag list: Bright Spark, first full playtest (desktop)
+# Snag list: Bright Spark, second playtest (phone first)
+
+Tester: Snag, 24 and 25 December 2026. A local copy of `main` on port 5280. The phone run began on `505d78b`; hints, unsafe wiring and the desktop and landscape checks are on `d45aaf4`. The live site was not played this time. Phone 390x844, landscape 844x390, PC 1280x800 (some checks 1366x768 and 1440x900). Touch was simulated in a desktop browser, not a real phone.
+
+## Verdict
+
+**Not ready. Fix U1 to U3 before the next publish.** Three wrong wirings get "It works and it's safe", one of which leaves a socket live with everything switched off.
+
+The rest is much better. All 17 jobs can be finished on a phone. The three things the CPTO got stuck on (meter tails, which screw is which, what counts in Dead Certain) are fixed. Nothing found leaves no way out, but N1 to N5 come close.
+
+- **Blockers:** U1, U2, U3.
+- **Majors:** N1 to N6 and S21.
+
+## Ranked: could strand a player
+
+### N1. major · Dot · PC: Mo's bubble covers the thing Mo tells you to tap
+- Power Shower, 1280x800: pick 45 A, press **Next**. Mo says "Tap this one to swap it". The cable size is under the bubble and clicking there does nothing.
+- At 1366x768 it sits under the **I've got this** button, so the click would turn Mo off for the whole job (found by hit test).
+- Way out: drag the picture. Nothing says so. At 1440x900 it is in view.
+- Expected: the bubble never covers its own target.
+
+### N2. major · Dot · PC: Nan's Lamp hides the earth pin Mo asks for
+- 1366x768 (seen) and 1280x800 (hit test), third coach step: "Green and yellow is earth. Top pin." The top pin is completely under the bubble.
+- A blind drag still lands. A tap, core then pin, cannot reach it.
+
+### N3. major · Dot · Phone: the tester panel covers what you are told to probe
+- The Big Switch-On: the panel covers the breakers Mo names. Taps go to the panel and nothing happens. Dead Certain's opening view does much the same.
+- Way out: drag the picture up. Nothing says so. S21 is the same trouble on the PC.
+
+### N4. major · Dot · Undo leaves Mo's hint behind
+- Seen in First Light, The Board, Dark Since Tuesday, Up the Wooden Hill and Power Shower.
+- First Light: add two wires as told, press **Undo**, add the third. Mo says "That's a loop. Connect it and see." with a wire missing.
+- The Board: undo the main earth and Mo asks for the breaker number with the earth loose.
+- Expected: the hint steps back to the first job not done. Wiring out of order is fine in every job tried.
+
+### N5. major · Dot · Dead Certain: Switch on half way undoes your isolation without saying
+- Press **Switch on, test** after padlocking. The padlocks go, the board stays live, Mo jumps to "Prove it", and the next test ends in a shock.
+- Expected: say the padlocks came off and go back to "switch off".
+
+## Ranked: dangerous wiring passes
+
+All three were done by hand on the phone and still pass the engine on `d45aaf4`. Owner: Ohm, with Reg for goals.
+
+### U1. blocker · The Board: meter tails on the sockets breaker
+- Put both meter tails on the sockets breaker's L and N instead of the main switch. Power on.
+- Expected: fail. Actual: three stars. With the main switch and breakers off, the socket is still live.
+
+### U2. blocker · The Board: live and neutral swapped at the sockets breaker
+- Swap the sockets cable's brown and blue at the board. "It works and it's safe. Clean and tidy." The whole circuit is reversed polarity.
+
+### U3. blocker · Room for One More: fed from before the main switch
+- New room's brown on the main switch input, its blue on the earth bar. Passes. No breaker protects it, the main switch can't turn it off, and its current goes home down the earth.
+
+Lesser, engine only (minor): the main earth moved off the earth bar to an accessory earth passes; crossed supply and load neutrals at the spur pass; a damaged cable's single core put back on neutral or earth passes; the finale's street cable can be fed from the wrong breaker.
+
+## Other majors
+
+### N6. major · Dot · Phone, Two Bulbs: the card says the opposite of what you see
+- Press **Connect it** on the starting wiring. Both bulbs glow dimly. The card says "Power gets as far as the bulb, then has nowhere to go." (`src/ui/phone/show.ts`). The PC job sheet says it correctly.
+
+## Minors
+
+| Id | Where | What | Owner |
+|---|---|---|---|
+| M1 | Phone | **Back to it** stays zoomed on one screw, with the place to fix off screen | Dot |
+| M2 | Phone | **See the whole job** makes screws about 9 px across and 14 px apart | Dot |
+| M3 | Cards | Dangerous states titled "Nearly" (live kettle case); "Not yet" card saying "Nearly there" | Dot, Reg |
+| M4 | Nan's Lamp | Mo moves on after a wire lands on the wrong screw | Dot |
+| M5 | Dead Certain | A dead test on a terminal with nothing in it still ticks | Ohm |
+| M6 | Dead Certain, I Only Hung a Picture | Tip cards cover Mo's bubble and buttons | Dot |
+| M7 | I Only Hung a Picture | Tapping "move the other probe to earth" starts a new pair instead | Dot |
+| M8 | Power Shower | "Sum first" stays after you pick 45 A, until **Next** | Reg, Dot |
+| M9 | All jobs | **I've got this** turns Mo off for the whole job, not just that tip | Dot |
+| M10 | Watts What | Plates say "Must be earthed", "Double insulated", "50 Hz" before these are taught | Reg |
+| M11 | Up the Wooden Hill | "It's on, but not the way the job wants it" while the light is dark | Reg |
+| M12 | Phone | **Show current** is clipped on the toolbar | Dot |
+
+## The first report's items
+
+| Item | Now | How checked |
+|---|---|---|
+| B1 earth on a live terminal | **Fixed** | Engine, five cases; The Board by hand |
+| B2 spur and isolator bypass | **Fixed** | Engine; spur by hand |
+| B3 loose live ends, crossed neutrals | **Fixed**, bar the lesser cases under U3 | Engine |
+| S1 double click takes a hint | Fixed | Code: 0.7 s guard |
+| S2 "Nothing doing" with lit bulbs | Fixed on PC; see N6 for phone | By hand |
+| S3 "Right first time" on a second go | Fixed | Code: separate second-go lines |
+| S4 bubble over the switch | Fixed for that step; see N1, N2 | By hand, 1280x800 |
+| S5 + and - step too far | Fixed | By hand |
+| S6 probe swallows the next tap | Fixed | By hand, PC and phone |
+| S7 ticks for the wrong circuit | Fixed | By hand |
+| S8 plug L and lamp plate rings | Fixed | By hand |
+| S9 main switch not marked | Fixed | Seen |
+| S10 nothing to choose | Fixed | By hand |
+| S11 bare earths unsleeved for 3 stars | **Still there** | By hand |
+| S12 fork in toaster | Fixed | By hand |
+| S13 card opens scrolled down | Fixed where seen (phone, PC finale) | Seen |
+| S14 "blue brown" | Fixed | Seen |
+| S15 connector only takes the screw | Fixed | Dragged onto a lever |
+| S16 sleeve invisible in connector | Fixed | Seen at 1280x800 |
+| S17 cable tags | Changed: same tags, intro now explains them | Seen |
+| S18 supply and load wording | Fixed | Read spur, quiz, Power Shower text |
+| S19 Power Shower ring and label | Fixed; see N1 | Seen at 1280x800 |
+| S20 bathroom labels covered | Fixed | By hand |
+| S21 panel covers socket 2 (PC) | **Still there** (major) | Hit test and seen, 1280x800 |
+| S22 That's it! not taught | Fixed | By hand |
+| S23 which core comes off | Changed: a chooser now asks | By hand |
+| S24 finale never says make safe | Fixed | Seen |
+| S25 finale title and caption | Fixed | Seen, phone and 1280x800 |
+| S26 neutrals share a bar | Fixed | Read The Board text |
+| S27 main earth overstated | Fixed | Read debrief |
+| S28 105, drilling zones, sleeving | Fixed | Read text |
+| S29 touch before isolating | Fixed: warns, job passes with one star | By hand |
+| S30 broken loop drawing | Changed: wire reaches the holder, stops just above the screw | Seen |
+| S31 Blank pin | Changed: pin fixed; the RCD still has no neutral of its own | Seen |
+| S32 tea break too early | Fixed on a fresh save | By hand |
+| S33 Shed toolbar cut off | Fixed | Seen at 1280x800 |
+| S34 letters pile up | Mostly fixed: one tag at socket 2 still tucks under another | Seen |
+
+## PC and landscape
+
+- The PC looks no worse, apart from N1 and N2. Those are the thing to fix first if the PC is the favourite.
+- Landscape (844x390): intro, First Light and The Board looked right, and no coach target was under the bubble. "Tap to skip" sits over **Snips** (minor). No job was finished in landscape.
+
+## Five changes that would add the most fun
+
+1. **Show the danger.** When a job fails, the live thing glows and Mo touches the tester to it.
+2. **More benches like Watts What**, before Power Shower, the ring and the bathroom.
+3. **Call-outs after the finale:** one planted fault, scored on how few tests you needed.
+4. **Make guesses cost something:** a wrong **That's it!** uses up a new cable.
+5. **Dares on finished jobs:** break it on purpose and watch what happens, safely.
+
+## What was checked, and what wasn't
+
+- All 17 jobs finished on the phone, mostly by tap and drag. Some fixes used the dev helper `__spark.land`, because the test tool's drag jumps in one go and some jobs don't register it.
+- Unsafe wiring hunt: `src/qa/unsafe-passes.test.ts` moves one wire, swaps pairs, moves a live and neutral together and changes fuses. It does not try two unrelated wires, extra jumpers, sleeves, ratings or cable sizes. Run it with `$env:FUZZ=1; npx vitest run src/qa`.
+- Bubble check: every coach step with a ring, at 1366x768, 1280x800 and 844x390, by jumping to the step. N1 and N2 were then seen by hand. Steps without a ring were not checked.
+- Not tested: a real phone, sound, Firefox and Safari, the live site, keyboard only, reduced motion, the Shed dares, a second read of the Sparkopedia and quiz, and the tea break after finishing jobs.
+
+---
+
+# First playtest (desktop), kept for detail
+
+Statuses are in the table above. The text below is as filed on 24 December.
 
 Build tested: commit `89a463d`, stable copy on port 5280. Desktop only (1280x800 and 1440x900). Tester: Snag, 24 December 2026.
 
